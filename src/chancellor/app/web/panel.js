@@ -631,7 +631,33 @@ $("chat-input").addEventListener("keydown", (event) => {
   }
 });
 
+// Autonomous mode (D-070): the banner and the frame while it runs, and Stop.
+function showAutonomy(state) {
+  const running = Boolean(state?.running);
+  document.body.classList.toggle("autonomous", running);
+  $("autonomy").hidden = !running;
+  if (!running) return;
+  const stopping = state.stop_requested ? " Stopping at its next step…" : "";
+  $("autonomy-goal").textContent = `Goal #${state.goal}: ${state.goal_text} (${state.mode} mode).${stopping}`;
+  $("autonomy-stop").disabled = Boolean(state.stop_requested);
+}
+
+window.addEventListener("autonomy-changed", (event) => {
+  showAutonomy(event.detail);
+  if (event.detail && !event.detail.running && event.detail.reason) {
+    status(`Claude stopped playing: ${event.detail.reason}.`);
+  }
+});
+
+$("autonomy-stop").addEventListener("click", async () => {
+  const result = await window.pywebview.api.stop_autonomy();
+  if (!result.ok) status(result.error, "negative");
+  else showAutonomy(result.autonomy);
+});
+
 async function start() {
+  const autonomy = await window.pywebview.api.autonomy();
+  if (autonomy.ok) showAutonomy(autonomy.autonomy);
   await setUpLayout();
   setUpQuestions();
   setUpHotkey();

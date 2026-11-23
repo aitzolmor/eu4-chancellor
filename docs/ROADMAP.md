@@ -314,18 +314,18 @@ Goal: explore how far the assistant can act, not just advise.
 
 Claude plays alone towards a goal the player sets, in a mode the player picks.
 
-- [ ] Goal and mode: start autonomy with a measurable goal (`track_goal` measures) and a
-  mode (prudent, urgent, desperate); it switches itself off when the goal is met, a time
-  limit passes or something serious happens
-- [ ] Guardrails per mode in `prepare_action` (loans, stability, overextension, AE, war
-  odds), and red lines that ask the player in every mode
-- [ ] Stop: a *Stop* button (panel, icon, hotkey) writing a stop request Claude reads
-  before each action; the panel's colour, a banner and a frame round the game's window
-  while autonomy runs (warn, do not lock input)
+- [x] Goal and mode: `start_autonomy` with a measured goal and a mode (prudent, urgent,
+  desperate); `autonomy_status` ends it when the goal is met, a time limit passes, the
+  country goes bankrupt or a war is being lost
+- [x] Guardrails per mode in `prepare_action` (costs per mode, war odds and coalition
+  risk), and red lines that ask the player in every mode
+- [x] Stop in the panel: its colour, a banner and a *Stop* button writing a stop request
+  Claude reads before each action (warn, do not lock input)
+- [ ] Stop on the floating icon and the hotkey; a frame round the game's window
 - [ ] Fresh state without saving: the probe mod logs the goal's measures monthly; a
   monthly autosave during runs
-- [ ] The loop's instructions for Claude Desktop: pause, read, choose, prepare, act,
-  unpause, repeat; one action at a time; verify on the next record
+- [x] The loop's instructions for Claude Desktop (in `autonomy_status`): pause, read,
+  choose, prepare, act, unpause, repeat; one action at a time; verify on the next save
 - [ ] First run: a new Portugal campaign with a peaceful goal
 - [ ] More actions for real play: peace treaties, buildings, diplomacy, then armies;
   then a Castile run (Granada, Spain)

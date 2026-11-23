@@ -1,0 +1,321 @@
+"""Autonomous mode: Claude plays towards a goal, in a mode the player picks (D-070).
+
+Claude Desktop's computer use acts only while a conversation runs, so "autonomous" is one
+long conversation that loops: pause the game, read the state, choose an action for the
+goal, check it with ``prepare_action``, carry it out, unpause for a while, again. This
+module holds what that loop must not decide on its own:
+
+* **the state** (``autonomy.json`` beside the player's context): the goal (one of the
+  player's recorded goals, measured with ``track_goal``), the mode, the time limit, and
+  whether it runs, was stopped, reached the goal or ended on a setback;
+* **the mode's guardrails** (:func:`guard`): what each mode lets an action cost, and the
+  red lines that ask the player in every mode. The model chooses; this refuses;
+* **the stops** (:func:`check_stop`): the player's *Stop* (written by the panel), the goal
+  met, the time limit passed, or a serious setback (bankruptcy, a war being lost).
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any, Literal
+
+from chancellor.context.campaign import Campaign
+from chancellor.save.parser import get_all
+
+AUTONOMY_FILE = "autonomy.json"
+MODES = ("prudent", "urgent", "desperate")
+Mode = Literal["prudent", "urgent", "desperate"]
+Verdict = Literal["allow", "refuse", "ask"]
+
+# What each mode lets an action cost. "harms" name the costs; an action carries a set.
+MODE_ALLOWS: dict[str, frozenset[str]] = {
+    "prudent": frozenset(),
+    "urgent": frozenset({"loan", "mercenaries", "stability_hit", "ae_edge", "even_war"}),
+    "desperate": frozenset(
+        {"loan", "mercenaries", "stability_hit", "ae_edge", "even_war", "coalition", "deficit"}
+    ),
+}
+HARM_TEXT = {
+    "loan": "taking a loan",
+    "mercenaries": "hiring mercenaries",
+    "stability_hit": "losing stability",
+    "ae_edge": "aggressive expansion up to the edge of a coalition",
+    "even_war": "a war at odds below 1.5 to 1",
+    "coalition": "risking a coalition",
+    "deficit": "running a deficit",
+}
+# Red lines: kinds (present or future) that ask the player whatever the mode.
+RED_LINE_KINDS = {
+    "cede_provinces": "ceding provinces",
+    "release_subject": "releasing a subject",
+    "change_religion": "changing religion",
+    "change_culture": "changing culture",
+    "break_alliance": "breaking an alliance",
+    "break_union": "breaking a personal union",
+}
+SAFE_ODDS = 1.5  # attackers' regiments to defenders' for a prudent war
+EVEN_ODDS = 1.0  # below this the enemy side is stronger: a red line
+LOSING_SCORE = -50.0  # the player's war score at which autonomy ends
+
+LOOP = (
+    "Call autonomy_status before every action; if it says STOP, stop at once and tell "
+    "the player why.",
+    "Keep the game paused while reading and acting; unpause only to let time pass "
+    "(a few weeks to a few months), then pause again.",
+    "Choose the action that brings the goal closer within the mode, using "
+    "get_recommendations and the other tools; one action at a time.",
+    "Check every action with prepare_action. Carry it out only if it is allowed; if it "
+    "says ASK THE PLAYER, stop and ask in the chat, and act only on their yes.",
+    "Stay inside the Europa Universalis IV window; never touch the launcher, Steam, "
+    "Windows, other programs, the console or the settings.",
+    "Save the game from the menu now and then (or rely on the monthly autosave), then "
+    "verify_action and autonomy_status read the new state.",
+)
+
+
+class AutonomyError(ValueError):
+    """Autonomy cannot start or change (unknown mode, no measured goal...)."""
+
+
+@dataclass
+class Autonomy:
+    """The autonomous mode's state.
+
+    Attributes:
+        goal: The player's goal id (``#n`` in the player's context).
+        goal_text: The goal in the player's words.
+        mode: ``prudent``, ``urgent`` or ``desperate``.
+        started_on: The save date it started from.
+        until: The save date it ends at if the goal is not met (``None``: no limit).
+        status: ``running``, ``stopped`` (by the player), ``done`` (goal met) or
+            ``ended`` (time limit or a setback).
+        reason: Why it is no longer running.
+        stop_requested: The player pressed *Stop*; the next status check stops it.
+        actions: Ids of the actions prepared while it ran.
+        updated: When it last changed (nanoseconds), for the panel.
+    """
+
+    goal: int
+    goal_text: str
+    mode: str
+    started_on: str
+    until: str | None = None
+    status: str = "running"
+    reason: str = ""
+    stop_requested: bool = False
+    actions: list[int] = field(default_factory=list)
+    updated: int = 0
+
+    @property
+    def running(self) -> bool:
+        """Whether Claude may still act."""
+        return self.status == "running"
+
+
+def autonomy_path(context_file: Path) -> Path:
+    """Where the autonomous mode's state is kept: beside the player's context file."""
+    return context_file.parent / AUTONOMY_FILE
+
+
+def load(path: Path) -> Autonomy | None:
+    """The state, or ``None`` when there is none or it cannot be read."""
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        return Autonomy(**raw) if isinstance(raw, dict) else None
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+def save(path: Path, state: Autonomy) -> Autonomy:
+    """Write the state (atomically: the panel never reads half a file)."""
+    state.updated = time.time_ns()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps(asdict(state), indent=1), encoding="utf-8")
+    temporary.replace(path)
+    return state
+
+
+def start(goal: int, goal_text: str, mode: str, started_on: str, years: int | None) -> Autonomy:
+    """A new running state.
+
+    Raises:
+        AutonomyError: If the mode is unknown or the time limit is not a positive number.
+    """
+    if mode not in MODES:
+        raise AutonomyError(f"Unknown mode {mode!r}; one of: {', '.join(MODES)}.")
+    if years is not None and years <= 0:
+        raise AutonomyError("`years` is a positive number of in-game years.")
+    until = None
+    if years:
+        year, rest = started_on.split(".", 1)
+        until = f"{int(year) + years}.{rest}"
+    return Autonomy(goal, goal_text, mode, started_on, until)
+
+
+def request_stop(path: Path) -> Autonomy | None:
+    """The player's *Stop*: marked now, applied at Claude's next status check."""
+    state = load(path)
+    if state is None or not state.running:
+        return state
+    state.stop_requested = True
+    return save(path, state)
+
+
+def finish(state: Autonomy, status: str, reason: str) -> Autonomy:
+    """Mark the state as no longer running."""
+    state.status, state.reason, state.stop_requested = status, reason, False
+    return state
+
+
+# --- stops -----------------------------------------------------------------------------
+
+
+def check_stop(
+    campaign: Campaign,
+    state: Autonomy,
+    goal_done: bool | None,
+    wars: list[Any],
+) -> tuple[str, str] | None:
+    """Whether autonomy must stop now: ``(status, reason)``, or ``None`` to go on.
+
+    Args:
+        campaign: The newest save.
+        state: The running state.
+        goal_done: Whether every measure of the goal is reached (``None``: unknown).
+        wars: The player's :class:`chancellor.context.wars.WarReport` list.
+    """
+    if state.stop_requested:
+        return "stopped", "the player pressed Stop"
+    if goal_done:
+        return "done", "the goal is reached"
+    if state.until and _date_key(campaign.date) >= _date_key(state.until):
+        return "ended", f"the time limit ({state.until}) has passed"
+    country = campaign.country(campaign.player) or {}
+    modifiers = {m.get("modifier") for m in get_all(country, "modifier") if isinstance(m, dict)}
+    if "bankruptcy" in modifiers:
+        return "ended", "the country went bankrupt"
+    for war in wars:
+        score = war.quarterly_score
+        if score is None:
+            continue
+        ours = score if war.side == "attacker" else -score
+        if ours <= LOSING_SCORE:
+            return "ended", f"the war «{war.name}» is being lost (war score {ours:g})"
+    return None
+
+
+# --- guardrails ------------------------------------------------------------------------
+
+
+@dataclass
+class Guard:
+    """What the mode says about one action.
+
+    Attributes:
+        verdict: ``allow``, ``refuse`` (the mode does not accept its cost) or ``ask``
+            (a red line: the player decides).
+        reasons: Why, one line each.
+    """
+
+    verdict: Verdict
+    reasons: list[str] = field(default_factory=list)
+
+
+def harms_of(kind: str, facts: dict[str, Any]) -> tuple[set[str], list[str]]:
+    """The costs an action carries, and the red lines it crosses.
+
+    Args:
+        kind: The action's kind.
+        facts: What the caller measured: for ``declare_war``, ``odds`` (our regiments to
+            theirs, worst case) and ``coalition`` (``low``, ``medium``, ``high``).
+    """
+    harms: set[str] = set()
+    red: list[str] = []
+    if kind in RED_LINE_KINDS:
+        red.append(RED_LINE_KINDS[kind])
+    if kind in ("take_loan",):
+        harms.add("loan")
+    if kind in ("hire_mercenaries",):
+        harms.add("mercenaries")
+    if kind == "declare_war":
+        odds = facts.get("odds")
+        if odds is None:
+            red.append("a war whose odds could not be measured")
+        elif odds < EVEN_ODDS:
+            red.append(f"declaring war on a stronger side (odds {odds:.1f} to 1)")
+        elif odds < SAFE_ODDS:
+            harms.add("even_war")
+        coalition = facts.get("coalition")
+        if coalition == "high":
+            harms.add("coalition")
+        elif coalition == "medium":
+            harms.add("ae_edge")
+    return harms, red
+
+
+def guard(mode: str, kind: str, facts: dict[str, Any]) -> Guard:
+    """Apply the mode to an action: allow it, refuse it, or ask the player."""
+    harms, red = harms_of(kind, facts)
+    if red:
+        return Guard("ask", [f"red line: {text}" for text in red])
+    refused = sorted(harms - MODE_ALLOWS.get(mode, frozenset()))
+    if refused:
+        return Guard(
+            "refuse",
+            [f"the {mode} mode does not accept {HARM_TEXT[h]}" for h in refused],
+        )
+    accepted = sorted(harms)
+    return Guard("allow", [f"accepted by the {mode} mode: {HARM_TEXT[h]}" for h in accepted])
+
+
+# --- rendering -------------------------------------------------------------------------
+
+
+def mode_rules(mode: str) -> str:
+    """The mode in one line, for the model and the panel."""
+    allowed = MODE_ALLOWS.get(mode, frozenset())
+    if not allowed:
+        accepts = "nothing that leaves the country worse off"
+    else:
+        accepts = ", ".join(HARM_TEXT[h] for h in sorted(allowed))
+    return f"{mode}: accepts {accepts}; red lines always ask the player"
+
+
+def render_status(
+    campaign: Campaign, state: Autonomy | None, progress_line: str | None, stop: str | None
+) -> str:
+    """Markdown for ``autonomy_status``."""
+    if state is None:
+        return (
+            "# Autonomous mode: off\n\nNot started. The player starts it with a recorded, "
+            "measured goal (start_autonomy).\n"
+        )
+    lines = [f"# Autonomous mode: {state.status.upper()}", ""]
+    if stop:
+        lines += [f"**STOP**: {stop}. Stop acting now and tell the player.", ""]
+    elif not state.running:
+        lines += [f"Not running: {state.reason or state.status}. Do not act.", ""]
+    lines += [
+        f"- Goal #{state.goal}: {state.goal_text}",
+        f"- Progress: {progress_line or 'not measured on this save'}",
+        f"- Mode: {mode_rules(state.mode)}",
+        f"- Started on {state.started_on}"
+        + (f"; ends on {state.until} if the goal is not met" if state.until else "; no limit"),
+        f"- Actions prepared: {len(state.actions)}",
+        f"- Save read: {campaign.date}",
+    ]
+    if state.running and not stop:
+        lines += ["", "## The loop", ""]
+        lines += [f"{i}. {rule}" for i, rule in enumerate(LOOP, 1)]
+    return "\n".join(lines) + "\n"
+
+
+def _date_key(date: str) -> tuple[int, ...]:
+    try:
+        return tuple(int(part) for part in date.split("."))
+    except ValueError:
+        return (0,)

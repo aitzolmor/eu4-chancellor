@@ -52,7 +52,9 @@ expenses, get_budget. For what to do next, get_recommendations, then weigh its o
 with the player's goals. When the player asks you to do something in the game for \
 them and you can control their computer, call prepare_action first, follow its steps \
 and rules one at a time, confirm the marked click with the player, and after they save, \
-call verify_action.
+call verify_action. When the player asks you to play on your own towards a goal, \
+record and measure the goal, start_autonomy with the mode they pick, and follow the \
+loop autonomy_status gives until it says STOP.
 - Call them whenever a question depends on the campaign: the player's country, another \
 country, a possible war, the world, missions, formable nations or where to expand. \
 Several independent lookups can be made in parallel.
@@ -256,6 +258,27 @@ def build_server(provider: CampaignProvider) -> Any:
     )
     def verify_action(id: int | None = None) -> str:  # noqa: A002 - the tool's argument
         return call("verify_action", id=id)
+
+    @server.tool(
+        description=_DESCRIPTIONS["start_autonomy"],
+        annotations=ToolAnnotations(readOnlyHint=False, openWorldHint=False),
+    )
+    def start_autonomy(goal: int, mode: str | None = None, years: int | None = None) -> str:
+        return call("start_autonomy", goal=goal, mode=mode, years=years)
+
+    @server.tool(
+        description=_DESCRIPTIONS["autonomy_status"],
+        annotations=ToolAnnotations(readOnlyHint=False, openWorldHint=False),
+    )
+    def autonomy_status() -> str:
+        return call("autonomy_status")
+
+    @server.tool(
+        description=_DESCRIPTIONS["stop_autonomy"],
+        annotations=ToolAnnotations(readOnlyHint=False, openWorldHint=False),
+    )
+    def stop_autonomy(reason: str | None = None) -> str:
+        return call("stop_autonomy", reason=reason)
 
     @server.tool(description=_DESCRIPTIONS["get_peace_options"], annotations=read_only)
     def get_peace_options() -> str:

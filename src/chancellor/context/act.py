@@ -314,13 +314,42 @@ def verify(campaign: Campaign, action: Action) -> tuple[bool | None, str]:
     return done, "at war with it" if done else "not at war with it"
 
 
-def render_prepared(campaign: Campaign, prepared: Prepared) -> str:
-    """Markdown for ``prepare_action``: checks, numbered steps and the rules."""
+def render_prepared(
+    campaign: Campaign, prepared: Prepared, guard: Any = None, mode: str | None = None
+) -> str:
+    """Markdown for ``prepare_action``: checks, numbered steps and the rules.
+
+    Args:
+        campaign: The save the action was checked against.
+        prepared: What :func:`prepare` found.
+        guard: While the autonomous mode runs, its :class:`~chancellor.context.autonomy.Guard`
+            for this action (D-070): a refusal is shown like a failed check, a red line
+            asks the player before the last step, and an allowed action needs no
+            confirmation.
+        mode: The autonomous mode's name, with ``guard``.
+    """
     action = prepared.action
-    heading = f"Action #{action.id}" if prepared.possible else "Not possible now"
+    refused = guard is not None and guard.verdict == "refuse"
+    heading = (
+        f"Refused by the {mode} mode"
+        if refused and prepared.possible
+        else f"Action #{action.id}"
+        if prepared.possible
+        else "Not possible now"
+    )
     lines = [f"# {heading}: {action.title}", ""]
     for ok, text in prepared.checks:
         lines.append(f"- [{'x' if ok else ' '}] {text}")
+    if guard is not None:
+        lines += [f"- {reason}" for reason in guard.reasons]
+    if refused and prepared.possible:
+        lines += [
+            "",
+            f"**Do not carry it out**: the {mode} mode does not accept its cost. Choose "
+            "another action, or ask the player whether to change the mode. Nothing was "
+            "recorded to verify.",
+        ]
+        return "\n".join(lines) + "\n"
     if not prepared.possible:
         lines += [
             "",
@@ -329,10 +358,19 @@ def render_prepared(campaign: Campaign, prepared: Prepared) -> str:
             "was recorded to verify.",
         ]
         return "\n".join(lines) + "\n"
+    if guard is None:
+        last = "CONFIRM with the player, then"
+    elif guard.verdict == "ask":
+        last = "ASK THE PLAYER in the chat (a red line, above) and only on their yes,"
+    else:
+        last = "then"  # the autonomous mode: the player gave Claude this freedom
     lines += ["", "## Steps in the game", ""]
-    lines += [f"{i}. {step}" for i, step in enumerate(_with_pause(prepared.steps), 1)]
+    lines += [f"{i}. {step}" for i, step in enumerate(_with_pause(prepared.steps, last), 1)]
     lines += ["", "## Rules for acting", ""]
-    lines += [f"- {rule}" for rule in RULES]
+    rules = RULES if guard is None else [r for r in RULES if not r.startswith("Act only")]
+    if guard is not None:
+        rules = [r for r in rules if not r.startswith("Before the step marked CONFIRM")]
+    lines += [f"- {rule}" for rule in rules]
     lines += [
         "",
         f"_Prepared against the save of {campaign.date}. After the player saves, "
@@ -351,11 +389,11 @@ def render_verified(campaign: Campaign, action: Action, result: tuple[bool | Non
     )
 
 
-def _with_pause(steps: list[str]) -> list[str]:
-    """Pause first; the last step is the one that spends, declares or claims: confirm it."""
+def _with_pause(steps: list[str], last: str = "CONFIRM with the player, then") -> list[str]:
+    """Pause first; the last step is the one that spends, declares or claims."""
     if not steps:
         return ["Pause the game (Space)."]
-    return ["Pause the game (Space).", *steps[:-1], f"CONFIRM with the player, then {steps[-1]}"]
+    return ["Pause the game (Space).", *steps[:-1], f"{last} {steps[-1]}"]
 
 
 def _ideas(country: dict[str, Any]) -> int:

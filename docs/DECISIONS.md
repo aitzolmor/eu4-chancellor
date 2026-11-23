@@ -1788,7 +1788,7 @@ game session with Claude Desktop's computer use.
 
 ## D-070 — Autonomous mode: a goal, an urgency mode, guardrails in code
 
-**Date:** 2026-11-23 · **Status:** Proposed (design agreed with the user; not built)
+**Date:** 2026-11-23 · **Status:** Accepted (design agreed with the user; first part built)
 
 The user wants to start a new campaign and let Claude play on its own towards a goal
 they set, with how hard it pushes chosen by them. Agreed in discussion:
@@ -1832,3 +1832,33 @@ they set, with how hard it pushes chosen by them. Agreed in discussion:
   development, savings) test the loop and the modes. Later Castile, once peace and
   armies are supported: Granada is an easy war and forming Spain a clear goal. Austria
   and the Empire have too many special mechanics for tests.
+
+**Built (2026-11-23)**, in `context.autonomy`, the toolbox and the panel:
+
+- `start_autonomy(goal, mode, years)` takes one of the player's recorded goals, which
+  must be measured (`track_goal`) and not already reached; the state lives in
+  `autonomy.json` beside the player's context.
+- `autonomy_status` is called before every action: it gives the goal's progress, the
+  mode's rules and the loop, or **STOP** when the player pressed Stop, every measure is
+  reached, the time limit passed, the country is bankrupt (the `bankruptcy` modifier) or
+  a war is being lost (quarterly war score -50 or worse, from the player's side), and
+  then ends autonomy. `stop_autonomy` ends it from the chat.
+- **Guardrails** (`guard`): actions carry costs (`loan`, `mercenaries`,
+  `stability_hit`, `ae_edge`, `even_war`, `coalition`, `deficit`); each mode accepts a
+  set and refuses the rest. A war is measured with the war check: odds are the likely
+  attackers' regiments against the defenders' worst case; below 1.5 it is an `even_war`,
+  below 1 (or unmeasurable) a red line; the coalition risk adds `ae_edge` (medium) or
+  `coalition` (high). Red-line kinds (ceding provinces, releasing subjects, religion,
+  culture, alliances, unions) ask in every mode; they and loans or mercenaries are not
+  actions yet, so the table is ready for them.
+- **`prepare_action` while autonomy runs:** a refused action is shown as such and not
+  recorded; a red line marks the last step ASK THE PLAYER; an allowed action drops the
+  confirmation and joins the run's list of actions.
+- **The panel** checks `autonomy.json` every second: while it runs, the panel is framed
+  in its own colour (#d9622b, not the gold accent) with a banner naming the goal and the
+  mode and a *Stop* button, which writes the stop request; the banner says it is
+  stopping until Claude's next status check. Checked in the browser with a stubbed
+  bridge.
+
+Not built yet: the frame round the game's own window, Stop on the floating icon and the
+hotkey, the probe mod logging the goal's measures monthly, more actions, and a live run.

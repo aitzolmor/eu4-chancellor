@@ -130,6 +130,9 @@ def test_server_lists_every_tool(provider):
         "show_chart",
         "prepare_action",  # records the action to verify (D-069)
         "verify_action",
+        "start_autonomy",  # the autonomous mode's state (D-070)
+        "autonomy_status",  # ends it when it must stop
+        "stop_autonomy",
     }
     assert tools["update_player_context"].annotations.destructive_hint is False
     assert set(tools["check_war"].input_schema["required"]) == {"target"}

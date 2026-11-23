@@ -9,12 +9,31 @@
   --accent: #c9a24a;
   --accent-soft: rgba(201, 162, 74, 0.14);
   --danger: #e07a64;
+  --autonomy: #d9622b; /* Claude playing on its own (D-070): one hue, not the gold accent */
+  --autonomy-soft: rgba(217, 98, 43, 0.16);
   --radius: 8px;
   --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
+
+/* Autonomous mode (D-070): the whole panel is framed in its colour, with a banner. */
+body.autonomous { box-shadow: inset 0 0 0 3px var(--autonomy); }
+.autonomy {
+  display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 8px 10px;
+  border: 1px solid var(--autonomy); border-radius: var(--radius);
+  background: var(--autonomy-soft);
+}
+.autonomy[hidden] { display: none; }
+.autonomy-text { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 12px; }
+.autonomy-text strong { color: var(--autonomy); font-size: 13px; }
+.autonomy-text span { color: var(--text-secondary); overflow-wrap: anywhere; }
+.autonomy-stop {
+  border: 1px solid var(--autonomy); background: var(--autonomy); color: var(--bg);
+  font-weight: 600; padding: 4px 14px;
+}
+.autonomy-stop:hover { filter: brightness(1.1); border-color: var(--autonomy); }
 
 html, body {
   margin: 0;

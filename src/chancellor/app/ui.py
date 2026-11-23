@@ -47,6 +47,8 @@ from chancellor.app.state import (
 )
 from chancellor.config import Settings
 from chancellor.context.alerts import campaign_alerts
+from chancellor.context.autonomy import Autonomy, autonomy_path, request_stop
+from chancellor.context.autonomy import load as load_autonomy
 from chancellor.context.campaign import Campaign, CountryLookupError
 from chancellor.context.status import campaign_status
 from chancellor.game.imperial_reforms import ImperialReformLibrary
@@ -108,6 +110,7 @@ class PanelApi:
         self._stop_icon = threading.Event()
         self._chat: ApiChat | None = None  # the paid API chat, when settings allow it
         self._announced: set[int] = set()  # fired watches already flashed (D-042)
+        self._autonomy_file: Path | None = None  # set by run_panel (D-070)
 
     def status(self) -> dict[str, Any]:
         """The current campaign's key facts, or an error message for the page.
@@ -492,6 +495,38 @@ class PanelApi:
             subprocess.Popen(["explorer", f"/select,{save}"])  # noqa: S603, S607
         return {"ok": True, "save": save.name}
 
+    def autonomy(self) -> dict[str, Any]:
+        """The autonomous mode's state, for the banner (D-070).
+
+        Returns:
+            ``{"ok": True, "autonomy": {...} | None}``.
+        """
+        state = load_autonomy(self._autonomy_file) if self._autonomy_file else None
+        return {"ok": True, "autonomy": _autonomy_detail(state)}
+
+    def stop_autonomy(self) -> dict[str, Any]:
+        """The player's *Stop*: Claude reads it before its next action and stops.
+
+        Returns:
+            ``{"ok": True, "autonomy": {...}}`` or ``{"ok": False, "error": "<message>"}``.
+        """
+        if self._autonomy_file is None:
+            return {"ok": False, "error": "The save folder is not set (chancellor setup)."}
+        state = request_stop(self._autonomy_file)
+        if state is None:
+            return {"ok": False, "error": "Claude is not playing on its own."}
+        return {"ok": True, "autonomy": _autonomy_detail(state)}
+
+    def _watch_autonomy(self, path: Path, interval: float = CHART_CHECK_SECONDS) -> None:
+        """Tell the page whenever the autonomous mode's state changes, until the app quits."""
+        last = None
+        while not self._stop_icon.wait(interval):
+            state = load_autonomy(path)
+            stamp = state.updated if state else None
+            if stamp != last:
+                last = stamp
+                self._emit("autonomy-changed", _autonomy_detail(state))
+
     def show_requested_chart(self, request: dict[str, Any]) -> None:
         """Bring the panel up on the chart the Chancellor pointed to (D-068).
 
@@ -554,6 +589,7 @@ def run_panel(settings: Settings, load: Callable[[Path], Campaign]) -> None:
         docker, one_screen = None, False
 
     api = PanelApi(CampaignProvider(settings, load), game_dir=settings.game_dir)
+    api._autonomy_file = autonomy_path(context_path(settings.save_dir))
     api._docker = docker
     api._mode = "overlay" if one_screen else "two_screens"
     api._side = load_overlay_side() or "right"
@@ -604,6 +640,9 @@ def run_panel(settings: Settings, load: Callable[[Path], Campaign]) -> None:
             api._windows["icon"].start(show=one_screen)
             threading.Thread(target=api._keep_icon_in_view, name="icon-view", daemon=True).start()
             threading.Thread(target=api._watch_screens, name="screens", daemon=True).start()
+        threading.Thread(
+            target=api._watch_autonomy, args=(api._autonomy_file,), name="autonomy", daemon=True
+        ).start()
         requests = request_path(context_path(settings.save_dir))
         threading.Thread(
             target=api._watch_chart_requests, args=(requests,), name="charts", daemon=True
@@ -637,6 +676,21 @@ def _on_closing(api: PanelApi) -> bool:
 
 
 LAYOUT_CHANGED_SCRIPT = "window.dispatchEvent(new CustomEvent('layout-changed'))"
+
+
+def _autonomy_detail(state: Autonomy | None) -> dict[str, Any] | None:
+    """The autonomous mode's state as plain values for the page."""
+    if state is None:
+        return None
+    return {
+        "running": state.running,
+        "goal": state.goal,
+        "goal_text": state.goal_text,
+        "mode": state.mode,
+        "status": state.status,
+        "reason": state.reason,
+        "stop_requested": state.stop_requested,
+    }
 
 
 def event_script(name: str, detail: dict[str, Any]) -> str:

@@ -27,6 +27,15 @@ from chancellor.context.act import verify as verify_action
 from chancellor.context.advice import Goal, goals_from, recommend, render_recommendations
 from chancellor.context.ae import render_ae_section
 from chancellor.context.alerts import ReadyNow, ready_now
+from chancellor.context.autonomy import MODES as AUTONOMY_MODES
+from chancellor.context.autonomy import AutonomyError, autonomy_path
+from chancellor.context.autonomy import check_stop as check_autonomy_stop
+from chancellor.context.autonomy import finish as finish_autonomy
+from chancellor.context.autonomy import guard as autonomy_guard
+from chancellor.context.autonomy import load as load_autonomy
+from chancellor.context.autonomy import render_status as render_autonomy
+from chancellor.context.autonomy import save as save_autonomy
+from chancellor.context.autonomy import start as start_autonomy
 from chancellor.context.campaign import Campaign, CountryLookupError, _date_key
 from chancellor.context.coring import coring_costs
 from chancellor.context.decisions import check_decisions, render_decisions
@@ -529,6 +538,48 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "start_autonomy",
+        "description": (
+            "Start the autonomous mode when the player asks Claude to play on its own "
+            "towards one of their recorded goals (record it with update_player_context and "
+            "measure it with track_goal first). `mode`: prudent (default: nothing that "
+            "leaves the country worse off), urgent (accepts loans, mercenaries, stability "
+            "hits, AE up to a coalition's edge, even wars) or desperate (only the goal "
+            "counts). Red lines ask the player in every mode. `years`: an in-game time "
+            "limit. Autonomy switches itself off when the goal is met. Then follow the loop "
+            "autonomy_status gives."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "goal": {"type": "integer", "description": "The goal's id (#n)."},
+                "mode": {"type": "string", "enum": list(AUTONOMY_MODES)},
+                "years": {"type": "integer", "description": "In-game years at most."},
+            },
+            "required": ["goal"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "autonomy_status",
+        "description": (
+            "While playing autonomously, call it before every action: it says whether to "
+            "go on or STOP (the player pressed Stop, the goal is met, the time limit "
+            "passed, the country is bankrupt or losing a war), the goal's progress, the "
+            "mode's rules and the loop to follow. A stop ends the autonomous mode."
+        ),
+        "input_schema": {"type": "object", "properties": {}, "additionalProperties": False},
+    },
+    {
+        "name": "stop_autonomy",
+        "description": "End the autonomous mode, when the player says so in the chat.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"reason": {"type": "string"}},
+            "additionalProperties": False,
+        },
+    },
+    {
         "name": "get_trade",
         "description": (
             "A country's trade, read from the save: its home trade node and its share of "
@@ -639,6 +690,13 @@ _SCHEMAS: dict[str, dict[str, _Field]] = {
     "show_chart": {"chart": _Field(str, required=True), "countries": _Field(list)},
     "prepare_action": {"kind": _Field(str, required=True), "target": _Field(str)},
     "verify_action": {"id": _Field(int)},
+    "start_autonomy": {
+        "goal": _Field(int, required=True),
+        "mode": _Field(str),
+        "years": _Field(int),
+    },
+    "autonomy_status": {},
+    "stop_autonomy": {"reason": _Field(str)},
     "get_trade": {"country": _Field(str)},
     "get_wars": {"country": _Field(str)},
     "get_peace_options": {},
@@ -1145,9 +1203,87 @@ class Toolbox:
             prepared = prepare_action(self.campaign, kind, target, **extra)
         except ActionError as exc:
             raise ToolInputError(str(exc)) from exc
-        if prepared.possible:
-            ActionStore(actions_path(self.context_file)).add(prepared.action)
-        return render_prepared(self.campaign, prepared)
+        state = load_autonomy(autonomy_path(self.context_file))
+        verdict = None
+        if state is not None and state.running:
+            verdict = autonomy_guard(state.mode, kind, self._action_facts(kind, target))
+        if prepared.possible and (verdict is None or verdict.verdict != "refuse"):
+            action = ActionStore(actions_path(self.context_file)).add(prepared.action)
+            if state is not None and state.running:
+                state.actions.append(action.id)
+                save_autonomy(autonomy_path(self.context_file), state)
+        mode = state.mode if verdict is not None and state is not None else None
+        return render_prepared(self.campaign, prepared, verdict, mode)
+
+    def _action_facts(self, kind: str, target: Any) -> dict[str, Any]:
+        """What the autonomous mode's guard needs to know about an action (D-070)."""
+        if kind != "declare_war" or not target:
+            return {}
+        report = check_war(self.campaign, str(target), self.campaign.player)
+        ours = report.totals("attackers", worst_case=False).regiments
+        theirs = report.totals("defenders", worst_case=True).regiments
+        odds = ours / theirs if theirs else float(ours > 0) * 99.0
+        risk = report.coalition_risk.level if report.coalition_risk else None
+        return {"odds": odds, "coalition": risk}
+
+    def _start_autonomy(self, args: dict[str, Any]) -> str:
+        goal_id = int(args["goal"])
+        view = PlayerContextStore(self.context_file).view(self._save_key())
+        entries = view.campaign.entries if view.campaign else []
+        goal = next((e for e in entries if e.id == goal_id and e.kind == "goal"), None)
+        if goal is None:
+            raise ToolInputError(f"No goal #{goal_id}; record it with update_player_context.")
+        if not goal.track:
+            raise ToolInputError(
+                f"Goal #{goal_id} is not measured; tie it to measures with track_goal first, "
+                "so autonomy knows when it is reached."
+            )
+        items = self.goal_progress().get(goal_id, [])
+        if items and all(p.done for p in items):
+            raise ToolInputError(
+                f"Goal #{goal_id} is already reached ({render_goal(items)}); set a new one."
+            )
+        try:
+            state = start_autonomy(
+                goal_id,
+                goal.text,
+                str(args.get("mode") or "prudent"),
+                self.campaign.date,
+                args.get("years"),
+            )
+        except AutonomyError as exc:
+            raise ToolInputError(str(exc)) from exc
+        save_autonomy(autonomy_path(self.context_file), state)
+        return self._autonomy_status({})
+
+    def _autonomy_status(self, args: dict[str, Any]) -> str:
+        path = autonomy_path(self.context_file)
+        state = load_autonomy(path)
+        if state is None:
+            return render_autonomy(self.campaign, None, None, None)
+        progress = None
+        done: bool | None = None
+        if state.running or state.stop_requested:
+            items = self.goal_progress().get(state.goal, [])
+            if items:
+                progress = render_goal(items)
+                done = all(p.done for p in items)
+            stop = check_autonomy_stop(
+                self.campaign, state, done, war_reports(self.campaign, self.campaign.player)
+            )
+            if stop is not None:
+                save_autonomy(path, finish_autonomy(state, *stop))
+                return render_autonomy(self.campaign, state, progress, stop[1])
+        return render_autonomy(self.campaign, state, progress, None)
+
+    def _stop_autonomy(self, args: dict[str, Any]) -> str:
+        path = autonomy_path(self.context_file)
+        state = load_autonomy(path)
+        if state is None or not state.running:
+            return "# Autonomous mode: off\n\nIt was not running.\n"
+        reason = str(args.get("reason") or "the player asked in the chat")
+        save_autonomy(path, finish_autonomy(state, "stopped", reason))
+        return render_autonomy(self.campaign, state, None, None)
 
     def _verify_action(self, args: dict[str, Any]) -> str:
         store = ActionStore(actions_path(self.context_file))

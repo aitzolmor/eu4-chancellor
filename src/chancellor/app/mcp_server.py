@@ -249,8 +249,13 @@ def build_server(provider: CampaignProvider) -> Any:
         description=_DESCRIPTIONS["prepare_action"],
         annotations=ToolAnnotations(readOnlyHint=False, openWorldHint=False),
     )
-    def prepare_action(kind: str, target: str | None = None) -> str:
-        return call("prepare_action", kind=kind, target=target)
+    def prepare_action(
+        kind: str,
+        target: str | None = None,
+        building: str | None = None,
+        terms: str | None = None,
+    ) -> str:
+        return call("prepare_action", kind=kind, target=target, building=building, terms=terms)
 
     @server.tool(
         description=_DESCRIPTIONS["verify_action"],

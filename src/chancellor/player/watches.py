@@ -107,7 +107,7 @@ def check(campaign: Campaign, watch: Watch) -> list[Reading]:
             value = metric.read(campaign, country, other)
         except (KeyError, ValueError, TypeError):
             value = None
-        readings.append(Reading(condition, value, _holds(condition, value)))
+        readings.append(Reading(condition, value, holds(condition, value)))
     return readings
 
 
@@ -227,7 +227,8 @@ def _loose(op: Any, value: Any, kind: str) -> tuple[Any, Any]:
 # --- metrics --------------------------------------------------------------------------------
 
 
-def _holds(condition: Condition, value: float | bool | None) -> bool:
+def holds(condition: Condition, value: float | bool | None) -> bool:
+    """Whether a value meets a condition (an unknown value never does)."""
     if value is None:
         return False
     if condition.op == "is":

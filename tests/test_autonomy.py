@@ -175,3 +175,10 @@ def test_the_panel_shows_and_stops_it(tmp_path: Path):
     api._stop_icon = SimpleNamespace(wait=lambda _interval: next(waits))
     api._watch_autonomy(path, interval=0)
     assert len(events) == 1 and events[0][0] == "autonomy-changed"  # once per change
+
+
+def test_conceding_a_peace_is_a_red_line_and_a_loan_needs_urgency():
+    assert guard("desperate", "make_peace", {"terms": "concede"}).verdict == "ask"
+    assert guard("prudent", "make_peace", {"terms": "white_peace"}).verdict == "allow"
+    assert guard("prudent", "take_loan", {}).verdict == "refuse"
+    assert guard("urgent", "take_loan", {}).verdict == "allow"

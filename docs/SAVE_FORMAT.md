@@ -222,7 +222,10 @@ and `cultural_sphere_of_influence_subject` override it to `no`.
 
 `owner`, `controller`, `cores` (list of tags), `culture`, `religion`, `hre`, `trade_goods`,
 `base_tax`/`base_production`/`base_manpower`, `discovered_by` (list of tags) and
-`modifier` (repeated `{ modifier="name" date=… }`). The gamestate also has `flags`
+`modifier` (repeated `{ modifier="name" date=… }`), `buildings` (`{ marketplace=yes
+temple=yes }`) and, while one is being built, `building_construction` (`start_date`,
+`date` it finishes, `progress`, `cost`, and `building` as a number, not a key). The
+gamestate also has `flags`
 (global flags) and `current_age`. Country modifiers use the same repeated
 `modifier={ modifier="…" }` shape.
 

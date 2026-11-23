@@ -151,3 +151,99 @@ def test_the_tools_prepare_then_verify(tmp_path: Path):
         Toolbox(campaign(), None, context).run("prepare_action", {"kind": "fix_deficit"})
     with pytest.raises(ToolInputError, match="No prepared action with id 9"):
         Toolbox(campaign(), None, context).run("verify_action", {"id": 9})
+
+
+# --- actions for playing on its own (D-070) -------------------------------------------
+
+DIPLOMACY = "}\nprovinces={"
+WAR = '}\nactive_war={ attackers={ "HAB" } defenders={ "NAP" } }\nprovinces={'
+
+
+@pytest.mark.parametrize(
+    ("kind", "target", "extra", "change", "expected"),
+    [
+        ("take_loan", None, {}, "loan={ amount=120.0 } => loan={ amount=120.0 } loan={ }", True),
+        ("take_loan", None, {}, "stability=1.0 => stability=2.0", False),
+        (
+            "build_building",
+            "133",
+            {"building": "marketplace"},
+            '-133={ owner="HAB" => -133={ buildings={ marketplace=yes } owner="HAB"',
+            True,
+        ),
+        (
+            "build_building",
+            "133",
+            {"building": "marketplace"},
+            '-133={ owner="HAB" => -133={ building_construction={ building=0 } owner="HAB"',
+            True,
+        ),
+        (
+            "offer_alliance",
+            "NAP",
+            {},
+            DIPLOMACY + ' => }\ndiplomacy={ alliance={ first="NAP" second="HAB" } }' + DIPLOMACY,
+            True,
+        ),
+        ("offer_alliance", "NAP", {}, "stability=1.0 => stability=2.0", False),
+        (
+            "royal_marriage",
+            "NAP",
+            {},
+            DIPLOMACY
+            + ' => }\ndiplomacy={ royal_marriage={ first="HAB" second="NAP" } }'
+            + DIPLOMACY,
+            True,
+        ),
+    ],
+)
+def test_the_new_actions_are_verified(kind, target, extra, change, expected):
+    prepared = prepare(campaign(), kind, target, **extra)
+    assert prepared.possible
+    assert verify(later(change), prepared.action)[0] is expected
+
+
+def test_peace_needs_a_war_and_ends_it():
+    at_war = campaign(world=WORLD.replace(DIPLOMACY, WAR, 1))
+    assert not prepare(campaign(), "make_peace", "NAP").possible
+    prepared = prepare(at_war, "make_peace", "NAP", terms="white_peace")
+    assert prepared.possible and prepared.action.title == "Make a white peace with Nápoles"
+    assert "demand nothing (a white peace)" in prepared.steps[-1]
+    assert verify(later("stability=1.0 => stability=1.0"), prepared.action)[0] is True
+    still = Campaign({"player": "HAB", "date": "1540.3.1"}, at_war.gamestate, at_war.loc)
+    assert verify(still, prepared.action)[0] is False
+    with pytest.raises(ActionError, match="terms are one of"):
+        prepare(at_war, "make_peace", "NAP", terms="surrender")
+
+
+def test_a_building_is_checked_against_the_province_and_the_treasury():
+    built = WORLD.replace('-133={ owner="HAB"', '-133={ buildings={ temple=yes } owner="HAB"')
+    prepared = prepare(campaign(world=built), "build_building", "133", building="temple")
+    assert not prepared.possible
+    costly = prepare(campaign(), "build_building", "133", building="marketplace", building_cost=500)
+    assert not costly.possible
+    assert "300 ducats for a base cost of 500" in costly.checks[-1][1]
+    with pytest.raises(ActionError, match="the building key"):
+        prepare(campaign(), "build_building", "133")
+
+
+def test_the_tools_check_the_building_key_and_name_countries(tmp_path: Path):
+    context = tmp_path / "player_context.json"
+    game = tmp_path / "game"
+    (game / "common" / "buildings").mkdir(parents=True)
+    (game / "common" / "buildings" / "00_buildings.txt").write_text(
+        "marketplace = { cost = 100 time = 12 }\ntemple = { cost = 100 }\n", encoding="utf-8"
+    )
+    toolbox = Toolbox(campaign(), game, context)
+    with pytest.raises(ToolInputError, match="No building 'castle'"):
+        toolbox.run(
+            "prepare_action", {"kind": "build_building", "target": "133", "building": "castle"}
+        )
+    text = toolbox.run(
+        "prepare_action", {"kind": "build_building", "target": "133", "building": "marketplace"}
+    )
+    assert "300 ducats for a base cost of 100" in text
+    offer = Toolbox(campaign(), None, context).run(
+        "prepare_action", {"kind": "offer_alliance", "target": "Nápoles"}
+    )
+    assert offer.startswith("# Action #") and "Offer an alliance to Nápoles" in offer

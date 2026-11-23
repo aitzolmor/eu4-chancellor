@@ -38,7 +38,14 @@ SUPPORTED = (
     "repay_loan",
     "core_province",
     "declare_war",
+    # For playing on its own (D-070): money, buildings, diplomacy and peace.
+    "take_loan",
+    "build_building",
+    "offer_alliance",
+    "royal_marriage",
+    "make_peace",
 )
+PEACE_TERMS = ("demand", "white_peace", "concede")
 
 RULES = (
     "Act only because the player asked for this action in this chat, and do one action.",
@@ -153,6 +160,9 @@ def prepare(
     idea_cost: int | None = None,
     stability_cost: int | None = None,
     core_cost: int | None = None,
+    building: str | None = None,
+    building_cost: float | None = None,
+    terms: str | None = None,
 ) -> Prepared:
     """Check an action against the save and work out how to confirm it later.
 
@@ -167,6 +177,9 @@ def prepare(
         idea_cost: Cost of the next idea.
         stability_cost: Cost of one point of stability.
         core_cost: Cost of coring the target province.
+        building: For ``build_building``: the building's key (``marketplace``...).
+        building_cost: Its base cost in ducats, from the game files.
+        terms: For ``make_peace``: ``demand``, ``white_peace`` or ``concede``.
 
     Raises:
         ActionError: If the kind is not supported or a required target is missing.
@@ -251,6 +264,57 @@ def prepare(
             checks.append((adm >= core_cost, f"{adm} adm points for {core_cost}"))
         before |= {"province": int(province), "adm": adm, "cost": core_cost}
         title = f"Core {data.get('name') or campaign.loc.province(province)}"
+    elif kind == "take_loan":
+        loans = sum(1 for loan in get_all(country, "loan") if isinstance(loan, dict))
+        modifiers = {m.get("modifier") for m in get_all(country, "modifier") if isinstance(m, dict)}
+        checks.append(("bankruptcy" not in modifiers, "the country is not bankrupt"))
+        before["loans"] = loans
+        title = "Take a loan"
+    elif kind == "build_building":
+        province = need(target, "the province id")
+        key = need(building, "the building key (marketplace, temple, workshop...)")
+        data = campaign.province(province) or {}
+        built = set((data.get("buildings") or {}).keys())
+        checks.append((data.get("owner") == tag, "the province is yours"))
+        checks.append((key not in built, f"it has no {key} yet"))
+        building_now = isinstance(data.get("building_construction"), dict)
+        checks.append((not building_now, "nothing is being built there"))
+        if building_cost is not None:
+            treasury = float(country.get("treasury") or 0.0)
+            checks.append(
+                (
+                    treasury >= building_cost,
+                    f"{treasury:.0f} ducats for a base cost of {building_cost:.0f} (modifiers "
+                    "change it)",
+                )
+            )
+        before |= {"province": int(province), "building": key}
+        place = data.get("name") or campaign.loc.province(province)
+        title = f"Build {campaign.loc.get('building_' + key, '') or key} in {place}"
+    elif kind in ("offer_alliance", "royal_marriage"):
+        other = need(target, "the country tag")
+        link = "alliance" if kind == "offer_alliance" else "royal_marriage"
+        checks.append((campaign.exists(other), f"{campaign.name(other)} exists"))
+        checks.append((not _at_war(campaign, tag, other), "you are not at war with it"))
+        checks.append((not _linked(campaign, link, tag, other), f"no {link.replace('_', ' ')} yet"))
+        title = (
+            f"Offer an alliance to {campaign.name(other)}"
+            if kind == "offer_alliance"
+            else f"Propose a royal marriage to {campaign.name(other)}"
+        )
+    elif kind == "make_peace":
+        enemy = need(target, "the enemy war leader's tag")
+        chosen = terms or "demand"
+        if chosen not in PEACE_TERMS:
+            raise ActionError(f"make_peace terms are one of: {', '.join(PEACE_TERMS)}.")
+        at_war = _at_war(campaign, tag, enemy)
+        checks.append((at_war, f"you are at war with {campaign.name(enemy)}"))
+        before["terms"] = chosen
+        title = {
+            "demand": f"Make peace with {campaign.name(enemy)}, with demands",
+            "white_peace": f"Make a white peace with {campaign.name(enemy)}",
+            "concede": f"Make peace with {campaign.name(enemy)}, conceding",
+        }[chosen]
     else:  # declare_war
         enemy = need(target, "the country tag")
         checks.append((campaign.exists(enemy), f"{campaign.name(enemy)} exists"))
@@ -260,7 +324,7 @@ def prepare(
         title = f"Declare war on {campaign.name(enemy)}"
 
     action = Action(0, kind, target, title, tag, campaign.date, before)
-    steps = guide_steps(campaign, kind, target)
+    steps = guide_steps(campaign, kind, target, building=building, terms=terms)
     return Prepared(action, checks, steps)
 
 
@@ -310,6 +374,24 @@ def verify(campaign: Campaign, action: Action) -> tuple[bool | None, str]:
         if adm is not None and started is not None and cost and started - adm >= cost * 0.9:
             return True, f"adm power fell {started} → {adm}: coring has started"
         return False, "no core, and no adm power spent on it"
+    if action.kind == "take_loan":
+        loans = sum(1 for loan in get_all(country, "loan") if isinstance(loan, dict))
+        return loans > int(before.get("loans", 0)), f"loans {before.get('loans')} → {loans}"
+    if action.kind == "build_building":
+        data = campaign.province(int(before.get("province", 0))) or {}
+        if before.get("building") in (data.get("buildings") or {}):
+            return True, f"the {before.get('building')} is built"
+        if isinstance(data.get("building_construction"), dict):
+            return True, "a building is under construction there"
+        return False, "nothing built or being built there"
+    if action.kind in ("offer_alliance", "royal_marriage"):
+        link = "alliance" if action.kind == "offer_alliance" else "royal_marriage"
+        done = _linked(campaign, link, tag, str(action.target))
+        why = f"{link.replace('_', ' ')} in place" if done else "none: declined, or not sent"
+        return done, why
+    if action.kind == "make_peace":
+        done = not _at_war(campaign, tag, str(action.target))
+        return done, "the war is over" if done else "still at war with it"
     done = _at_war(campaign, tag, str(action.target))
     return done, "at war with it" if done else "not at war with it"
 
@@ -409,6 +491,14 @@ def _at_war(campaign: Campaign, tag: str, enemy: str) -> bool:
             if tag in mine and enemy in theirs:
                 return True
     return False
+
+
+def _linked(campaign: Campaign, kind: str, tag: str, other: str) -> bool:
+    """Whether two countries share an active diplomatic link (alliance, royal_marriage)."""
+    return any(
+        {link.get("first"), link.get("second")} == {tag, other}
+        for link in campaign.active_links(kind)
+    )
 
 
 def _date_key(date: str) -> tuple[int, ...]:

@@ -71,8 +71,10 @@ LOOP = (
     "says ASK THE PLAYER, stop and ask in the chat, and act only on their yes.",
     "Stay inside the Europa Universalis IV window; never touch the launcher, Steam, "
     "Windows, other programs, the console or the settings.",
-    "Save the game from the menu now and then (or rely on the monthly autosave), then "
-    "verify_action and autonomy_status read the new state.",
+    "Save the game from the menu now and then (or rely on the monthly autosave, which "
+    "the player sets in the game's settings before a run), then verify_action and "
+    "autonomy_status read the new state; between saves the probe mod's monthly figures "
+    "show the goal's numbers.",
 )
 
 
@@ -179,6 +181,7 @@ def check_stop(
     state: Autonomy,
     goal_done: bool | None,
     wars: list[Any],
+    today: str | None = None,
 ) -> tuple[str, str] | None:
     """Whether autonomy must stop now: ``(status, reason)``, or ``None`` to go on.
 
@@ -187,12 +190,15 @@ def check_stop(
         state: The running state.
         goal_done: Whether every measure of the goal is reached (``None``: unknown).
         wars: The player's :class:`chancellor.context.wars.WarReport` list.
+        today: The game's date when the probe mod logged it after the save; the time
+            limit is checked against it.
     """
     if state.stop_requested:
         return "stopped", "the player pressed Stop"
     if goal_done:
         return "done", "the goal is reached"
-    if state.until and _date_key(campaign.date) >= _date_key(state.until):
+    now = max(_date_key(campaign.date), _date_key(today or ""))
+    if state.until and now >= _date_key(state.until):
         return "ended", f"the time limit ({state.until}) has passed"
     country = campaign.country(campaign.player) or {}
     modifiers = {m.get("modifier") for m in get_all(country, "modifier") if isinstance(m, dict)}
@@ -231,7 +237,8 @@ def harms_of(kind: str, facts: dict[str, Any]) -> tuple[set[str], list[str]]:
     Args:
         kind: The action's kind.
         facts: What the caller measured: for ``declare_war``, ``odds`` (our regiments to
-            theirs, worst case) and ``coalition`` (``low``, ``medium``, ``high``).
+            theirs, worst case) and ``coalition`` (``low``, ``medium``, ``high``); for
+            ``make_peace``, ``terms``.
     """
     harms: set[str] = set()
     red: list[str] = []
@@ -241,6 +248,8 @@ def harms_of(kind: str, facts: dict[str, Any]) -> tuple[set[str], list[str]]:
         harms.add("loan")
     if kind in ("hire_mercenaries",):
         harms.add("mercenaries")
+    if kind == "make_peace" and facts.get("terms") == "concede":
+        red.append("conceding in a peace (provinces, money or more)")
     if kind == "declare_war":
         odds = facts.get("odds")
         if odds is None:
@@ -286,9 +295,22 @@ def mode_rules(mode: str) -> str:
 
 
 def render_status(
-    campaign: Campaign, state: Autonomy | None, progress_line: str | None, stop: str | None
+    campaign: Campaign,
+    state: Autonomy | None,
+    progress_line: str | None,
+    stop: str | None,
+    live_date: str | None = None,
 ) -> str:
-    """Markdown for ``autonomy_status``."""
+    """Markdown for ``autonomy_status``.
+
+    Args:
+        campaign: The newest save.
+        state: The autonomous mode's state, or ``None`` if it never started.
+        progress_line: The goal's progress in one line.
+        stop: Why it stops now, if it does.
+        live_date: The game date of the probe mod's figures, when they are newer than
+            the save and the progress uses them.
+    """
     if state is None:
         return (
             "# Autonomous mode: off\n\nNot started. The player starts it with a recorded, "
@@ -308,6 +330,16 @@ def render_status(
         f"- Actions prepared: {len(state.actions)}",
         f"- Save read: {campaign.date}",
     ]
+    if live_date:
+        lines.append(
+            f"- Live figures from the probe mod on {live_date}: the goal's numbers (live) "
+            "are from then; missions, provinces and countries from the save"
+        )
+    elif state.running and not stop:
+        lines.append(
+            "- No newer figures from the probe mod: everything is as of the save, so save "
+            "the game (or let the monthly autosave run) before judging progress"
+        )
     if state.running and not stop:
         lines += ["", "## The loop", ""]
         lines += [f"{i}. {rule}" for i, rule in enumerate(LOOP, 1)]

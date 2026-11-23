@@ -30,6 +30,8 @@ class ProbeReport:
         subjects: Tag → name of each subject the last month's check covered.
         subject_cb: Subject tag → target tag → the casus belli types that subject has.
         target_names: Tag → name of every target seen in the last month.
+        metrics: Metric name → its raw value last month, as written (the goal's
+            figures, D-070).
         last_date: The game date of the last mod line (``1534.07.22``), when the log
             line carries one.
     """
@@ -44,6 +46,7 @@ class ProbeReport:
     subjects: dict[str, str] = field(default_factory=dict)
     subject_cb: dict[str, dict[str, list[str]]] = field(default_factory=dict)
     target_names: dict[str, str] = field(default_factory=dict)
+    metrics: dict[str, str] = field(default_factory=dict)
     last_date: str | None = None
 
 
@@ -81,6 +84,7 @@ def read_probe(path: Path) -> ProbeReport:
             report.cb_targets, report.casus_belli = {}, {}
             report.subjects, report.subject_cb, report.target_names = {}, {}, {}
             report.ladder, report.direct = {}, None  # the war score too (D-063)
+            report.metrics = {}
             subject = None
         elif kind == "cbtarget" and len(rest) >= 2:
             report.cb_targets[rest[0]] = rest[1]
@@ -93,6 +97,8 @@ def read_probe(path: Path) -> ProbeReport:
             report.subject_cb.setdefault(subject, {}).setdefault(rest[0], []).append(rest[2])
         elif kind == "cb" and len(rest) >= 2:
             report.casus_belli.setdefault(rest[0], []).append(rest[1])
+        elif kind == "metric" and len(rest) >= 2:
+            report.metrics[rest[0]] = rest[1]
         elif kind == "treasury" and rest:
             report.treasury = rest[0]
         elif kind == "direct" and rest:
@@ -152,6 +158,12 @@ def render_probe(report: ProbeReport, path: Path) -> str:
             f"{report.target_names.get(tag, tag)} ({tag}): {', '.join(types)}"
             for sub, targets in report.subject_cb.items()
             for tag, types in targets.items()
+        ),
+        (
+            "6. The goal's figures, last month: "
+            + ", ".join(f"{name} {value}" for name, value in report.metrics.items())
+            if report.metrics
+            else "6. The goal's figures: none logged (an older mod; run `chancellor probe install`)"
         ),
         "",
         "Last lines:",

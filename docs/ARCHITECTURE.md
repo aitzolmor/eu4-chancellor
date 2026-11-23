@@ -71,7 +71,8 @@ flowchart LR
 | `player.watches` | Watches: the player's "tell me when ..." as conditions on metrics read from the save, checked on every save, firing once (D-041) | 4 |
 | `live.war_score` | The probe mod's latest war score against each enemy war leader, trusted only for the save's country and date (D-063) | 4 |
 | `live.casus_belli` | The probe mod's latest casus belli check, trusted only for the save's country and date; words for the war check and targets (D-051) | 4 |
-| `live.probe` / `live.gamelog` | Prototype: a mod that logs values the save lacks (war score, casus belli) to `logs/game.log`, and its reader (D-044) | 4 |
+| `live.probe` / `live.gamelog` | Prototype: a mod that logs values the save lacks (war score, casus belli) and the goal's figures to `logs/game.log`, and its reader (D-044, D-070) | 4 |
+| `live.figures` | The probe mod's monthly figures for the player (treasury, stability, technology...), used by goals while autonomy runs when newer than the save (D-070) | 6 |
 | `player.journal` | Campaign journal: a snapshot of the player's country per save read, and the changes between consecutive ones (D-043); last month's budget by category (D-053) | 4 |
 | `player.backfill` | Older saves grouped by campaign id; the groups the player picks are read into the journal (D-045) | 4 |
 | `app/web/charts.js` | The panel's Charts tab: small-multiple SVG line charts of the journal's numbers, with events, hover and a table (D-045); the budget by category (D-053); each chart has an id the model can point to (D-068) | 5 |
@@ -86,6 +87,7 @@ flowchart LR
 | `wiki.store` | Import `Special:Export` XML into a local SQLite FTS5 index (redirects as aliases); search with BM25 | 4 |
 | `context.development` | What developing each province costs, cheapest first, with its parts (D-031) | 4 |
 | `game.development_rules` | Its rules: static modifiers, centres of trade, institutions, golden bulls, imperial reforms, event modifiers, climate | 4 |
+| `game.buildings` | Building keys and base costs from `common/buildings`, for `build_building` (D-070) | 6 |
 | `game.terrain` | Each province's terrain from `map/provinces.bmp`, `terrain.bmp` and `terrain.txt` (sampled, cached) | 4 |
 | `context.ae` | The AE of taking given provinces, per receiving country, and who would cross 50 (D-030) | 4 |
 | `game.ae_rules` | Its rules: AE per development, casus belli factors, prestige, difficulty, administrative efficiency, culture/religion/Empire factors, province positions | 4 |

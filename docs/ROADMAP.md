@@ -321,14 +321,22 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
   risk), and red lines that ask the player in every mode
 - [x] Stop in the panel: its colour, a banner and a *Stop* button writing a stop request
   Claude reads before each action (warn, do not lock input)
-- [ ] Stop on the floating icon and the hotkey; a frame round the game's window
-- [ ] Fresh state without saving: the probe mod logs the goal's measures monthly; a
-  monthly autosave during runs
+- [x] Fresh state without saving: the probe mod logs the goal's figures monthly
+  (stability, prestige, manpower, monarch power, technology, development, war
+  exhaustion, overextension, treasury); `autonomy_status` uses them when newer than the
+  save. The monthly autosave is the player's game setting before a run
+- [ ] Check the probe's goal figures against the game's screens (`chancellor probe read`
+  after a month with the reinstalled mod)
+- [x] Actions for playing on its own: take_loan, build_building, offer_alliance,
+  royal_marriage, make_peace (demand, white peace, or concede: a red line)
 - [x] The loop's instructions for Claude Desktop (in `autonomy_status`): pause, read,
   choose, prepare, act, unpause, repeat; one action at a time; verify on the next save
 - [ ] First run: a new Portugal campaign with a peaceful goal
-- [ ] More actions for real play: peace treaties, buildings, diplomacy, then armies;
-  then a Castile run (Granada, Spain)
+- [ ] More actions: mercenaries, armies (moving them is the hard part); then a Castile
+  run (Granada, Spain)
+- Deferred (2026-11-23, the user's call; revisit after the first live run): *Stop* on
+  the floating icon and the hotkey, and a coloured frame round the game's window. The
+  panel's banner and *Stop* stay the way to stop it
 
 ## Real-time data (prototype, D-044)
 

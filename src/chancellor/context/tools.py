@@ -14,14 +14,15 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any
 
-from chancellor.context.act import SUPPORTED as ACT_KINDS
 from chancellor.context.act import (
+    PEACE_TERMS,
     ActionError,
     ActionStore,
     actions_path,
     render_prepared,
     render_verified,
 )
+from chancellor.context.act import SUPPORTED as ACT_KINDS
 from chancellor.context.act import prepare as prepare_action
 from chancellor.context.act import verify as verify_action
 from chancellor.context.advice import Goal, goals_from, recommend, render_recommendations
@@ -50,6 +51,7 @@ from chancellor.context.war_check import check_war, render_war_check
 from chancellor.context.wars import render_wars, war_reports
 from chancellor.context.world import render_world, world_overview
 from chancellor.game.ae_rules import AeRules
+from chancellor.game.buildings import building_costs
 from chancellor.game.coring_rules import CoringRules
 from chancellor.game.decisions import DecisionLibrary
 from chancellor.game.development_rules import DevelopmentRules
@@ -60,6 +62,7 @@ from chancellor.game.power_rules import PowerRules
 from chancellor.game.rules import GameRules
 from chancellor.game.trade_nodes import TradeGraph
 from chancellor.live.casus_belli import load_casus_belli
+from chancellor.live.figures import LiveFigures, load_figures
 from chancellor.live.war_score import load_war_score
 from chancellor.player.charts import CHARTS, render_chart, request_path, write_request
 from chancellor.player.context import (
@@ -507,8 +510,12 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
             "with the player, and the rules for acting. Kinds, as get_recommendations "
             "names them: complete_mission (target: mission key), form_nation (decision "
             "key), buy_technology (adm, dip or mil), buy_idea, raise_stability, repay_loan, "
-            "core_province (province id), declare_war (country). Afterwards, once the "
-            "player saved, call verify_action."
+            "core_province (province id), declare_war (country); and for playing on "
+            "your own: take_loan, build_building (province id, with `building`: "
+            "marketplace, temple, workshop...), offer_alliance and royal_marriage "
+            "(country), make_peace (the enemy war leader, with `terms`: demand, "
+            "white_peace or concede). Afterwards, once the player saved, call "
+            "verify_action."
         ),
         "input_schema": {
             "type": "object",
@@ -518,6 +525,11 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                     "type": "string",
                     "description": "Mission or decision key, adm/dip/mil, province id or country.",
                 },
+                "building": {
+                    "type": "string",
+                    "description": "For build_building: the building's key (marketplace...).",
+                },
+                "terms": {"type": "string", "enum": list(PEACE_TERMS)},
             },
             "required": ["kind"],
             "additionalProperties": False,
@@ -688,7 +700,12 @@ _SCHEMAS: dict[str, dict[str, _Field]] = {
     "get_campaign_journal": {"saves": _Field(int)},
     "get_trends": {"countries": _Field(list)},
     "show_chart": {"chart": _Field(str, required=True), "countries": _Field(list)},
-    "prepare_action": {"kind": _Field(str, required=True), "target": _Field(str)},
+    "prepare_action": {
+        "kind": _Field(str, required=True),
+        "target": _Field(str),
+        "building": _Field(str),
+        "terms": _Field(str),
+    },
     "verify_action": {"id": _Field(int)},
     "start_autonomy": {
         "goal": _Field(int, required=True),
@@ -953,8 +970,13 @@ class Toolbox:
                 "such as low_countries_region)."
             )
 
-    def goal_progress(self) -> dict[int, list[GoalProgress]]:
-        """Each measured goal's progress on this save (D-061)."""
+    def goal_progress(self, live: LiveFigures | None = None) -> dict[int, list[GoalProgress]]:
+        """Each measured goal's progress on this save (D-061).
+
+        Args:
+            live: The probe mod's newer figures (D-070): measures about the player's own
+                numbers read them instead of the save.
+        """
         store = PlayerContextStore(self.context_file)
         view = store.view(self._save_key())
         goals = [e for e in (view.campaign.entries if view.campaign else []) if e.track]
@@ -997,6 +1019,7 @@ class Toolbox:
                     missions=missions,
                     decisions=decisions,
                     geography=geography,
+                    live=live.values if live else None,
                 )
                 for m in items
             ]
@@ -1178,9 +1201,19 @@ class Toolbox:
 
     def _prepare_action(self, args: dict[str, Any]) -> str:
         kind, target = str(args["kind"]), args.get("target")
-        if kind == "declare_war" and target:
+        if kind in COUNTRY_ACTIONS and target:
             target = self._tag(str(target))
         extra: dict[str, Any] = {}
+        if kind == "build_building":
+            building = str(args.get("building") or "").strip().lower()
+            costs = building_costs(self.game_dir) if self.game_dir is not None else {}
+            if costs and building and building not in costs:
+                raise ToolInputError(
+                    f"No building '{building}' in the game files; one of: {', '.join(costs)}."
+                )
+            extra |= {"building": building or None, "building_cost": costs.get(building)}
+        if kind == "make_peace":
+            extra["terms"] = args.get("terms")
         tag = self.campaign.player
         if self.game_dir is not None and kind in ("complete_mission", "form_nation"):
             ready = self.ready()
@@ -1206,7 +1239,10 @@ class Toolbox:
         state = load_autonomy(autonomy_path(self.context_file))
         verdict = None
         if state is not None and state.running:
-            verdict = autonomy_guard(state.mode, kind, self._action_facts(kind, target))
+            facts = self._action_facts(kind, target)
+            if kind == "make_peace":
+                facts["terms"] = args.get("terms") or "demand"
+            verdict = autonomy_guard(state.mode, kind, facts)
         if prepared.possible and (verdict is None or verdict.verdict != "refuse"):
             action = ActionStore(actions_path(self.context_file)).add(prepared.action)
             if state is not None and state.running:
@@ -1238,7 +1274,8 @@ class Toolbox:
                 f"Goal #{goal_id} is not measured; tie it to measures with track_goal first, "
                 "so autonomy knows when it is reached."
             )
-        items = self.goal_progress().get(goal_id, [])
+        live = load_figures(self.campaign, self.game_log)
+        items = self.goal_progress(live).get(goal_id, [])
         if items and all(p.done for p in items):
             raise ToolInputError(
                 f"Goal #{goal_id} is already reached ({render_goal(items)}); set a new one."
@@ -1263,18 +1300,24 @@ class Toolbox:
             return render_autonomy(self.campaign, None, None, None)
         progress = None
         done: bool | None = None
+        live = load_figures(self.campaign, self.game_log)
+        live_date = live.date if live else None
         if state.running or state.stop_requested:
-            items = self.goal_progress().get(state.goal, [])
+            items = self.goal_progress(live).get(state.goal, [])
             if items:
                 progress = render_goal(items)
                 done = all(p.done for p in items)
             stop = check_autonomy_stop(
-                self.campaign, state, done, war_reports(self.campaign, self.campaign.player)
+                self.campaign,
+                state,
+                done,
+                war_reports(self.campaign, self.campaign.player),
+                today=live_date,
             )
             if stop is not None:
                 save_autonomy(path, finish_autonomy(state, *stop))
-                return render_autonomy(self.campaign, state, progress, stop[1])
-        return render_autonomy(self.campaign, state, progress, None)
+                return render_autonomy(self.campaign, state, progress, stop[1], live_date)
+        return render_autonomy(self.campaign, state, progress, None, live_date)
 
     def _stop_autonomy(self, args: dict[str, Any]) -> str:
         path = autonomy_path(self.context_file)
@@ -1484,6 +1527,10 @@ class Toolbox:
     def _imperial_reforms(self) -> ImperialReformLibrary | None:
         """Optional: briefings work without the game files, just without the next reform."""
         return ImperialReformLibrary.load(self.game_dir) if self.game_dir else None
+
+
+# Actions whose target is a country, given by name or tag.
+COUNTRY_ACTIONS = ("declare_war", "offer_alliance", "royal_marriage", "make_peace")
 
 
 def validate(name: str, arguments: Any) -> dict[str, Any]:

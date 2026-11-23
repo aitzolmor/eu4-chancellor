@@ -31,6 +31,10 @@ UI: dict[str, tuple[str, str]] = {
     "fabricate_claim": ("FABRICATE_CLAIM", "Fabricate Claim"),
     "make_core": ("CV_BUILD_CORE", "Make core"),
     "repay_loan": ("CV_REPAY_LOAN", "Repay Loan"),
+    "take_loan": ("TAKE_LOAN", "Take Loan"),
+    "buildings": ("HINT_BUILDING_TITLE", "Buildings"),
+    "offer_alliance": ("ALLIANCETITLE", "Offer Alliance"),
+    "royal_marriage": ("HINT_ENTERROYALMARRIAGE_TITLE", "Royal Marriage"),
     "boost_stability": ("CV_BOOST_STABILITY", "Boost stability"),
     "dismiss": ("DISMISS", "Dismiss"),
     "army_maintenance": ("ARMYMAINTENANCE", "Army Maintenance"),
@@ -40,6 +44,10 @@ UI: dict[str, tuple[str, str]] = {
     "mil": ("mil_tech", "Military Technology"),
 }
 COUNTRY_SCREEN = "F1 (your country)"
+PEACE_CHOICE = {
+    "white_peace": "demand nothing (a white peace)",
+    "concede": "choose what to give up",
+}
 
 
 def ui(campaign: Campaign, name: str) -> str:
@@ -48,7 +56,14 @@ def ui(campaign: Campaign, name: str) -> str:
     return f"«{campaign.loc.get(key, '') or fallback}»"
 
 
-def steps(campaign: Campaign, kind: str, target: str | None) -> list[str]:
+def steps(
+    campaign: Campaign,
+    kind: str,
+    target: str | None,
+    *,
+    building: str | None = None,
+    terms: str | None = None,
+) -> list[str]:
     """The steps in the game for a recommendation, or none when it is not one action.
 
     Args:
@@ -56,6 +71,8 @@ def steps(campaign: Campaign, kind: str, target: str | None) -> list[str]:
         kind: The recommendation's kind (``complete_mission``, ``declare_war``, ...).
         target: Its target: a mission or decision key, a country tag, a province id or
             a technology category.
+        building: For ``build_building``: the building's key.
+        terms: For ``make_peace``: ``demand``, ``white_peace`` or ``concede``.
     """
     tab = lambda name: f"{COUNTRY_SCREEN} → {ui(campaign, name)} tab"  # noqa: E731
     named = f"«{title(campaign, target)}»" if target else "it"
@@ -82,6 +99,22 @@ def steps(campaign: Campaign, kind: str, target: str | None) -> list[str]:
         ]
     if kind == "repay_loan":
         return [tab("economy"), f"click {ui(campaign, 'repay_loan')} beside a loan"]
+    if kind == "take_loan":
+        return [tab("economy"), f"click {ui(campaign, 'take_loan')} and accept"]
+    if kind == "build_building" and target and building:
+        data = campaign.province(int(target)) if target.isdigit() else None
+        province = str((data or {}).get("name") or campaign.loc.province(target))
+        name = campaign.loc.get(f"building_{building}", "") or building
+        return [
+            f"click {province} on the map (or find it with the map's search)",
+            f"open the province's {ui(campaign, 'buildings')} and click «{name}»",
+        ]
+    if kind in ("offer_alliance", "royal_marriage") and target:
+        return [
+            f"click any province of {campaign.name(target)} on the map, then its flag in the "
+            f"province window to open its {ui(campaign, 'diplomacy')}",
+            f"click {ui(campaign, kind)} and send it",
+        ]
     if kind == "fix_deficit":
         return [
             tab("economy"),
@@ -104,7 +137,8 @@ def steps(campaign: Campaign, kind: str, target: str | None) -> list[str]:
         return [
             f"click any province of {campaign.name(target)} on the map, then its flag to open "
             f"its {ui(campaign, 'diplomacy')}",
-            f"click {ui(campaign, 'sue_for_peace')}, choose what to demand, and send it",
+            f"click {ui(campaign, 'sue_for_peace')}, "
+            f"{PEACE_CHOICE.get(terms or '', 'choose what to demand')}, and send it",
         ]
     if kind == "hold_expansion":
         return [

@@ -1860,5 +1860,29 @@ they set, with how hard it pushes chosen by them. Agreed in discussion:
   stopping until Claude's next status check. Checked in the browser with a stubbed
   bridge.
 
-Not built yet: the frame round the game's own window, Stop on the floating icon and the
-hotkey, the probe mod logging the goal's measures monthly, more actions, and a live run.
+**Built next (2026-11-23):**
+
+- **The goal's figures between saves.** The probe mod also exports, each month, the
+  player's numbers a goal can be measured by, with `trigger_value:<trigger>` (the way
+  `trigger_value:war_score` proved exact, D-063): stability, prestige, manpower and its
+  percentage, the three powers and technologies, total development, war exhaustion and
+  overextension, beside the treasury it already logged. `live.figures` reads them when
+  the log is the player's and newer than the save (by up to a year); a goal's `metric`
+  measures about the player then use them, marked *live*, and the time limit is checked
+  against the log's date. Missions, provinces and countries still come from the save,
+  so a monthly autosave (the player's game setting) keeps those fresh. The figures are
+  not yet checked against the game's screens: triggers that take a fraction
+  (`manpower_percentage`, `overextension_percentage`) are scaled to percent by
+  assumption.
+- **Actions for playing on its own** in `prepare_action`, each verified on a later save:
+  `take_loan` (a loan more; refused by the prudent mode), `build_building` (a province
+  and a building key from `common/buildings`, checked against the base cost; verified by
+  the building or a construction under way), `offer_alliance` and `royal_marriage` (the
+  link in the diplomacy block; the AI may decline), and `make_peace` with `terms`
+  `demand`, `white_peace` or `concede`. Conceding is a red line in every mode.
+- **Deferred by the user:** *Stop* on the floating icon and the hotkey, and the frame
+  round the game's window. The panel's banner and *Stop* are enough until a live run
+  shows otherwise.
+
+Not built yet: mercenaries and armies, checking the probe's figures in game, and a live
+run.

@@ -385,8 +385,14 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
   in Poznan, answered events and kept a diary. Findings: move_army ids guessed wrong
   (names now accepted, D-081); 50 administrative points lost between 1541.1 and 1541.3
   with no action recorded, and a stray click changed the map mode
-- [ ] Find where the 50 administrative points went in the first run (the save's
-  history and ledger between 1541.1 and 1541.3)
+- [x] Found where the 50 administrative points went in the first run: event 5090 «A
+  noble family asks for help», option B «Refuse» (-50 adm, nobles' loyalty down),
+  chosen between 1541.3.22 and 1541.4.26 (the probe's monthly adm_power and the game
+  log's "Selected event option 1 for event 5090"); it never went through get_event and
+  is not in the diary
+- [x] Event choices from the game log (D-083): autonomy_status reads "Selected event option"
+  lines since the run began and writes any choice not checked with get_event into the
+  diary with its costs, so no option is taken unseen
 - [ ] The panel while Claude Desktop uses the computer: it hides apps it was not
   granted; check whether granting the Chancellor panel keeps it on screen
 - [ ] Then a Castile run (Granada, Spain)

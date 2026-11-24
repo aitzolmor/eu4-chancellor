@@ -360,3 +360,38 @@ def test_the_status_warns_then_stops(tmp_path: Path):
     assert "**STOP**: stability fell to -3" in stopped
     state = load(autonomy_path(context))
     assert (state.status, state.diary[-1]["kind"]) == ("ended", "stop")
+
+
+def test_event_choices_from_the_game_log_reach_the_diary(tmp_path: Path):
+    """D-083: event 5090 cost 50 adm in the first run, picked without get_event."""
+    from chancellor.game.events import EventLibrary, parse_event_file  # noqa: PLC0415
+
+    pulse = "[effectimplementation.cpp:25382]: EVENT [{}]:CHANCELLOR|heartbeat|1|1|Portugal\n"
+    choice = "[eventwindow.cpp:486]: Selected event option {} for event {}\n"
+    log = tmp_path / "game.log"
+    # The player answered t.1 before the run began: not the run's.
+    log.write_text(pulse.format("1444.11.20") + choice.format(0, "t.1"), encoding="cp1252")
+    context = tmp_path / "player_context.json"
+    toolbox = Toolbox(campaign(), None, context, log)
+    events = (
+        "country_event = { id = t.1 title = t.1.t option = { name = t.1.a } }\n"
+        "country_event = { id = t.2 title = t.2.t option = { name = t.2.a } "
+        "option = { name = t.2.b add_adm_power = -50 } }\n"
+        "country_event = { id = t.3 title = t.3.t option = { name = t.3.a } }\n"
+    )
+    toolbox.__dict__["_events"] = EventLibrary(parse_event_file(events))
+    toolbox.game_dir = tmp_path  # the event library is there (set above)
+    toolbox.run("start_autonomy", {"goal": _goal(toolbox, "Save 900 ducats", 900)})
+    toolbox.run("get_event", {"title": "t.3"})  # looked up first: not a warning
+    # Then, while it runs, t.2 is answered unseen and t.3 after the lookup.
+    with log.open("a", encoding="cp1252") as file:
+        file.write(pulse.format("1445.1.22") + choice.format(1, "t.2") + choice.format(0, "t.3"))
+    status = toolbox.run("autonomy_status", {})
+    assert "an event was answered unseen: «t.2» (`t.2`): option B «t.2.b» chosen" in status
+    assert "(costs: adm power -50); NOT checked with get_event first" in status
+    diary = load(autonomy_path(context)).diary
+    choices = [e for e in diary if e.get("choice")]
+    assert [e["choice"] for e in choices] == ["1445.1.22|t.2|1", "1445.1.22|t.3|0"]
+    assert "NOT checked" not in choices[1]["text"]
+    toolbox.run("autonomy_status", {})  # nothing new: written once
+    assert len([e for e in load(autonomy_path(context)).diary if e.get("choice")]) == 2

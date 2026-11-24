@@ -152,6 +152,8 @@ class Autonomy:
         drill: A drill: Claude chooses and checks actions but never touches the game.
         diary: The run's diary, oldest first: ``{"date", "kind", "text"}`` entries
             (:data:`DIARY_KINDS`; D-075).
+        earlier_choices: Event choices already in the game log when it started, which
+            are the player's, not the run's (D-083).
         updated: When it last changed (nanoseconds), for the panel.
     """
 
@@ -166,6 +168,7 @@ class Autonomy:
     actions: list[int] = field(default_factory=list)
     drill: bool = False
     diary: list[dict[str, str]] = field(default_factory=list)
+    earlier_choices: list[str] = field(default_factory=list)
     updated: int = 0
 
     @property

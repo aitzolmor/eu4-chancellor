@@ -8,6 +8,7 @@ caching.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cached_property
@@ -61,11 +62,12 @@ from chancellor.context.campaign import (
 from chancellor.context.conditions import Evaluator
 from chancellor.context.coring import coring_costs
 from chancellor.context.decisions import check_decisions, render_decisions
-from chancellor.context.events import find_events, render_event
+from chancellor.context.events import find_events, read_option, render_event
 from chancellor.context.ledger import read_ledger, render_budget
 from chancellor.context.missions import mission_tree, render_missions
 from chancellor.context.peace import peace_options, render_peace
 from chancellor.context.power import power_report
+from chancellor.context.script import clean_text
 from chancellor.context.summarizer import summarize
 from chancellor.context.targets import find_targets, render_targets
 from chancellor.context.trade import render_trade, trade_line, trade_report
@@ -89,6 +91,7 @@ from chancellor.game.trade_nodes import TradeGraph
 from chancellor.game.units import unit_kinds
 from chancellor.live.casus_belli import load_casus_belli
 from chancellor.live.figures import LiveFigures, load_figures
+from chancellor.live.gamelog import read_probe
 from chancellor.live.war_score import load_war_score
 from chancellor.player.charts import CHARTS, render_chart, request_path, write_request
 from chancellor.player.context import (
@@ -1022,7 +1025,7 @@ class Toolbox:
             text = f"«{self.campaign.loc.get(found.title, '') or title}» (`{found.id}`)"
             if len(events) > 1:
                 text += f", or one of {len(events) - 1} more with this title"
-            note_autonomy(state, self._today(), "event", text)
+            note_autonomy(state, self._today(), "event", text, event=found.id)
             save_autonomy(path, state)
         modifiers = self._modifiers if self.game_dir is not None else None
         return render_event(self.campaign, events, library, modifiers, mode, title)
@@ -1530,6 +1533,7 @@ class Toolbox:
             )
         except AutonomyError as exc:
             raise ToolInputError(str(exc)) from exc
+        state.earlier_choices = [f"{d}|{e}|{o}" for d, e, o in self._event_choices()]
         limit = f", until {state.until}" if state.until else ""
         note_autonomy(
             state,
@@ -1562,6 +1566,8 @@ class Toolbox:
                 note_autonomy(state, today, "progress", progress, progress=progress)
                 save_autonomy(path, state)
             figures = live.values if live else None
+            # Before any stop, so the final report has them too (D-083).
+            unseen = self._record_event_choices(state, path)
             stop = check_autonomy_stop(
                 self.campaign,
                 state,
@@ -1579,6 +1585,7 @@ class Toolbox:
                 for level, text in check_setbacks(self.campaign, state.mode, figures)
                 if level == "warn"
             ]
+            warnings += unseen
             return render_autonomy(self.campaign, state, progress, None, live_date, warnings)
         return render_autonomy(self.campaign, state, progress, None, live_date)
 
@@ -1593,6 +1600,64 @@ class Toolbox:
         note_autonomy(state, self._today(), "note", text[:500])
         save_autonomy(path, state)
         return f"Noted in the run's diary ({len(state.diary)} entries)."
+
+    def _record_event_choices(self, state: Any, path: Path) -> list[str]:
+        """Write the run's event choices from the game log into its diary (D-083).
+
+        The game logs every option picked in an event window. Each one since the run
+        began that the diary does not have yet is added with its option and costs; one
+        whose event never went through get_event also comes back as a warning.
+        """
+        choices = self._event_choices()
+        if not choices:
+            return []
+        seen = {e.get("choice") for e in state.diary} | set(state.earlier_choices)
+        # Events looked up with get_event: marked since D-083, named in the text before.
+        checked = {e.get("event") for e in state.diary if e.get("event")}
+        checked |= {
+            m.group(1)
+            for e in state.diary
+            if e["kind"] == "event" and not e.get("choice")
+            for m in [re.search(r"\(`([^`]+)`\)", e["text"])]
+            if m
+        }
+        started = _date_key(state.started_on)
+        warnings = []
+        added = False
+        for date, event_id, option in choices:
+            key = f"{date}|{event_id}|{option}"
+            if key in seen or not date or _date_key(date) < started:
+                continue
+            text = self._describe_choice(event_id, option)
+            if event_id not in checked:
+                text += "; NOT checked with get_event first"
+                warnings.append(f"an event was answered unseen: {text}")
+            note_autonomy(state, date, "event", text, choice=key)
+            seen.add(key)
+            added = True
+        if added:
+            save_autonomy(path, state)
+        return warnings
+
+    def _event_choices(self) -> list[tuple[str, str, int]]:
+        """The options picked in event windows this game session (the game log)."""
+        if self.game_log is None or not self.game_log.is_file():
+            return []
+        try:
+            return read_probe(self.game_log).event_choices
+        except OSError:
+            return []
+
+    def _describe_choice(self, event_id: str, option: int) -> str:
+        """``«A noble family…» (`5090`): option B «Refuse» chosen (costs: adm power -50)``."""
+        letter = chr(ord("A") + option)
+        event = self._events.get(event_id) if self.game_dir is not None else None
+        if event is None or option >= len(event.options):
+            return f"`{event_id}`: option {letter} chosen"
+        reading = read_option(self.campaign, event.options[option], None)
+        title = clean_text(self.campaign.loc.get(event.title, "") or event_id, self.campaign)
+        costs = f" (costs: {', '.join(reading.costs)})" if reading.costs else ""
+        return f"«{title}» (`{event_id}`): option {letter} «{reading.text}» chosen{costs}"
 
     def _today(self, live: LiveFigures | None = None) -> str:
         """The game's date: the probe mod's when it is newer than the save (D-070)."""

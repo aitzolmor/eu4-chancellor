@@ -2229,3 +2229,29 @@ Both are gone, with `app.quick_questions` and the panel API's `quick_questions` 
 autonomous mode's banner and diary, and the Charts tab stay; the system-wide hotkey
 still opens the overlay or brings Claude Desktop forward.
 
+## D-083 — Every event choice of a run reaches its diary, from the game log
+
+**Date:** 2026-11-24 · **Status:** Accepted (replayed on the first run's real log)
+
+In the first autonomous run 50 administrative points went unexplained. The probe's
+monthly `adm_power` put the loss between 1541.3.22 and 1541.4.26, and the game's own log
+held the answer: `[eventwindow.cpp:486]: Selected event option 1 for event 5090`, «A
+noble family asks for help», option B «Refuse» (-50 adm, the nobles' loyalty down). The
+event never went through `get_event` and was not in the diary; Claude reported it as a
+notice without a choice.
+
+- `live.gamelog` now collects those lines (`event_choices`), each dated by the probe's
+  last line before it (the choice was on that day or later). The log restarts with the
+  game, like the probe's lines.
+- `autonomy_status` writes every choice since the run began into the diary, once, with
+  the event's title, the option's letter and text, and its costs; a choice whose event
+  was not looked up with `get_event` first is marked so and comes back as a warning.
+  This runs before the stop check, so the final report has them too.
+- Choices already in the log when the run starts are the player's, not the run's
+  (`earlier_choices` in the state), since the log can be newer than the save.
+- `get_event` marks its diary entry with the event's id; entries written before this
+  are recognised by the id in their text.
+
+Replayed on the first run's log, the diary gets the cardinal event (option A), the
+speculation in Laibach (option B) and 5090 (option B, -50 adm, not checked first).
+

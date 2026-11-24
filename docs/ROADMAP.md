@@ -361,8 +361,23 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
 - [x] Diplomatic actions (D-078): improve_relations, fabricate_claim, set_rival,
   choose_idea_group and annex_subject (annex a vassal, integrate a union), each checked
   and verified in the save
-- [ ] War plan: distances between armies and sieges (province adjacency from the map),
-  supply limits, and fort levels against artillery
+- [x] Distances on the map (D-079): which provinces touch, from `provinces.bmp` and
+  `adjacencies.csv`; the war plan names each siege's closest army (moves by land) or
+  that only a fleet gets there; targets without a border say whether an army can land
+  by sea
+- [ ] War plan: supply limits, fort levels against artillery, and marching days (not
+  only moves)
+- [ ] How long to let the game run: a tool that says when to look again from what is
+  pending (power for the next technology, a building or siege finishing, a truce
+  ending), so long runs take fewer screenshots and less of the plan's limits
+- [ ] A named save before anything risky (a red line, a war): Claude saves as
+  "chancellor before …" so the player can load it if it goes wrong
+- [ ] Economy actions for peaceful runs: hire and dismiss advisors, army maintenance at
+  peace, develop provinces, estate privileges and interactions, send merchants
+- [ ] Resume after compaction: a brief (goal, mode, the diary's latest entries, the
+  plan under way) so a long run carries on the same after the conversation is compacted
+- [ ] Exact peace terms: make_peace names the provinces to demand, from the war plan,
+  instead of "choose what to demand"
 - [ ] Then a Castile run (Granada, Spain)
 - Deferred (2026-11-23, the user's call; revisit after the first live run): *Stop* on
   the floating icon and the hotkey, and a coloured frame round the game's window. The

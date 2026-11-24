@@ -2131,3 +2131,32 @@ idea group (no empty slot), as the game would.
 Not checked: the relations an annexation needs (190, and years for a union), the
 diplomatic power a claim costs, and whether a rival is a valid choice for the game.
 
+## D-079 — Distances from the map: which provinces touch
+
+**Date:** 2026-11-24 · **Status:** Accepted (checked on the user's map and war saves)
+
+The save lists a country's neighbours but not which provinces touch, so the war plan
+(D-077) could not tell the nearest siege from the farthest, and a target without a
+border (D-074) could not be told apart from one an army can land on.
+
+- **The adjacency** comes from the map files: every province is drawn in its own colour
+  in `provinces.bmp` (`definition.csv` maps colours to ids), and two provinces touch
+  where their colours meet; `adjacencies.csv` adds straits and canals (impassable rows
+  left out); `default.map` names the sea zones and lakes, `climate.txt` the impassable
+  wasteland. For 1.37: 3,925 provinces and 11,550 touching pairs, cached; Vienna to
+  Kraków is 4 moves, to Lisbon 25.
+- **Without numpy** (not a dependency), a pass over 11.5 million pixels in Python is too
+  slow, so each image row is compared with itself shifted by one pixel and with the next
+  row as large integers: XOR leaves non-zero bytes only where colours change, and a
+  regular expression finds them in C. The whole map takes about 1.4 seconds. Every pixel
+  of each changed run counts (a test caught taking only the first one).
+- **The war plan** names, for each siege, the player's closest army by land and the
+  moves it takes ("already there" at 0), or that no army reaches it by land and it has a
+  coast ("by sea only"); the first siege's advice says which army to send.
+- **Targets** without a border say whether the wanted land and the country both have a
+  coast: an army can then land by sea with transports. Subjects and allies get no
+  border note. A war there is still not advised.
+
+Moves count provinces, not days: terrain, rivers and the army's speed are not in it,
+and the path ignores who owns the land on the way. `CACHE_FORMAT` is now 9.
+

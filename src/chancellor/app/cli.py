@@ -30,6 +30,7 @@ from chancellor.game.localisation import Localisation, detect_language
 from chancellor.game.missions import MissionLibrary
 from chancellor.game.modifiers import ModifierLibrary
 from chancellor.game.power_rules import PowerRules
+from chancellor.game.province_map import ProvinceMap
 from chancellor.game.rules import GameRules
 from chancellor.live.casus_belli import load_casus_belli
 from chancellor.live.gamelog import game_log_for, game_log_path, read_probe, render_probe
@@ -549,6 +550,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 MissionLibrary.load(settings.game_dir),
                 DecisionLibrary.load(settings.game_dir),
                 tag,
+                ProvinceMap.load(settings.game_dir),
             )
             text = render_targets(
                 campaign,

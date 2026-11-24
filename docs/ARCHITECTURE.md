@@ -94,6 +94,7 @@ flowchart LR
 | `context.armies` | Every land army of a country (place, regiments by category, strength, morale, general, march), recruits, and the enemies' armies at war (D-071) | 6 |
 | `game.units` | Each unit type's category (infantry, cavalry, artillery, ships) from `common/units` (D-071) | 6 |
 | `game.buildings` | Building keys and base costs from `common/buildings`, for `build_building` (D-070) | 6 |
+| `game.province_map` | Which provinces touch, from `provinces.bmp`, `adjacencies.csv`, `default.map` and `climate.txt` (sea, lakes, wasteland); land distances and coasts (cached; D-079) | 6 |
 | `game.terrain` | Each province's terrain from `map/provinces.bmp`, `terrain.bmp` and `terrain.txt` (sampled, cached) | 4 |
 | `context.ae` | The AE of taking given provinces, per receiving country, and who would cross 50 (D-030) | 4 |
 | `game.ae_rules` | Its rules: AE per development, casus belli factors, prestige, difficulty, administrative efficiency, culture/religion/Empire factors, province positions | 4 |

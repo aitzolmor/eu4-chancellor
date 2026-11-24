@@ -17,8 +17,9 @@ when to stop fighting. :func:`war_plan` puts them together for one war:
   demands it covers now (:mod:`chancellor.context.peace`, occupied provinces only, war
   goal and justified ones first).
 
-All from the save: battles on the way, terrain, supply limits and fort levels against
-artillery are not computed.
+With the map files, each siege names the player's closest army by land and the moves
+it takes, or that only a fleet reaches it (D-079). Battles on the way, terrain, supply
+limits and fort levels against artillery are not computed.
 """
 
 from __future__ import annotations
@@ -53,6 +54,8 @@ class SiegeTarget:
         development: Its development.
         winter: The save's ``winter`` level (0 none … 3 severe).
         leader: Whether the enemy war leader owns it (its allies' land comes after).
+        army: The player's army closest to it by land, with the moves it takes (D-079).
+        by_sea: No army of the player's reaches it by land; a coast lets a fleet land one.
     """
 
     province: int
@@ -65,6 +68,8 @@ class SiegeTarget:
     development: float = 0.0
     winter: int = 0
     leader: bool = True
+    army: tuple[str, int] | None = None
+    by_sea: bool = False
 
     @property
     def why(self) -> str:
@@ -102,6 +107,7 @@ def war_plan(
     live: Any = None,
     wars: int = 1,
     kinds: dict[str, str] | None = None,
+    province_map: Any = None,
 ) -> WarPlan:
     """Plan one of the player's wars.
 
@@ -111,6 +117,8 @@ def war_plan(
         live: The probe mod's war score, if any.
         wars: How many wars the player is in.
         kinds: Unit type → category, from the game files.
+        province_map: Which provinces touch (``game.province_map``), for the closest
+            army to each siege (D-079).
     """
     tag = campaign.player
     peace = peace_options(campaign, war, live=live, wars=wars)
@@ -120,6 +128,8 @@ def war_plan(
         a for t in war.their_side if campaign.exists(t) for a in armies_of(campaign, t, kinds)
     ]
     sieges = _sieges(campaign, war, peace)
+    if province_map is not None and province_map.neighbours:
+        _distances(province_map, mine, sieges)
     retake = list(war.occupied_by_them)
     covered = _covered(peace)
     plan = WarPlan(war, peace, mine, theirs, sieges, retake, covered)
@@ -169,6 +179,26 @@ def _sieges(campaign: Campaign, war: WarReport, peace: PeaceOptions) -> list[Sie
         key=lambda s: (not s.war_goal, not s.leader, not s.fort, not s.claimed, -s.development)
     )
     return found
+
+
+def _distances(province_map: Any, armies: list[Army], sieges: list[SiegeTarget]) -> None:
+    """The player's closest army to each siege by land, or whether only a fleet gets there."""
+    reach = {
+        a.name: province_map.land_distances(a.location)
+        for a in armies
+        if a.location is not None and not a.at_sea and a.size
+    }
+    for siege in sieges:
+        found = [
+            (moves[siege.province], name)
+            for name, moves in reach.items()
+            if siege.province in moves
+        ]
+        if found:
+            moves, name = min(found)
+            siege.army = (name, moves)
+        elif reach:
+            siege.by_sea = province_map.coastal(siege.province)
 
 
 def _covered(peace: PeaceOptions) -> list[ProvinceDemand]:
@@ -226,7 +256,12 @@ def _advice(campaign: Campaign, plan: WarPlan, our_side: list[Army]) -> list[str
         lead = "If you fight on instead, besiege" if peace_first else "Besiege"
         if not any(s.leader for s in plan.sieges):
             lead = "All of the war leader's land is held. " + lead
-        lines.append(f"{lead} {first.name} first: {first.why}")
+        send = ""
+        if first.army:
+            send = f"; {_moves(first.army)}"
+        elif first.by_sea:
+            send = "; no army of yours reaches it by land: ship one there (it has a coast)"
+        lines.append(f"{lead} {first.name} first: {first.why}{send}")
     return lines
 
 
@@ -257,15 +292,23 @@ def render_war_plan(campaign: Campaign, plans: list[WarPlan]) -> str:
                 "",
                 "## Sieges, in order",
                 "",
-                "| # | Province | Owner | Why | Garrison | Dev | Winter |",
-                "| --- | --- | --- | --- | --- | --- | --- |",
+                "| # | Province | Owner | Why | Garrison | Dev | Winter | Closest army |",
+                "| --- | --- | --- | --- | --- | --- | --- | --- |",
             ]
             for i, siege in enumerate(plan.sieges[:SIEGES_SHOWN], 1):
                 winter = "harsh" if siege.winter >= HARSH_WINTER else "mild" if siege.winter else ""
                 garrison = f"{siege.garrison:,.0f}" if siege.garrison else ""
+                closest = (
+                    _moves(siege.army, short=True)
+                    if siege.army
+                    else "by sea only"
+                    if siege.by_sea
+                    else ""
+                )
                 lines.append(
                     f"| {i} | {siege.name} ({siege.province}) | {campaign.name(siege.owner)} "
-                    f"| {siege.why} | {garrison} | {siege.development:.0f} | {winter} |"
+                    f"| {siege.why} | {garrison} | {siege.development:.0f} | {winter} "
+                    f"| {closest} |"
                 )
             if len(plan.sieges) > SIEGES_SHOWN:
                 lines.append(f"\n{len(plan.sieges) - SIEGES_SHOWN} more enemy provinces not held.")
@@ -299,6 +342,15 @@ def render_war_plan(campaign: Campaign, plans: list[WarPlan]) -> str:
             "",
         ]
     return "\n".join(lines)
+
+
+def _moves(army: tuple[str, int], short: bool = False) -> str:
+    """``send Main (3 moves away)``, or ``Main is already there``."""
+    name, moves = army
+    if moves == 0:
+        return f"{name}, already there" if short else f"{name} is already there"
+    unit = "move" if moves == 1 else "moves"
+    return f"{name}, {moves} {unit}" if short else f"send {name} ({moves} {unit} away)"
 
 
 def _army(campaign: Campaign, army: Army) -> str:

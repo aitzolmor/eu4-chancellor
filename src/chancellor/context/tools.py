@@ -78,6 +78,7 @@ from chancellor.game.imperial_reforms import ImperialReformLibrary
 from chancellor.game.missions import MissionLibrary
 from chancellor.game.modifiers import ModifierLibrary
 from chancellor.game.power_rules import PowerRules
+from chancellor.game.province_map import ProvinceMap
 from chancellor.game.rules import GameRules
 from chancellor.game.trade_nodes import TradeGraph
 from chancellor.game.units import unit_kinds
@@ -1028,7 +1029,17 @@ class Toolbox:
         live = load_war_score(self.campaign, self.game_log).data
         kinds = unit_kinds(self.game_dir) if self.game_dir is not None else None
         total = len(war_reports(self.campaign, self.campaign.player))
-        plans = [war_plan(self.campaign, w, live=live, wars=total, kinds=kinds) for w in wars]
+        plans = [
+            war_plan(
+                self.campaign,
+                w,
+                live=live,
+                wars=total,
+                kinds=kinds,
+                province_map=self._province_map,
+            )
+            for w in wars
+        ]
         return render_war_plan(self.campaign, plans)
 
     def _get_armies(self, args: dict[str, Any]) -> str:
@@ -1683,7 +1694,9 @@ class Toolbox:
 
     def _get_expansion_targets(self, args: dict[str, Any]) -> str:
         tag = self._tag(args.get("country"))
-        report = find_targets(self.campaign, self._rules, self._missions, self._decisions, tag)
+        report = find_targets(
+            self.campaign, self._rules, self._missions, self._decisions, tag, self._province_map
+        )
         return render_targets(
             self.campaign, report, casus_belli=load_casus_belli(self.campaign, self.game_log)
         )
@@ -1736,7 +1749,12 @@ class Toolbox:
                 ),
                 "coring": coring_costs(self.campaign, self._coring_rules, self._rules, tag),
                 "targets": find_targets(
-                    self.campaign, self._rules, self._missions, self._decisions, tag
+                    self.campaign,
+                    self._rules,
+                    self._missions,
+                    self._decisions,
+                    tag,
+                    self._province_map,
                 ),
             }
         found = recommend(
@@ -1771,6 +1789,11 @@ class Toolbox:
     @cached_property
     def _decisions(self) -> DecisionLibrary:
         return DecisionLibrary.load(self._game_dir())
+
+    @cached_property
+    def _province_map(self) -> ProvinceMap | None:
+        """Optional: without the map files, distances are left out (D-079)."""
+        return ProvinceMap.load(self.game_dir) if self.game_dir else None
 
     @cached_property
     def _events(self) -> EventLibrary:

@@ -105,6 +105,8 @@ class Target:
         coalition_risk: How close taking land from the owner brings a coalition.
         border: Whether the country's armies can march to the owner: it borders the
             country, a subject, or a country giving military access (D-074).
+        by_sea: Without a border, whether the wanted land has a coast and so does the
+            country: a fleet can carry an army there (D-079).
     """
 
     owner: str
@@ -123,6 +125,7 @@ class Target:
     allied_defenders: list[str] = field(default_factory=list)
     coalition_risk: CoalitionRisk | None = None
     border: bool = True
+    by_sea: bool = False
 
     @property
     def optional_only(self) -> bool:
@@ -177,6 +180,7 @@ def find_targets(
     missions: MissionLibrary,
     decisions: DecisionLibrary,
     tag: str | None = None,
+    province_map: Any = None,
 ) -> TargetReport:
     """Find where a country should expand and how hard each target is.
 
@@ -186,6 +190,8 @@ def find_targets(
         missions: Mission definitions.
         decisions: Decision definitions (for formable nations).
         tag: The expanding country; defaults to the player.
+        province_map: Which provinces touch (the map files), to tell land reachable by
+            sea (D-079).
 
     Returns:
         The report.
@@ -240,8 +246,11 @@ def find_targets(
         _target(campaign, tag, owner, provinces, wanted) for owner, provinces in by_owner.items()
     ]
     reach = reachable(campaign, tag)
+    coast = _coast(campaign, tag, province_map)
     for target in targets:
         target.border = reach is None or target.owner in reach
+        if not target.border and coast and province_map is not None:
+            target.by_sea = any(province_map.coastal(p) for p in target.provinces)
     targets.sort(key=_attractiveness)
     return TargetReport(tag=tag, date=campaign.date, targets=targets, unowned=unowned)
 
@@ -268,6 +277,15 @@ def reachable(campaign: Campaign, tag: str) -> set[str] | None:
         block = campaign.country(other) or {}
         found |= {str(t) for t in as_list(block.get("neighbours"))}
     return found - {tag}
+
+
+def _coast(campaign: Campaign, tag: str, province_map: Any) -> bool:
+    """Whether the country owns a coastal province (needs the map files)."""
+    if province_map is None or not province_map.neighbours:
+        return False
+    country = campaign.country(tag) or {}
+    owned = [p for p in as_list(country.get("owned_provinces")) if isinstance(p, int)]
+    return any(province_map.coastal(p) for p in owned)
 
 
 def provinces_in(script: Any, rules: GameRules) -> set[int]:
@@ -621,9 +639,12 @@ def _notes(campaign: Campaign, target: Target) -> str:
         notes.append("in a coalition against you")
     if target.owner_at_war:
         notes.append("already at war")
-    if not target.border:
-        notes.append("no border: ships or other countries' land between")  # D-074
-    if target.optional_only:
+    if not target.border and not target.peaceful:  # no war on subjects or allies
+        if target.by_sea:  # D-079
+            notes.append("no border, but both coasts: an army can land by sea (transports)")
+        else:
+            notes.append("no border: ships or other countries' land between")  # D-074
+    if target.optional_only and not target.peaceful:
         notes.append("the condition has other ways too: war is optional")
     obstacles = _obstacles(campaign, target)
     if obstacles:

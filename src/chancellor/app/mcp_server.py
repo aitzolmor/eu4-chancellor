@@ -55,7 +55,9 @@ them and you can control their computer, call prepare_action first, follow its s
 and rules one at a time, confirm the marked click with the player, and after they save, \
 call verify_action. When the player asks you to play on your own towards a goal, \
 record and measure the goal, start_autonomy with the mode they pick, and follow the \
-loop autonomy_status gives until it says STOP.
+loop autonomy_status gives until it says STOP. For an event the player asks \
+about, or one on screen, get_event says what each option does, hidden effects \
+included.
 - Call them whenever a question depends on the campaign: the player's country, another \
 country, a possible war, the world, missions, formable nations or where to expand. \
 Several independent lookups can be made in parallel.
@@ -299,6 +301,10 @@ def build_server(provider: CampaignProvider) -> Any:
     @server.tool(description=_DESCRIPTIONS["get_peace_options"], annotations=read_only)
     def get_peace_options() -> str:
         return call("get_peace_options")
+
+    @server.tool(description=_DESCRIPTIONS["get_event"], annotations=read_only)
+    def get_event(title: str, options: list[str] | None = None) -> str:
+        return call("get_event", title=title, options=options)
 
     @server.tool(description=_DESCRIPTIONS["get_armies"], annotations=read_only)
     def get_armies(country: str | None = None) -> str:

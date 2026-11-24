@@ -40,8 +40,10 @@ from chancellor.context.autonomy import render_status as render_autonomy
 from chancellor.context.autonomy import save as save_autonomy
 from chancellor.context.autonomy import start as start_autonomy
 from chancellor.context.campaign import Campaign, CountryLookupError, _date_key
+from chancellor.context.conditions import Evaluator
 from chancellor.context.coring import coring_costs
 from chancellor.context.decisions import check_decisions, render_decisions
+from chancellor.context.events import find_events, render_event
 from chancellor.context.ledger import read_ledger, render_budget
 from chancellor.context.missions import mission_tree, render_missions
 from chancellor.context.peace import peace_options, render_peace
@@ -57,6 +59,7 @@ from chancellor.game.buildings import building_costs
 from chancellor.game.coring_rules import CoringRules
 from chancellor.game.decisions import DecisionLibrary
 from chancellor.game.development_rules import DevelopmentRules
+from chancellor.game.events import EventLibrary
 from chancellor.game.imperial_reforms import ImperialReformLibrary
 from chancellor.game.missions import MissionLibrary
 from chancellor.game.modifiers import ModifierLibrary
@@ -620,6 +623,30 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "get_event",
+        "description": (
+            "When an event window is on screen: give its title as the window shows it (or "
+            "the event id) and, if several events could share it, the options' texts. It "
+            "finds the event in the game files and says what each option does: the effects "
+            "in words, the hidden effects the tooltip leaves out, the events it fires next, "
+            "its costs and red lines, and how often the AI picks it. While the autonomous "
+            "mode runs, each option also gets the mode's verdict: choose an allowed one."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "title": {"type": "string", "description": "The title on screen, or an id."},
+                "options": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "The options' texts on screen, in order.",
+                },
+            },
+            "required": ["title"],
+            "additionalProperties": False,
+        },
+    },
+    {
         "name": "get_armies",
         "description": (
             "A country's land armies from the save: each army's name and id, where it "
@@ -746,6 +773,7 @@ _SCHEMAS: dict[str, dict[str, _Field]] = {
     "get_trade": {"country": _Field(str)},
     "get_wars": {"country": _Field(str)},
     "get_armies": {"country": _Field(str)},
+    "get_event": {"title": _Field(str, required=True), "options": _Field(list)},
     "get_peace_options": {},
     "get_budget": {"country": _Field(str)},
     "create_watch": {
@@ -895,6 +923,25 @@ class Toolbox:
             if line:
                 text = f"{text.rstrip()}\n\n_{line}_\n"
         return text
+
+    def _get_event(self, args: dict[str, Any]) -> str:
+        library = self._events
+        title = str(args["title"])
+        options = [str(o) for o in args.get("options") or []]
+        possible = None
+        if self.game_dir is not None:
+            evaluator = Evaluator(self.campaign, self._rules, self.campaign.player)
+
+            def possible(event: Any) -> bool | None:
+                if event.kind != "country_event" or not event.trigger:
+                    return None
+                return evaluator.country(event.trigger)
+
+        events = find_events(self.campaign, library, title, options, possible)
+        state = load_autonomy(autonomy_path(self.context_file))
+        mode = state.mode if state is not None and state.running else None
+        modifiers = self._modifiers if self.game_dir is not None else None
+        return render_event(self.campaign, events, library, modifiers, mode, title)
 
     def _get_armies(self, args: dict[str, Any]) -> str:
         tag = self._tag(args.get("country"))
@@ -1546,6 +1593,10 @@ class Toolbox:
     @cached_property
     def _decisions(self) -> DecisionLibrary:
         return DecisionLibrary.load(self._game_dir())
+
+    @cached_property
+    def _events(self) -> EventLibrary:
+        return EventLibrary.load(self._game_dir())
 
     @cached_property
     def _rules(self) -> GameRules:

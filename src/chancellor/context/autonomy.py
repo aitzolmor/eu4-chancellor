@@ -81,6 +81,8 @@ LOOP = (
     "get_recommendations and the other tools; one action at a time.",
     "Check every action with prepare_action. Carry it out only if it is allowed; if it "
     "says ASK THE PLAYER, stop and ask in the chat, and act only on their yes.",
+    "When an event window appears, call get_event with its title (and the options' "
+    "texts) and pick an option the mode allows; if none is allowed, ask the player.",
     "Stay inside the Europa Universalis IV window; never touch the launcher, Steam, "
     "Windows, other programs, the console or the settings.",
     "Save the game from the menu now and then (or rely on the monthly autosave, which "
@@ -257,6 +259,9 @@ def harms_of(kind: str, facts: dict[str, Any]) -> tuple[set[str], list[str]]:
     red: list[str] = []
     if kind in RED_LINE_KINDS:
         red.append(RED_LINE_KINDS[kind])
+    if kind == "event_option":  # an event's option, read by get_event (D-072)
+        harms |= set(facts.get("harms") or ())
+        red += [RED_LINE_KINDS.get(k, k) for k in facts.get("red") or ()]
     if kind in ("take_loan",):
         harms.add("loan")
     if kind in ("hire_mercenaries",):

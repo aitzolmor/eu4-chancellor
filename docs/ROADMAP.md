@@ -70,7 +70,8 @@ Goal: the assistant knows the game's content and can cross it with the campaign 
 - [x] Cache parsed game files on disk, and scan two levels of the save in one pass
   (`decisions` 10.3 s → 6.2 s; other commands 4–5 s, now dominated by the save scan)
 - [x] Evaluate mission triggers to tell "available" from "completable now" (D-054)
-- [ ] Index events and idea groups from `events/` and `common/`
+- [x] Index events from `events/` (D-072: `get_event`, options with hidden effects)
+- [ ] Index idea groups from `common/ideas` for idea-group advice
 - [x] `chancellor missions [<country>]`: mission tree with completion status from the save
 - [x] Readable trigger/effect descriptions (`context.script`), localised names and tooltips
 - [x] Resolve modifier effects (`common/event_modifiers`, triggered modifiers) so rewards show
@@ -336,6 +337,10 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
   march; recruits; the enemy's at war), and the actions recruit_regiment,
   hire_mercenaries and move_army, with a guardrail for marching on enemy armies
 - [ ] Check in game: an army's `path` while it marches, and the mercenary steps
+- [x] Events (D-072): `get_event` finds the window's event by its title and reads out
+  each option (hidden effects, events fired next, costs, red lines, the AI's weight),
+  with the mode's verdict while autonomy runs
+- [ ] Check `get_event` against real event windows (titles with names in them)
 - [ ] Then a Castile run (Granada, Spain)
 - Deferred (2026-11-23, the user's call; revisit after the first live run): *Stop* on
   the floating icon and the hotkey, and a coloured frame round the game's window. The

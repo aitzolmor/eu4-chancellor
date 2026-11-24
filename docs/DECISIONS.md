@@ -1920,3 +1920,36 @@ Not covered: battles on the way (only the destination is weighed), terrain, gene
 pips and morale in the odds, sieges, and naval transport. Unverified: the `path` field
 was not seen in a real save while an army marched (its shape, a list of province ids,
 is assumed), and the steps for mercenaries follow the localisation, not a screenshot.
+
+## D-072 — Events: read the script behind the window
+
+**Date:** 2026-11-24 · **Status:** Accepted (built; not yet tried against real windows)
+
+Events pause the game and wait for an option, so a run on its own meets one every few
+months. The window shows the title, the text and each option's tooltip, which leaves out
+`hidden_effect` blocks and never says what event comes next. Choosing from the tooltip
+alone is how players walk into a religious conversion or a chain of rebellions.
+
+- **`get_event`** takes the title as the window shows it (or the event's id) and, if
+  known, the options' texts. Every event that shows a window (6,292 in 1.37, parsed in
+  about a second and cached) is matched by its localised title: case, accents and
+  punctuation are ignored, placeholders such as `[Root.GetName]` match any words (a
+  title of placeholders only never matches), a written-out title beats one with
+  placeholders, close spellings are accepted, events whose trigger rules out the
+  player's country are dropped while others remain, and the options' texts break ties.
+- For each option it gives the effects in words (`context.script.describe`), **the
+  hidden effects**, the events it fires next (with their titles), its costs (an
+  `add_*` effect that goes the wrong way: stability, prestige, power, ducats; a rise in
+  inflation, corruption, war exhaustion or unrest), the condition that offers it, and
+  the AI's base weight. Effects applied whatever the choice (`immediate`, `after`) are
+  listed too.
+- **Guardrails:** while autonomy runs, each option gets the mode's verdict. Changing
+  religion or culture, ceding provinces, releasing subjects and breaking alliances or
+  unions are red lines (ask the player); losing stability or taking a loan are costs
+  only the urgent and desperate modes accept. The loop tells Claude to call `get_event`
+  for every window and pick an allowed option.
+
+Limits: events from mods are not indexed; scripted effects (`add_stability_or_adm_power`)
+are named, not expanded; costs inside `if` branches count whether or not the branch
+applies; a province event's `ROOT` is a province, so names in its title may not resolve.
+

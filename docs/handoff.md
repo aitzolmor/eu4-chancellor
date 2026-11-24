@@ -97,7 +97,8 @@ In priority order. The full list is in [ROADMAP](ROADMAP.md).
      the first part of the autonomous mode (D-070: goal, three modes, guardrails, stops,
      the panel's banner and Stop, the probe's monthly goal figures, and actions for
      loans, buildings, alliances, royal marriages and peace; armies with D-071:
-     `get_armies`, recruiting, mercenaries, marching). Stop on the icon and the
+     `get_armies`, recruiting, mercenaries, marching; events with D-072: `get_event`
+     reads each option's script, hidden effects included). Stop on the icon and the
      hotkey and a frame round the game are deferred by the user. Next: reinstall the
      probe (`chancellor probe install`) and check its goal figures in game, then a first
      live run in a new Portugal campaign with a peaceful goal and monthly autosave.

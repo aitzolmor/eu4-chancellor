@@ -52,6 +52,8 @@ flowchart LR
 | `game.decisions` | Decisions and formable nations from `decisions/` (`DecisionLibrary`) | 3 |
 | `context.conditions` | Three-valued evaluator for game conditions (true / false / unknown) | 3 |
 | `context.decisions` | Decisions a country can see, with a requirement checklist | 3 |
+| `game.events` | Events that show a window, from `events/`: title, trigger, immediate and after effects, options with their trigger, effect and AI weight (D-072) | 6 |
+| `context.events` | The event on screen found by its title (placeholders, accents, close matches, the trigger and the option texts to tell events apart), each option read out with hidden effects, costs, red lines and the autonomous mode's verdict (D-072) | 6 |
 | `context.targets` | Expansion targets: wanted provinces by owner, with war odds (`TargetReport`) | 3 |
 | `context.tools` | The queries as agent tools: definitions, input validation, `Toolbox` bound to a save | 4 |
 | `llm.client` | `ChancellorAgent`: streaming tool-use loop on the Messages API (caching, thinking, fallbacks) | 4 |

@@ -62,7 +62,9 @@ them and you can control their computer, call prepare_action first, follow its s
 and rules one at a time, confirm the marked click with the player, and after they save, \
 call verify_action. When the player asks you to play on your own towards a goal, \
 record and measure the goal, start_autonomy with the mode they pick, and follow the \
-loop autonomy_status gives until it says STOP.
+loop autonomy_status gives until it says STOP. For an event the player asks \
+about, or one on screen, get_event says what each option does, hidden effects \
+included.
 - Base every factual claim about the campaign on tool results. Call tools whenever a \
 question depends on the current state of the game: your own country, another country, a \
 possible war, the world, missions, formable nations or where to expand. Several \

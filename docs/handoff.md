@@ -100,7 +100,8 @@ In priority order. The full list is in [ROADMAP](ROADMAP.md).
      `get_armies`, recruiting, mercenaries, marching; events with D-072: `get_event`
      reads each option's script, hidden effects included; drills with D-073:
      `chancellor drill` on the user's saves, six committed; the run's diary with
-     D-075; setback stops and warnings with D-076). Stop on the icon and the
+     D-075; setback stops and warnings with D-076; `get_war_plan` with D-077). Stop on
+     the icon and the
      hotkey and a frame round the game are deferred by the user. Next: reinstall the
      probe (`chancellor probe install`) and check its goal figures in game, then a first
      live run in a new Portugal campaign with a peaceful goal and monthly autosave.

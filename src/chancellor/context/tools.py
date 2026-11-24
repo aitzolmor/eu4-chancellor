@@ -65,6 +65,7 @@ from chancellor.context.summarizer import summarize
 from chancellor.context.targets import find_targets, render_targets
 from chancellor.context.trade import render_trade, trade_line, trade_report
 from chancellor.context.war_check import check_war, render_war_check
+from chancellor.context.war_plan import render_war_plan, war_plan
 from chancellor.context.wars import render_wars, war_reports
 from chancellor.context.world import render_world, world_overview
 from chancellor.game.ae_rules import AeRules
@@ -692,6 +693,21 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "get_war_plan",
+        "description": (
+            "A plan for each of the player's wars: what to do now (ask for peace, seek or "
+            "avoid battle, retake land), the enemy provinces to besiege in order (the war "
+            "goal, forts, the capital, claims and cores, then the richest; harsh winters "
+            "flagged), the armies on both sides, and what the war score covers now. "
+            "`enemy` picks the war against that country."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {"enemy": _COUNTRY},
+            "additionalProperties": False,
+        },
+    },
+    {
         "name": "get_armies",
         "description": (
             "A country's land armies from the save: each army's name and id, where it "
@@ -821,6 +837,7 @@ _SCHEMAS: dict[str, dict[str, _Field]] = {
     "get_trade": {"country": _Field(str)},
     "get_wars": {"country": _Field(str)},
     "get_armies": {"country": _Field(str)},
+    "get_war_plan": {"enemy": _Field(str)},
     "get_event": {"title": _Field(str, required=True), "options": _Field(list)},
     "get_peace_options": {},
     "get_budget": {"country": _Field(str)},
@@ -998,6 +1015,19 @@ class Toolbox:
             save_autonomy(path, state)
         modifiers = self._modifiers if self.game_dir is not None else None
         return render_event(self.campaign, events, library, modifiers, mode, title)
+
+    def _get_war_plan(self, args: dict[str, Any]) -> str:
+        wars = war_reports(self.campaign, self.campaign.player)
+        if args.get("enemy"):
+            enemy = self._tag(str(args["enemy"]))
+            wars = [w for w in wars if enemy in w.their_side]
+            if not wars:
+                raise ToolInputError(f"You are not at war with {self.campaign.name(enemy)}.")
+        live = load_war_score(self.campaign, self.game_log).data
+        kinds = unit_kinds(self.game_dir) if self.game_dir is not None else None
+        total = len(war_reports(self.campaign, self.campaign.player))
+        plans = [war_plan(self.campaign, w, live=live, wars=total, kinds=kinds) for w in wars]
+        return render_war_plan(self.campaign, plans)
 
     def _get_armies(self, args: dict[str, Any]) -> str:
         tag = self._tag(args.get("country"))

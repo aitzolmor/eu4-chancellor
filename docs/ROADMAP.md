@@ -355,6 +355,11 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
 - [x] More stops (D-076): stability at -3, rebels holding the capital or three
   provinces, war exhaustion and overextension past each mode's limit, a coalition
   formed (the desperate mode goes on); warnings at three quarters of each limit
+- [x] War plan (D-077): `get_war_plan` per war: sieges in order (war goal, the leader's
+  forts and capital, claims, development; allies' land after; harsh winters flagged),
+  seek or avoid battle, retake, and peace when the score covers occupied land
+- [ ] War plan: distances between armies and sieges (province adjacency from the map),
+  supply limits, and fort levels against artillery
 - [ ] Then a Castile run (Granada, Spain)
 - Deferred (2026-11-23, the user's call; revisit after the first live run): *Stop* on
   the floating icon and the hotkey, and a coloured frame round the game's window. The

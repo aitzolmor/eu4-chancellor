@@ -111,6 +111,8 @@ LOOP = (
     "Check every action with prepare_action, giving `why` in one sentence (the diary "
     "keeps it). Carry it out only if it is allowed; if it says ASK THE PLAYER, stop and "
     "ask in the chat, and act only on their yes.",
+    "At war, follow get_war_plan: besiege in its order with move_army, avoid the "
+    "battles it says to avoid, and ask for peace when it says the score covers the goal.",
     "When an event window appears, call get_event with its title (and the options' "
     "texts) and pick an option the mode allows; if none is allowed, ask the player. "
     "Write the option you chose and why with autonomy_note.",

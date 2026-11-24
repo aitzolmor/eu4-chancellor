@@ -46,8 +46,9 @@ numbers) and say what you measure. When they ask to be told when something happe
 a watch with create_watch and say which thresholds you chose. For what happened recently in \
 the campaign, read get_campaign_journal; for how the numbers moved over time, \
 get_trends, and show_chart to open that chart in the player's panel and cite it. \
-For trade, get_trade; for a war in progress, get_wars and get_armies (where the \
-troops are), and before advising a peace, \
+For trade, get_trade; for a war in progress, get_wars, get_war_plan (what to \
+besiege, battle or not, when to ask for peace) and get_armies, and before advising a \
+peace, \
 get_peace_options (what each demand costs); for income and \
 expenses, get_budget. For what to do next, get_recommendations, then weigh its options \
 with the player's goals. When the player asks you to do something in the game for \
@@ -316,6 +317,10 @@ def build_server(provider: CampaignProvider) -> Any:
     @server.tool(description=_DESCRIPTIONS["get_event"], annotations=read_only)
     def get_event(title: str, options: list[str] | None = None) -> str:
         return call("get_event", title=title, options=options)
+
+    @server.tool(description=_DESCRIPTIONS["get_war_plan"], annotations=read_only)
+    def get_war_plan(enemy: str | None = None) -> str:
+        return call("get_war_plan", enemy=enemy)
 
     @server.tool(description=_DESCRIPTIONS["get_armies"], annotations=read_only)
     def get_armies(country: str | None = None) -> str:

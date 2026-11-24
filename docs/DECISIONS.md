@@ -2075,3 +2075,35 @@ long before either, and a run that keeps acting through it digs deeper. Now
 Not covered: unrest about to spawn rebels, a disinherited or dying heir, a regency, and
 a legitimacy collapse.
 
+## D-077 — A war plan: what to besiege, whether to fight, when to make peace
+
+**Date:** 2026-11-24 · **Status:** Accepted (checked on two of the user's war saves)
+
+With armies (D-071) Claude could move troops, but nothing said where to, whether to risk
+a battle, or when the war had paid for itself. `get_war_plan` answers that per war,
+from the save:
+
+- **Sieges, in order:** the war goal; then the enemy war leader's land before its
+  allies' (its peace ends the war); within each, forts first (`fort_*` buildings with
+  their garrison; a fort's zone of control stops armies marching past it and its land
+  falls with it), the capital (which has a garrison of its own), the player's claims and
+  cores, then development. Land the player's side holds is left out; a harsh winter
+  (`winter` 2 or more) is flagged for attrition.
+- **Battle:** the enemy's largest army against the player's side: at 1.5 to 1 or better
+  seek it out; otherwise avoid it, besiege elsewhere and merge armies.
+- **Retake** the side's provinces the enemy holds: they cost war score.
+- **Peace:** from a war score of 50, the occupied provinces it covers now (war goal and
+  justified ones first, at the peace screen's prices, D-064) and the advice to ask for
+  peace; when the score is -25 or worse, to look at a white peace. While peace is
+  advised, the next siege is offered only "if you fight on instead".
+- The autonomous mode's loop now says to follow it at war.
+
+On the user's saves: Austria 1537 against Poland (+87) is told to ask for peace now for
+Barlad, the claimed Moldavian provinces and Poznan, as the user did; every Polish
+province is already held, so further sieges are the allies' (Naples first, a fort).
+The save before the peace with Burgundy (+56) is told the score covers Lorraine, Dijon,
+Antwerp and 's-Hertogenbosch.
+
+Not computed: distances (the save has no province adjacency; the map files would give
+it), battles on the way, terrain, supply limits, and fort levels against artillery.
+

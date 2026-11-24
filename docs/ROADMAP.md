@@ -345,8 +345,8 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
   (goal, drill mode, the goal's action and the advice through `prepare_action`), with
   six committed drills (Austria 1483/1535, Castile 1446); `--model` lets a local model
   take the next step; `start_autonomy(drill=true)` does the same in Claude Desktop
-- [ ] Drill findings to look into: the advice proposes wars far from home (Austria on
-  Portugal in 1483, Castile on Jolof and Benin in 1446)
+- [x] Drill finding fixed (D-074): the advice proposed wars far from home (Austria on
+  Portugal in 1483, Castile on Jolof and Benin in 1446); now a war needs a border
 - [ ] A Portugal 1444 save as the first run's starting drill
 - [ ] Then a Castile run (Granada, Spain)
 - Deferred (2026-11-23, the user's call; revisit after the first live run): *Stop* on

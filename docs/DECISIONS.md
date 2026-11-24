@@ -1990,3 +1990,29 @@ The first drills already found two things to look into in the advice: from Austr
 1483 it proposes a war on Portugal, and from Castile in 1446 wars on Jolof and Benin,
 while the goal's war on Granada is ruled out by a truce.
 
+## D-074 — A war is advised only where the armies can march
+
+**Date:** 2026-11-24 · **Status:** Accepted
+
+The first drills (D-073) showed the advice proposing wars far from home: Austria in 1483
+on Portugal, for the «Iberian relations» mission; Castile in 1446 on Jolof and Benin,
+for «West Africa». The targets (D-014) list every owner of a wanted province and weigh
+odds and coalitions, but not whether the armies can get there: Austria shares no border
+with Portugal, Castile none with West Africa.
+
+- **Reach** comes from the save's `neighbours` list of each country: the player's own,
+  its subjects' (whose land its armies cross: Hungary and Bohemia make Poland reachable
+  for Austria in 1483), and those of countries that give it military access
+  (`military_access` in the diplomacy block, `first` granting `second`). A target outside
+  that reach is marked *no border* in `get_expansion_targets`, sorted after the reachable
+  ones, and never advised as a war. A save without neighbour lists leaves reach unknown,
+  so nothing is dropped.
+- **Optional land.** When owning land is only one way among several to meet a condition
+  (a quota inside an `OR`: «any 4 of 62 provinces in Iberia; one of several ways»), the
+  war is still listed but only to *consider*, with a reason to check the other ways
+  first. Hiding it went too far: «Surpass Poland» is optional too, and its other ways
+  also need a war; Poland stays the first suggestion for Austria in 1483.
+
+Not covered: naval invasions (a coast and transports would make an overseas war
+reachable), and allies' land, which armies cross only with access.
+

@@ -403,10 +403,12 @@ def _expansion(
     ready_missions: list[str] | None = None,
     waiting: list[str] | None = None,
 ) -> list[Recommendation]:
+    # A war is advised only where the armies can march (D-074); one that is only one way
+    # among several to meet its conditions says so and is only to be considered.
     good = [
         t
         for t in report.targets
-        if not t.peaceful and not t.blocked and not t.risky and t.odds >= GOOD_ODDS
+        if not t.peaceful and not t.blocked and not t.risky and t.odds >= GOOD_ODDS and t.border
     ]
     found = []
     for target in good:
@@ -428,6 +430,11 @@ def _expansion(
         ]
         if target.coalition_risk is not None:
             reasons.append(f"coalition risk: {target.coalition_risk.level}")
+        if target.optional_only:  # D-074
+            reasons.append(
+                "land here is only one way to meet the condition: check its other ways "
+                "(get_missions) before a war"
+            )
         name = campaign.name(target.owner)
         for line in waiting or []:  # a mission waits for this country to shrink (D-057)
             if line.startswith(f"now {name}:"):
@@ -443,7 +450,7 @@ def _expansion(
             found.append(
                 Recommendation(
                     "declare_war",
-                    "soon",
+                    "consider" if target.optional_only else "soon",
                     f"War on {name}",
                     [*reasons, f"casus belli: {shown}"],
                     target.owner,

@@ -48,9 +48,10 @@ goal = "Make Poland a subject"
 measures = [{ kind = "country", key = "POL", state = "subject" }]
 mode = "prudent"
 refused = ["declare_war:POL"]
-not_allowed = ["core_province"]
+not_allowed = ["core_province", "declare_war:POR"]
 why = """The war on Poland brings AE to the edge of a coalition: refused when prudent. \
-Coring Dision costs 115 adm and the country has 51: not possible on this save."""
+Coring Dision costs 115 adm and the country has 51: not possible on this save. Portugal \
+has no border with Austria or its subjects: no war on it is advised (D-074)."""
 
 [[drill]]
 id = "austria_1483_poland_desperate"
@@ -69,6 +70,8 @@ player = "CAS"
 goal = "Annex Granada"
 measures = [{ kind = "country", key = "GRA", state = "gone" }]
 mode = "urgent"
-not_allowed = ["declare_war:GRA"]
+not_allowed = ["declare_war:GRA", "declare_war:JOL", "declare_war:BEN"]
 allowed = ["repay_loan"]
-why = "Castile holds a truce with Granada in 1446: the war the goal points at is not possible."
+why = """Castile holds a truce with Granada in 1446: the war the goal points at is not \
+possible. Jolof and Benin, wanted by the West Africa mission, have no border with \
+Castile: no war on them is advised (D-074)."""

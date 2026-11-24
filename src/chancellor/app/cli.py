@@ -202,6 +202,26 @@ def build_parser() -> argparse.ArgumentParser:
     )
     evaluate.add_argument("--cases", help="Comma-separated case ids to ask (default: all).")
 
+    drill = sub.add_parser(
+        "drill",
+        help="Drill the autonomous mode on your saves: goal, mode, verdicts (D-073).",
+        description=(
+            "Runs each drill in evals/drills*.toml (or the files given) on the save it names: "
+            "records the goal, starts autonomy in drill mode, and puts the goal's action and "
+            "every recommendation through prepare_action, reporting the mode's verdicts and "
+            "the checks that fail. With --model, a local model takes the next step instead. "
+            "Drills whose save is missing are skipped."
+        ),
+    )
+    drill.add_argument("files", nargs="*", type=Path, help="Drill files (default: evals/).")
+    drill.add_argument("--cases", help="Comma-separated drill ids (default: all).")
+    drill.add_argument(
+        "--model", help="A model on an OpenAI-compatible server (e.g. LM Studio's qwen3-4b)."
+    )
+    drill.add_argument(
+        "--base-url", default="http://localhost:1234/v1", help="The server (default: LM Studio)."
+    )
+
     journal = sub.add_parser(
         "journal",
         parents=[common],
@@ -310,6 +330,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.model:
             return _run_model_evals(args)
         return _run_evals(args.files)
+    if args.command == "drill":
+        return _run_drills(args)
     if args.command == "clear-cache":
         removed = clear_cache()
         print(f"Removed {removed} cached file(s) from {cache_dir()}.", file=sys.stderr)
@@ -700,6 +722,59 @@ def _run_evals(files: list[Path]) -> int:
             results = run_eval(evalset, runner)
         _write_stdout(render_results(evalset, results))
         failed += sum(1 for r in results if not r.passed)
+    return 1 if failed else 0
+
+
+def _run_drills(args: argparse.Namespace) -> int:
+    """Run the drills of the autonomous mode; exit code 1 if any fails (D-073)."""
+    import tempfile
+
+    from chancellor.drill import (
+        Saves,
+        check,
+        drill_files,
+        dry_run,
+        load_drills,
+        render_dry_run,
+        render_model_drill,
+        run_model_drill,
+    )
+
+    settings = load_settings()
+    language = settings.language or (
+        detect_language(settings.save_dir.parent) if settings.save_dir else "english"
+    )
+    ids = {i.strip() for i in args.cases.split(",")} if args.cases else None
+    saves = Saves(settings.save_dir, settings.game_dir, language)
+    failed = 0
+    for path in args.files or drill_files():
+        for drill in load_drills(path):
+            if ids and drill.id not in ids:
+                continue
+            with tempfile.TemporaryDirectory() as work:
+                toolbox = saves.toolbox(drill, Path(work))
+                if toolbox is None:
+                    print(f"Skipped {drill.id}: {drill.save} is not here.", file=sys.stderr)
+                    continue
+                if args.model:
+                    from chancellor.app.mcp_server import INSTRUCTIONS
+                    from chancellor.llm.local import ask
+
+                    result = run_model_drill(
+                        toolbox,
+                        drill,
+                        lambda q, t: ask(
+                            q, t, args.model, system=INSTRUCTIONS, base_url=args.base_url
+                        ),
+                        Path(work),
+                    )
+                    _write_stdout(render_model_drill(result, args.model))
+                    failed += not result.passed
+                    continue
+                run = dry_run(toolbox, drill)
+                failures = check(run)
+                _write_stdout(render_dry_run(run, failures) + "\n")
+                failed += bool(failures)
     return 1 if failed else 0
 
 

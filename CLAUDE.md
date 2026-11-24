@@ -76,6 +76,7 @@ chancellor probe install|read  # prototype mod: war score, casus belli via game.
 chancellor journal --backfill [--ids ID,...]  # add older saves of this campaign
 chancellor eval            # evaluation set (evals/*.toml) against its save, if present
 chancellor eval --model qwen3-4b --cases a,b  # ask a local model (LM Studio) the questions
+chancellor drill           # drills of the autonomous mode on your saves (evals/drills.toml)
 chancellor mcp-config --client lmstudio --write  # add the server to LM Studio
 ```
 

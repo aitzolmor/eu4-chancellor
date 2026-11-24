@@ -26,12 +26,18 @@ from chancellor.context.act import (
 from chancellor.context.act import SUPPORTED as ACT_KINDS
 from chancellor.context.act import prepare as prepare_action
 from chancellor.context.act import verify as verify_action
-from chancellor.context.advice import Goal, goals_from, recommend, render_recommendations
+from chancellor.context.advice import (
+    Goal,
+    Recommendation,
+    goals_from,
+    recommend,
+    render_recommendations,
+)
 from chancellor.context.ae import render_ae_section
 from chancellor.context.alerts import ReadyNow, ready_now
 from chancellor.context.armies import armies_of, enemies_at_war, render_armies
+from chancellor.context.autonomy import DRILL_NOTE, AutonomyError, autonomy_path
 from chancellor.context.autonomy import MODES as AUTONOMY_MODES
-from chancellor.context.autonomy import AutonomyError, autonomy_path
 from chancellor.context.autonomy import check_stop as check_autonomy_stop
 from chancellor.context.autonomy import finish as finish_autonomy
 from chancellor.context.autonomy import guard as autonomy_guard
@@ -581,6 +587,13 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                 "goal": {"type": "integer", "description": "The goal's id (#n)."},
                 "mode": {"type": "string", "enum": list(AUTONOMY_MODES)},
                 "years": {"type": "integer", "description": "In-game years at most."},
+                "drill": {
+                    "type": "boolean",
+                    "description": (
+                        "A drill: choose and check actions as in a real run, but never "
+                        "touch the game; say what you would click instead."
+                    ),
+                },
             },
             "required": ["goal"],
             "additionalProperties": False,
@@ -767,6 +780,7 @@ _SCHEMAS: dict[str, dict[str, _Field]] = {
         "goal": _Field(int, required=True),
         "mode": _Field(str),
         "years": _Field(int),
+        "drill": _Field(bool),
     },
     "autonomy_status": {},
     "stop_autonomy": {"reason": _Field(str)},
@@ -1337,7 +1351,10 @@ class Toolbox:
                 state.actions.append(action.id)
                 save_autonomy(autonomy_path(self.context_file), state)
         mode = state.mode if verdict is not None and state is not None else None
-        return render_prepared(self.campaign, prepared, verdict, mode)
+        text = render_prepared(self.campaign, prepared, verdict, mode)
+        if state is not None and state.running and state.drill:
+            text = f"{DRILL_NOTE}\n\n{text}"
+        return text
 
     def _action_facts(self, kind: str, target: Any) -> dict[str, Any]:
         """What the autonomous mode's guard needs to know about an action (D-070)."""
@@ -1387,6 +1404,7 @@ class Toolbox:
                 str(args.get("mode") or "prudent"),
                 self.campaign.date,
                 args.get("years"),
+                drill=bool(args.get("drill")),
             )
         except AutonomyError as exc:
             raise ToolInputError(str(exc)) from exc
@@ -1522,6 +1540,16 @@ class Toolbox:
 
     def _get_recommendations(self, args: dict[str, Any]) -> str:
         tag = self._tag(args.get("country"))
+        found, goals, missing = self.recommendations(tag)
+        return render_recommendations(self.campaign, found, goals, tag, missing)
+
+    def recommendations(self, tag: str) -> tuple[list[Recommendation], list[Goal], list[str]]:
+        """What a country could do next, with the player's goals and what is unknown.
+
+        Returns:
+            The recommendations, the player's goals they were weighed with, and the data
+            that was missing (said in the output).
+        """
         player = tag == self.campaign.player
         goals: list[Goal] = []
         if player:
@@ -1570,7 +1598,7 @@ class Toolbox:
             live=live.data if live else None,
             **inputs,
         )
-        return render_recommendations(self.campaign, found, goals, tag, missing)
+        return found, goals, missing
 
     # --- helpers ------------------------------------------------------------------------
 

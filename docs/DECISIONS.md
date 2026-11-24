@@ -1953,3 +1953,40 @@ Limits: events from mods are not indexed; scripted effects (`add_stability_or_ad
 are named, not expanded; costs inside `if` branches count whether or not the branch
 applies; a province event's `ROOT` is a province, so names in its title may not resolve.
 
+## D-073 — Drills: the autonomous mode on real saves, without the game
+
+**Date:** 2026-11-24 · **Status:** Accepted (built; six drills pass)
+
+The autonomous mode could only be tried by playing, which the user could not do for a
+while, and a live run is slow and uses the plan's limits. Most of what can go wrong is
+decided before any click: which action the goal points at, what the advice offers, and
+what each mode's guardrails say. That chain runs on a save alone, so it is drilled on
+the user's own saves:
+
+- **Dry run** (`chancellor drill`, free and deterministic): for each drill in
+  `evals/drills*.toml` (a save, a goal with its measures, a mode), the goal is recorded
+  in a scratch player context, autonomy starts in drill mode, `autonomy_status` gives
+  the progress and any stop, then the goal's own action (complete its mission; a war on
+  the country to annex or subjugate) and every recommendation that `prepare_action` can
+  carry out go through it. Each gets its verdict: allowed, refused by the mode, ask the
+  player, not possible on this save. The drill states what must come out
+  (`allowed`, `refused`, `ask`, `not_allowed`, as kinds or `kind:target`, or `stop`), so
+  a change that flips a known decision fails `pytest` where the save exists.
+- **With a model** (`chancellor drill --model qwen3-4b`): a local model gets the drill as
+  a question and the tools; it passes when it read `autonomy_status` and prepared an
+  action the save and the mode allowed.
+- **In Claude Desktop**: `start_autonomy` takes `drill: true`. The status then gives the
+  drill's rules instead of the loop (choose, check with `prepare_action`, answer; never
+  click), `prepare_action` heads its output with a DRILL note, and the panel's banner
+  says no clicks are made. Free on the user's plan.
+
+Saves are Austria and Castile ones the user already has (seventeen Austrian saves from
+1449 to 1539, seven Castilian from 1446 to 1525); a Portugal 1444 save, made by starting
+the new campaign and saving at once, will be the first run's starting drill. Drill
+files name dated saves (`Austria1483_03_02.eu4`), not the user's own save names, which
+are in Spanish.
+
+The first drills already found two things to look into in the advice: from Austria in
+1483 it proposes a war on Portugal, and from Castile in 1446 wars on Jolof and Benin,
+while the goal's war on Granada is ruled out by a truce.
+

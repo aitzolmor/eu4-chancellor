@@ -281,8 +281,10 @@ def build_server(provider: CampaignProvider) -> Any:
         description=_DESCRIPTIONS["start_autonomy"],
         annotations=ToolAnnotations(readOnlyHint=False, openWorldHint=False),
     )
-    def start_autonomy(goal: int, mode: str | None = None, years: int | None = None) -> str:
-        return call("start_autonomy", goal=goal, mode=mode, years=years)
+    def start_autonomy(
+        goal: int, mode: str | None = None, years: int | None = None, drill: bool | None = None
+    ) -> str:
+        return call("start_autonomy", goal=goal, mode=mode, years=years, drill=drill)
 
     @server.tool(
         description=_DESCRIPTIONS["autonomy_status"],

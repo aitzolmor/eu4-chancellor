@@ -690,6 +690,7 @@ def _autonomy_detail(state: Autonomy | None) -> dict[str, Any] | None:
         "status": state.status,
         "reason": state.reason,
         "stop_requested": state.stop_requested,
+        "drill": state.drill,
     }
 
 

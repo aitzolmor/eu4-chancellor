@@ -638,7 +638,8 @@ function showAutonomy(state) {
   $("autonomy").hidden = !running;
   if (!running) return;
   const stopping = state.stop_requested ? " Stopping at its next step…" : "";
-  $("autonomy-goal").textContent = `Goal #${state.goal}: ${state.goal_text} (${state.mode} mode).${stopping}`;
+  const drill = state.drill ? " Drill: no clicks in the game." : "";
+  $("autonomy-goal").textContent = `Goal #${state.goal}: ${state.goal_text} (${state.mode} mode).${drill}${stopping}`;
   $("autonomy-stop").disabled = Boolean(state.stop_requested);
 }
 

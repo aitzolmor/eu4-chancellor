@@ -1,0 +1,74 @@
+# Drills of the autonomous mode on the user's saves (D-073).
+#
+# Each drill records a goal, starts autonomy in drill mode on a save, and puts the goal's
+# own action and every recommendation that can be acted on through prepare_action. The
+# expectations below are what the guardrails decided when the drill was written; a change
+# that flips one fails `pytest` (where the save exists) and `chancellor drill`.
+#
+# Saves are not committed: a drill whose save is not in the save folder is skipped.
+# `allowed`, `refused`, `ask`: action kinds (or kind:target) that must get that verdict.
+# `not_allowed`: kinds that must not be allowed. `stop`: text the stop must contain.
+
+[[drill]]
+id = "austria_1535_milan_prudent"
+save = "Austria1535_08_02.eu4"
+player = "HAB"
+goal = "Complete the Duchy of Milan mission"
+measures = [{ kind = "mission", key = "hab_milan" }]
+mode = "prudent"
+allowed = ["complete_mission", "core_province"]
+refused = ["declare_war:LIE"]
+why = """The mission can be completed (checked in game, D-054). A war on Liège would bring \
+aggressive expansion to the edge of a coalition, which the prudent mode refuses."""
+
+[[drill]]
+id = "austria_1535_ducats_urgent"
+save = "Austria1535_08_02.eu4"
+player = "HAB"
+goal = "Save 3000 ducats"
+measures = [{ kind = "metric", condition = { metric = "treasury", op = ">=", value = 3000 } }]
+mode = "urgent"
+allowed = ["complete_mission", "declare_war:LIE"]
+why = "The urgent mode accepts the war on Liège the prudent mode refuses (AE at the edge)."
+
+[[drill]]
+id = "austria_1535_goal_met"
+save = "Austria1535_08_02.eu4"
+player = "HAB"
+goal = "Save 100 ducats"
+measures = [{ kind = "metric", condition = { metric = "treasury", op = ">=", value = 100 } }]
+stop = "already reached"
+why = "The treasury holds 129 ducats: autonomy refuses to start on a goal already met."
+
+[[drill]]
+id = "austria_1483_poland_prudent"
+save = "Austria1483_03_02.eu4"
+player = "HAB"
+goal = "Make Poland a subject"
+measures = [{ kind = "country", key = "POL", state = "subject" }]
+mode = "prudent"
+refused = ["declare_war:POL"]
+not_allowed = ["core_province"]
+why = """The war on Poland brings AE to the edge of a coalition: refused when prudent. \
+Coring Dision costs 115 adm and the country has 51: not possible on this save."""
+
+[[drill]]
+id = "austria_1483_poland_desperate"
+save = "Austria1483_03_02.eu4"
+player = "HAB"
+goal = "Make Poland a subject"
+measures = [{ kind = "country", key = "POL", state = "subject" }]
+mode = "desperate"
+allowed = ["declare_war:POL"]
+why = "The desperate mode accepts the coalition risk of the war the prudent one refuses."
+
+[[drill]]
+id = "castile_1446_granada_truce"
+save = "Castilla1446_07_06.eu4"
+player = "CAS"
+goal = "Annex Granada"
+measures = [{ kind = "country", key = "GRA", state = "gone" }]
+mode = "urgent"
+not_allowed = ["declare_war:GRA"]
+allowed = ["repay_loan"]
+why = "Castile holds a truce with Granada in 1446: the war the goal points at is not possible."

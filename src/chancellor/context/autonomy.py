@@ -72,6 +72,20 @@ SAFE_ODDS = 1.5  # attackers' regiments to defenders' for a prudent war
 EVEN_ODDS = 1.0  # below this the enemy side is stronger: a red line
 LOSING_SCORE = -50.0  # the player's war score at which autonomy ends
 
+DRILL_NOTE = (
+    "**DRILL: do not touch the game.** Say which action you chose and why, and list the "
+    "clicks you would make; nothing is carried out."
+)
+DRILL_LOOP = (
+    "Call autonomy_status first; if it says STOP, stop and say why.",
+    "Read the state with the tools (get_recommendations, get_country_briefing, "
+    "get_armies, get_wars...) and choose the one action that brings the goal closer "
+    "within the mode.",
+    "Check it with prepare_action. If it is refused, choose another; if it says ASK THE "
+    "PLAYER, say you would ask and why.",
+    "Never click, type or take screenshots: answer with the action, the reasons, the "
+    "verdict and the steps you would follow, then stop.",
+)
 LOOP = (
     "Call autonomy_status before every action; if it says STOP, stop at once and tell "
     "the player why.",
@@ -111,6 +125,7 @@ class Autonomy:
         reason: Why it is no longer running.
         stop_requested: The player pressed *Stop*; the next status check stops it.
         actions: Ids of the actions prepared while it ran.
+        drill: A drill: Claude chooses and checks actions but never touches the game.
         updated: When it last changed (nanoseconds), for the panel.
     """
 
@@ -123,6 +138,7 @@ class Autonomy:
     reason: str = ""
     stop_requested: bool = False
     actions: list[int] = field(default_factory=list)
+    drill: bool = False
     updated: int = 0
 
     @property
@@ -155,8 +171,16 @@ def save(path: Path, state: Autonomy) -> Autonomy:
     return state
 
 
-def start(goal: int, goal_text: str, mode: str, started_on: str, years: int | None) -> Autonomy:
-    """A new running state.
+def start(
+    goal: int,
+    goal_text: str,
+    mode: str,
+    started_on: str,
+    years: int | None,
+    *,
+    drill: bool = False,
+) -> Autonomy:
+    """A new running state (``drill``: choose and check, never act).
 
     Raises:
         AutonomyError: If the mode is unknown or the time limit is not a positive number.
@@ -169,7 +193,7 @@ def start(goal: int, goal_text: str, mode: str, started_on: str, years: int | No
     if years:
         year, rest = started_on.split(".", 1)
         until = f"{int(year) + years}.{rest}"
-    return Autonomy(goal, goal_text, mode, started_on, until)
+    return Autonomy(goal, goal_text, mode, started_on, until, drill=drill)
 
 
 def request_stop(path: Path) -> Autonomy | None:
@@ -341,7 +365,7 @@ def render_status(
             "# Autonomous mode: off\n\nNot started. The player starts it with a recorded, "
             "measured goal (start_autonomy).\n"
         )
-    lines = [f"# Autonomous mode: {state.status.upper()}", ""]
+    lines = [f"# Autonomous mode: {state.status.upper()}{' (DRILL)' if state.drill else ''}", ""]
     if stop:
         lines += [f"**STOP**: {stop}. Stop acting now and tell the player.", ""]
     elif not state.running:
@@ -366,8 +390,9 @@ def render_status(
             "the game (or let the monthly autosave run) before judging progress"
         )
     if state.running and not stop:
-        lines += ["", "## The loop", ""]
-        lines += [f"{i}. {rule}" for i, rule in enumerate(LOOP, 1)]
+        lines += ["", "## The drill" if state.drill else "## The loop", ""]
+        rules = DRILL_LOOP if state.drill else LOOP
+        lines += [f"{i}. {rule}" for i, rule in enumerate(rules, 1)]
     return "\n".join(lines) + "\n"
 
 

@@ -352,6 +352,9 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
   (`why`), checks, goal progress, events, Claude's notes (`autonomy_note`) and the stop,
   in `autonomy.json`; the latest entries in `autonomy_status` and the panel, and a
   report of the whole run when it ends
+- [x] More stops (D-076): stability at -3, rebels holding the capital or three
+  provinces, war exhaustion and overextension past each mode's limit, a coalition
+  formed (the desperate mode goes on); warnings at three quarters of each limit
 - [ ] Then a Castile run (Granada, Spain)
 - Deferred (2026-11-23, the user's call; revisit after the first live run): *Stop* on
   the floating icon and the hotkey, and a coloured frame round the game's window. The

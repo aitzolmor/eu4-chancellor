@@ -79,7 +79,7 @@ flowchart LR
 | `player.backfill` | Older saves grouped by campaign id; the groups the player picks are read into the journal (D-045) | 4 |
 | `app/web/charts.js` | The panel's Charts tab: small-multiple SVG line charts of the journal's numbers, with events, hover and a table (D-045); the budget by category (D-053); each chart has an id the model can point to (D-068) | 5 |
 | `drill` | Drills of the autonomous mode on the user's saves: the goal's action and the advice through `prepare_action` with the mode's verdicts, checked against `evals/drills*.toml`; or a local model taking the next step (D-073) | 6 |
-| `context.autonomy` | The autonomous mode (D-070): its state in `autonomy.json`, the guardrails of each mode, red lines, the stops (goal met, time limit, bankruptcy, a war lost, the player's Stop), and the run's diary and report (D-075) | 6 |
+| `context.autonomy` | The autonomous mode (D-070): its state in `autonomy.json`, the guardrails of each mode, red lines, the stops (goal met, time limit, bankruptcy, a war lost, the player's Stop, setbacks by mode with warnings before them, D-076), and the run's diary and report (D-075) | 6 |
 | `context.act` | Act (D-069): an action checked against the save, its steps and rules for computer use, recorded in `actions.json`, and verified on a later save | 6 |
 | `player.charts` | The charts the model can name (`show_chart`), the request file the panel watches, and the chart's numbers for the answer (D-068) | 5 |
 | `context.wars` | A country's wars: real start, goal, occupations both ways, losses, recorded battles, quarterly war score (D-050) | 4 |

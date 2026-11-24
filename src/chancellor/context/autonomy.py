@@ -71,6 +71,17 @@ RED_LINE_KINDS = {
 SAFE_ODDS = 1.5  # attackers' regiments to defenders' for a prudent war
 EVEN_ODDS = 1.0  # below this the enemy side is stronger: a red line
 LOSING_SCORE = -50.0  # the player's war score at which autonomy ends
+# Setbacks that end a run (D-076), per mode: the desperate mode tolerates more of what it
+# accepts. A warning comes before each stop, so Claude can turn back in time.
+STOP_LIMITS: dict[str, dict[str, float]] = {
+    "prudent": {"war_exhaustion": 10.0, "overextension": 100.0},
+    "urgent": {"war_exhaustion": 12.0, "overextension": 100.0},
+    "desperate": {"war_exhaustion": 15.0, "overextension": 150.0},
+}
+WARN_SHARE = 0.75  # a warning at three quarters of a limit
+MIN_STABILITY = -3.0  # the floor: a stop in every mode
+WARN_STABILITY = -2.0
+REBEL_PROVINCES = 3  # provinces held by rebels for a stop (the capital alone is enough)
 # The run's diary (D-075): what each entry records.
 DIARY_KINDS = ("start", "action", "verified", "progress", "event", "note", "stop")
 DIARY_KEPT = 300  # entries kept; the start is always kept
@@ -255,6 +266,7 @@ def check_stop(
     goal_done: bool | None,
     wars: list[Any],
     today: str | None = None,
+    live: dict[str, float] | None = None,
 ) -> tuple[str, str] | None:
     """Whether autonomy must stop now: ``(status, reason)``, or ``None`` to go on.
 
@@ -265,6 +277,8 @@ def check_stop(
         wars: The player's :class:`chancellor.context.wars.WarReport` list.
         today: The game's date when the probe mod logged it after the save; the time
             limit is checked against it.
+        live: The probe mod's newer figures (stability, war exhaustion, overextension),
+            which the setbacks read before the save's.
     """
     if state.stop_requested:
         return "stopped", "the player pressed Stop"
@@ -284,7 +298,77 @@ def check_stop(
         ours = score if war.side == "attacker" else -score
         if ours <= LOSING_SCORE:
             return "ended", f"the war «{war.name}» is being lost (war score {ours:g})"
-    return None
+    setbacks = check_setbacks(campaign, state.mode, live)
+    stops = [text for level, text in setbacks if level == "stop"]
+    return ("ended", stops[0]) if stops else None
+
+
+def check_setbacks(
+    campaign: Campaign, mode: str, live: dict[str, float] | None = None
+) -> list[tuple[str, str]]:
+    """The country's setbacks: ``("stop", why)`` ends a run, ``("warn", why)`` warns (D-076).
+
+    Stability at -3, rebels holding the capital or several provinces, overextension and
+    war exhaustion past the mode's limits (:data:`STOP_LIMITS`), and a coalition formed
+    against the country, which only the desperate mode goes on through.
+
+    Args:
+        campaign: The newest save.
+        mode: The autonomous mode.
+        live: The probe mod's newer figures, read before the save's.
+    """
+    tag = campaign.player
+    country = campaign.country(tag) or {}
+    live = live or {}
+    found: list[tuple[str, str]] = []
+
+    def figure(name: str, key: str, scale: float = 1.0) -> float:
+        if name in live:
+            return live[name]
+        value = country.get(key)
+        return float(value) * scale if isinstance(value, int | float) else 0.0
+
+    stability = figure("stability", "stability")
+    if stability <= MIN_STABILITY:
+        found.append(("stop", f"stability fell to {stability:+.0f}"))
+    elif stability <= WARN_STABILITY:
+        found.append(("warn", f"stability is {stability:+.0f}; at -3 the run stops"))
+    limits = STOP_LIMITS.get(mode, STOP_LIMITS["prudent"])
+    for name, key, scale, unit in (
+        ("war_exhaustion", "war_exhaustion", 1.0, ""),
+        ("overextension", "overextension_percentage", 100.0, "%"),
+    ):
+        value, limit = figure(name, key, scale), limits[name]
+        words = name.replace("_", " ")
+        if value >= limit:
+            found.append(
+                ("stop", f"{words} reached {value:.0f}{unit} (the {mode} limit: {limit:.0f}{unit})")
+            )
+        elif value >= limit * WARN_SHARE:
+            found.append(
+                ("warn", f"{words} is {value:.0f}{unit}; at {limit:.0f}{unit} the run stops")
+            )
+    owned = [p for p in country.get("owned_provinces") or [] if isinstance(p, int)]
+    held = [p for p in owned if (campaign.province(p) or {}).get("controller") == "REB"]
+    capital = country.get("capital")
+    if capital in held:
+        found.append(("stop", "rebels hold the capital"))
+    elif len(held) >= REBEL_PROVINCES:
+        found.append(("stop", f"rebels hold {len(held)} provinces"))
+    elif held:
+        found.append(("warn", f"rebels hold {len(held)} province{'s' if len(held) > 1 else ''}"))
+    members = _coalition_size(country)
+    if members:
+        who = "country" if members == 1 else "countries"
+        text = f"a coalition of {members} {who} has formed against you"
+        found.append(("warn", text) if mode == "desperate" else ("stop", text))
+    return found
+
+
+def _coalition_size(country: dict[str, Any]) -> int:
+    from chancellor.context.war_check import _coalition  # noqa: PLC0415 - heavy import
+
+    return len(set(_coalition(country)))
 
 
 # --- guardrails ------------------------------------------------------------------------
@@ -384,6 +468,7 @@ def render_status(
     progress_line: str | None,
     stop: str | None,
     live_date: str | None = None,
+    warnings: list[str] | None = None,
 ) -> str:
     """Markdown for ``autonomy_status``.
 
@@ -394,6 +479,7 @@ def render_status(
         stop: Why it stops now, if it does.
         live_date: The game date of the probe mod's figures, when they are newer than
             the save and the progress uses them.
+        warnings: Setbacks close to a stop (D-076), to turn back from.
     """
     if state is None:
         return (
@@ -424,6 +510,9 @@ def render_status(
             "- No newer figures from the probe mod: everything is as of the save, so save "
             "the game (or let the monthly autosave run) before judging progress"
         )
+    if warnings and state.running and not stop:
+        lines += ["", "## Warnings", ""]
+        lines += [f"- {w}: deal with it first, or the run stops" for w in warnings]
     if state.diary:
         lines += ["", *render_diary(state, DIARY_SHOWN if state.running and not stop else None)]
     if state.running and not stop:

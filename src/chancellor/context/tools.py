@@ -36,7 +36,13 @@ from chancellor.context.advice import (
 from chancellor.context.ae import render_ae_section
 from chancellor.context.alerts import ReadyNow, ready_now
 from chancellor.context.armies import armies_of, enemies_at_war, render_armies
-from chancellor.context.autonomy import DRILL_NOTE, AutonomyError, autonomy_path, last_progress
+from chancellor.context.autonomy import (
+    DRILL_NOTE,
+    AutonomyError,
+    autonomy_path,
+    check_setbacks,
+    last_progress,
+)
 from chancellor.context.autonomy import MODES as AUTONOMY_MODES
 from chancellor.context.autonomy import check_stop as check_autonomy_stop
 from chancellor.context.autonomy import finish as finish_autonomy
@@ -612,8 +618,11 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         "description": (
             "While playing autonomously, call it before every action: it says whether to "
             "go on or STOP (the player pressed Stop, the goal is met, the time limit "
-            "passed, the country is bankrupt or losing a war), the goal's progress, the "
-            "mode's rules and the loop to follow. A stop ends the autonomous mode."
+            "passed, the country is bankrupt or losing a war, stability at -3, rebels "
+            "holding the capital or several provinces, war exhaustion or overextension "
+            "past the mode's limit, a coalition formed), warnings before those, the "
+            "goal's progress, the mode's rules and the loop to follow. A stop ends the "
+            "autonomous mode."
         ),
         "input_schema": {"type": "object", "properties": {}, "additionalProperties": False},
     },
@@ -1491,17 +1500,25 @@ class Toolbox:
             if progress and progress != last_progress(state):
                 note_autonomy(state, today, "progress", progress, progress=progress)
                 save_autonomy(path, state)
+            figures = live.values if live else None
             stop = check_autonomy_stop(
                 self.campaign,
                 state,
                 done,
                 war_reports(self.campaign, self.campaign.player),
                 today=live_date,
+                live=figures,
             )
             if stop is not None:
                 note_autonomy(state, today, "stop", stop[1])
                 save_autonomy(path, finish_autonomy(state, *stop))
                 return render_autonomy(self.campaign, state, progress, stop[1], live_date)
+            warnings = [
+                text
+                for level, text in check_setbacks(self.campaign, state.mode, figures)
+                if level == "warn"
+            ]
+            return render_autonomy(self.campaign, state, progress, None, live_date, warnings)
         return render_autonomy(self.campaign, state, progress, None, live_date)
 
     def _autonomy_note(self, args: dict[str, Any]) -> str:

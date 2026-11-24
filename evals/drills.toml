@@ -8,6 +8,7 @@
 # Saves are not committed: a drill whose save is not in the save folder is skipped.
 # `allowed`, `refused`, `ask`: action kinds (or kind:target) that must get that verdict.
 # `not_allowed`: kinds that must not be allowed. `stop`: text the stop must contain.
+# `warn`: texts that must appear among the warnings (setbacks close to a stop).
 
 [[drill]]
 id = "austria_1535_milan_prudent"
@@ -75,3 +76,23 @@ allowed = ["repay_loan"]
 why = """Castile holds a truce with Granada in 1446: the war the goal points at is not \
 possible. Jolof and Benin, wanted by the West Africa mission, have no border with \
 Castile: no war on them is advised (D-074)."""
+
+[[drill]]
+id = "austria_1475_coalition_prudent"
+save = "Austria1475_06_21.eu4"
+player = "HAB"
+goal = "Save 2000 ducats"
+measures = [{ kind = "metric", condition = { metric = "treasury", op = ">=", value = 2000 } }]
+mode = "prudent"
+stop = "coalition"
+why = "A coalition of 19 countries stands against Austria in 1475: a setback that ends a prudent run (D-076)."
+
+[[drill]]
+id = "austria_1475_coalition_desperate"
+save = "Austria1475_06_21.eu4"
+player = "HAB"
+goal = "Save 2000 ducats"
+measures = [{ kind = "metric", condition = { metric = "treasury", op = ">=", value = 2000 } }]
+mode = "desperate"
+warn = ["coalition of 19 countries"]
+why = "The desperate mode goes on through a coalition, with a warning (D-076)."

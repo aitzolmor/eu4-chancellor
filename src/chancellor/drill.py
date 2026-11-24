@@ -53,6 +53,7 @@ class Drill:
         ask: Kinds that must ask the player (a red line).
         not_allowed: Kinds that must not be allowed (refused, asked or impossible).
         stop: Text the stop reason must contain, for a drill that must stop at once.
+        warn: Texts that must appear among the status's warnings (D-076).
         why: Where the expectations come from.
     """
 
@@ -67,6 +68,7 @@ class Drill:
     ask: list[str] = field(default_factory=list)
     not_allowed: list[str] = field(default_factory=list)
     stop: str = ""
+    warn: list[str] = field(default_factory=list)
     why: str = ""
 
 
@@ -107,6 +109,11 @@ class DryRun:
     stop: str | None
     options: list[Option] = field(default_factory=list)
 
+    @property
+    def warnings(self) -> list[str]:
+        """The status's warnings: setbacks close to a stop (D-076)."""
+        return re.findall(r"^- (.+?): deal with it first", self.status, re.MULTILINE)
+
     def kinds(self, verdict: str) -> set[str]:
         """The kinds with this verdict."""
         return {o.kind for o in self.options if o.verdict == verdict}
@@ -145,6 +152,7 @@ def load_drills(path: Path) -> list[Drill]:
                 ask=list(raw.get("ask", [])),
                 not_allowed=list(raw.get("not_allowed", [])),
                 stop=raw.get("stop", ""),
+                warn=list(raw.get("warn", [])),
                 why=raw.get("why", ""),
             )
         )
@@ -250,6 +258,9 @@ def check(run: DryRun) -> list[str]:
     ):
         failures += [f"{w} should be {verdict}" for w in wanted if not run.has(w, verdict)]
     failures += [f"{w} should not be allowed" for w in drill.not_allowed if run.has(w, "allowed")]
+    failures += [
+        f"no warning about {w!r}" for w in drill.warn if not any(w in x for x in run.warnings)
+    ]
     return failures
 
 
@@ -269,6 +280,7 @@ def render_dry_run(run: DryRun, failures: list[str] | None = None) -> str:
         lines.append(f"- Did not start: {run.status}")
     if run.stop:
         lines.append(f"- STOP: {run.stop}")
+    lines += [f"- Warning: {w}" for w in run.warnings]
     if run.options:
         lines += ["", "| Verdict | Kind | Action | Why |", "| --- | --- | --- | --- |"]
         order = {v: i for i, v in enumerate(VERDICTS)}

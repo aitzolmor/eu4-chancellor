@@ -2044,3 +2044,34 @@ the actions prepared.
 Not recorded: the clicks themselves, and the option chosen in an event unless Claude
 notes it (the save does not say which option was taken).
 
+## D-076 — More setbacks that end a run, with warnings before them
+
+**Date:** 2026-11-24 · **Status:** Accepted
+
+A run ended only on bankruptcy or a war being lost (D-070). A country can go badly wrong
+long before either, and a run that keeps acting through it digs deeper. Now
+`autonomy_status` checks, before every action:
+
+| Setback | Prudent | Urgent | Desperate |
+| --- | --- | --- | --- |
+| Stability | stop at -3 | stop at -3 | stop at -3 |
+| Rebels | stop: the capital, or 3 provinces | same | same |
+| War exhaustion | stop at 10 | stop at 12 | stop at 15 |
+| Overextension | stop at 100% | stop at 100% | stop at 150% |
+| A coalition formed against the country | stop | stop | warn, go on |
+
+- **Warnings** come first, so Claude can turn back: stability at -2, rebels in one or two
+  provinces, and three quarters of each war exhaustion and overextension limit. The
+  status lists them under *Warnings*; the drills report them and a drill can require one
+  (`warn`).
+- The probe mod's newer figures (stability, war exhaustion, overextension; D-070) are
+  read before the save's.
+- The desperate mode goes on through a coalition because it accepts the risk of one
+  (D-070), and tolerates more war exhaustion and overextension; stability at -3 and
+  rebels in the capital end every mode.
+- On the user's saves, Austria in 1475 (a coalition of 19) and Castile in 1525 (12)
+  would end a prudent or urgent run at once; two drills pin the 1475 case.
+
+Not covered: unrest about to spawn rebels, a disinherited or dying heir, a regency, and
+a legitimacy collapse.
+

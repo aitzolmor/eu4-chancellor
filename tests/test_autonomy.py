@@ -251,3 +251,112 @@ def test_the_diary_keeps_its_start_and_shows_the_latest_while_running():
     assert len(state.diary) == DIARY_KEPT and state.diary[0]["kind"] == "start"
     latest = render_diary(state, 3)
     assert latest[0] == "## Diary (latest)" and f"- … {DIARY_KEPT - 3} earlier entries" in latest
+
+
+SETBACK_WORLD = """
+countries={
+    POR={ owned_provinces={ 227 228 229 230 } capital=227 treasury=150.0 stability=1.0
+          war_exhaustion=0.0 overextension_percentage=0.0 }
+}
+provinces={
+    -227={ owner="POR" controller="POR" } -228={ owner="POR" controller="POR" }
+    -229={ owner="POR" controller="POR" } -230={ owner="POR" controller="POR" }
+}
+"""
+
+
+def _setbacks(mode: str = "prudent", change: str = "", live=None):
+    from chancellor.context.autonomy import check_setbacks  # noqa: PLC0415
+
+    world = SETBACK_WORLD
+    for part in filter(None, change.split(" ; ")):
+        old, new = part.split(" => ")
+        assert old in world
+        world = world.replace(old, new)
+    return check_setbacks(campaign(world=world), mode, live)
+
+
+@pytest.mark.parametrize(
+    ("mode", "change", "expected"),
+    [
+        ("prudent", "", []),
+        ("prudent", "stability=1.0 => stability=-3.0", [("stop", "stability fell to -3")]),
+        (
+            "prudent",
+            "stability=1.0 => stability=-2.0",
+            [("warn", "stability is -2; at -3 the run stops")],
+        ),
+        (
+            "prudent",
+            "war_exhaustion=0.0 => war_exhaustion=10.5",
+            [("stop", "war exhaustion reached 10 (the prudent limit: 10)")],
+        ),
+        ("desperate", "war_exhaustion=0.0 => war_exhaustion=10.5", []),
+        (
+            "desperate",
+            "war_exhaustion=0.0 => war_exhaustion=12.0",
+            [("warn", "war exhaustion is 12; at 15 the run stops")],
+        ),
+        (
+            "urgent",
+            "overextension_percentage=0.0 => overextension_percentage=1.1",
+            [("stop", "overextension reached 110% (the urgent limit: 100%)")],
+        ),
+        (
+            "desperate",
+            "overextension_percentage=0.0 => overextension_percentage=1.2",
+            [("warn", "overextension is 120%; at 150% the run stops")],
+        ),
+        (
+            "prudent",
+            '-227={ owner="POR" controller="POR" } => -227={ owner="POR" controller="REB" }',
+            [("stop", "rebels hold the capital")],
+        ),
+        (
+            "prudent",
+            '-228={ owner="POR" controller="POR" } => -228={ owner="POR" controller="REB" }',
+            [("warn", "rebels hold 1 province")],
+        ),
+        (
+            "prudent",
+            '-228={ owner="POR" controller="POR" } => -228={ owner="POR" controller="REB" } ; '
+            '-229={ owner="POR" controller="POR" } => -229={ owner="POR" controller="REB" } ; '
+            '-230={ owner="POR" controller="POR" } => -230={ owner="POR" controller="REB" }',
+            [("stop", "rebels hold 3 provinces")],
+        ),
+        (
+            "urgent",
+            'stability=1.0 => stability=1.0 coalition_against_us="CAS" coalition_against_us="ARA"',
+            [("stop", "a coalition of 2 countries has formed against you")],
+        ),
+        (
+            "desperate",
+            'stability=1.0 => stability=1.0 coalition_against_us="CAS"',
+            [("warn", "a coalition of 1 country has formed against you")],
+        ),
+    ],
+)
+def test_setbacks_stop_or_warn_by_mode(mode, change, expected):
+    assert _setbacks(mode, change) == expected
+
+
+def test_setbacks_read_the_probes_newer_figures():
+    assert _setbacks(live={"stability": -3.0}) == [("stop", "stability fell to -3")]
+    assert _setbacks("prudent", "stability=1.0 => stability=-3.0", {"stability": 0.0}) == []
+
+
+def test_the_status_warns_then_stops(tmp_path: Path):
+    context = tmp_path / "player_context.json"
+    toolbox = Toolbox(
+        campaign(world=SETBACK_WORLD.replace("stability=1.0", "stability=-2.0")), None, context
+    )
+    toolbox.run("start_autonomy", {"goal": _goal(toolbox, "Save 900 ducats", 900)})
+    status = toolbox.run("autonomy_status", {})
+    assert (
+        "## Warnings" in status and "- stability is -2; at -3 the run stops: deal with it" in status
+    )
+    worse = SETBACK_WORLD.replace("stability=1.0", "stability=-3.0")
+    stopped = Toolbox(campaign("1445.1.1", worse), None, context).run("autonomy_status", {})
+    assert "**STOP**: stability fell to -3" in stopped
+    state = load(autonomy_path(context))
+    assert (state.status, state.diary[-1]["kind"]) == ("ended", "stop")

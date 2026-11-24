@@ -33,12 +33,10 @@ from pathlib import Path
 from typing import Any
 
 from chancellor.app.api_chat import ApiChat
-from chancellor.app.clipboard import ClipboardError, copy_to_clipboard
 from chancellor.app.hotkey import DEFAULT_HOTKEY, GlobalHotkey, HotkeyError, describe_hotkey
 from chancellor.app.icon_window import FloatingIcon
 from chancellor.app.layout import Docker, DockError, enable_dpi_awareness
 from chancellor.app.mcp_server import CampaignProvider
-from chancellor.app.quick_questions import QUICK_QUESTIONS, find_question
 from chancellor.app.state import (
     load_icon_place,
     load_overlay_side,
@@ -83,7 +81,6 @@ class PanelApi:
         provider: CampaignProvider,
         clock: Callable[[], float] = time.time,
         game_dir: Path | None = None,
-        copy: Callable[[str], None] = copy_to_clipboard,
     ) -> None:
         """Create the API.
 
@@ -92,11 +89,9 @@ class PanelApi:
             clock: Seconds since the epoch; replaceable in tests.
             game_dir: The game installation, for alerts that need game data (the next
                 imperial reform). Without it those alerts are skipped.
-            copy: Puts text on the clipboard; replaceable in tests.
         """
         self._provider = provider
         self._clock = clock
-        self._copy = copy
         self._hotkey: GlobalHotkey | None = None
         self._game_dir = game_dir
         self._reforms: ImperialReformLibrary | None = None
@@ -406,36 +401,6 @@ class PanelApi:
         if self._docker is None:
             self._docker = Docker(WINDOW_TITLE)
         return self._docker
-
-    def quick_questions(self) -> dict[str, Any]:
-        """The ready-made questions, for the panel's buttons."""
-        return {"questions": [q.to_dict() for q in QUICK_QUESTIONS]}
-
-    def ask(self, question_id: str) -> dict[str, Any]:
-        """Copy a quick question and bring Claude Desktop to the front to paste it.
-
-        In overlay mode the overlay is opened first, so Claude Desktop is on screen.
-
-        Returns:
-            ``{"ok": True, "focused": bool, "error"?: str}`` (copied; ``focused`` says
-            whether Claude Desktop came forward) or ``{"ok": False, "error": str}``.
-        """
-        question = find_question(question_id)
-        if question is None:
-            return {"ok": False, "error": f"Unknown question '{question_id}'."}
-        try:
-            self._copy(question.prompt)
-        except ClipboardError as exc:
-            return {"ok": False, "error": str(exc)}
-        try:
-            if self._mode == "overlay" and not self._overlay_open:
-                opened = self.toggle_overlay()
-                if not opened.get("ok"):
-                    return {"ok": True, "focused": False, "error": opened.get("error")}
-            self._get_docker().focus_chat()
-        except (DockError, OSError) as exc:
-            return {"ok": True, "focused": False, "error": str(exc)}
-        return {"ok": True, "focused": True}
 
     def hotkey(self) -> dict[str, Any]:
         """The system-wide shortcut, if it could be registered, for the page."""

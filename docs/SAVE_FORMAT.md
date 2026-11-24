@@ -109,8 +109,10 @@ monarch power points (adm, dip, mil).
 `army` (repeated): `id={ id=… type=54 }`, `name`, `location` (province id), `leader`
 reference (resolved in the country's `history`, `leader={ name=… id=… }`), `previous`,
 `movement_progress_last_updated`, `mission` (AI-style missions such as
-`drill_army_mission`), `path` while marching (assumed a list of province ids; not yet
-seen in a save), and `regiment` (repeated) with `id`, `name`, `type` (a unit key, whose
+`drill_army_mission`), while marching `path` (the provinces still ahead, in order, the
+destination last; seen 2026-11-24: `path={ 1863 134 1770 265 4237 4723 }` for an army
+in Cilli bound for Oppeln) and `movement_progress` (0.964: how far towards the first),
+and `regiment` (repeated) with `id`, `name`, `type` (a unit key, whose
 category is `type = infantry|cavalry|artillery` in `common/units/<key>.txt`), `morale`,
 `home`, `drill`. Strength per regiment is not stored when full. The country's
 `sub_unit={ infantry=… cavalry=… artillery=… }` names the types it recruits now. A

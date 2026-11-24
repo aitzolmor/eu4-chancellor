@@ -118,11 +118,10 @@ From top to bottom:
    With nothing recorded it says what to tell Claude.
 4. **Since your last save**: the campaign journal's latest step (D-043), what changed
    between the previous save the Chancellor read and this one.
-5. **Key numbers**: treasury and monthly balance, manpower, stability, monarch power,
-   army size against rivals.
-6. **Quick questions**: buttons such as "How is my campaign going?" or "Where should I
-   expand?". In Claude Desktop mode they copy the question to the clipboard and bring
-   Claude Desktop to the front; in API mode they send it to the chat tab.
+
+The key numbers (*At a glance*) and the quick questions (*Ask the Chancellor*) were
+removed on 2026-11-24 (D-082): the numbers repeat the game's own top bar, and the
+player asks Claude Desktop directly.
 
 While Claude plays on its own (D-070), a banner above the alerts names the goal and the
 mode, with *Stop*, and the panel is framed in the autonomy colour; under it, the run's
@@ -190,7 +189,8 @@ as a calm instrument panel, not compete with the map.
    Follow-ups (D-027), verified live on 2026-11-14: the second screen dropping and
    returning while the app runs, the icon's place remembered between sessions, the
    overlay side chosen by the player, and the rarely used actions moved into a menu.
-5. Quick questions and a system-wide hotkey (D-026). **Done**
+5. Quick questions and a system-wide hotkey (D-026). **Done** (the quick questions
+   were removed again in D-082; the hotkey stays)
    (`chancellor.app.quick_questions`, `chancellor.app.hotkey`). Verified live on two
    screens: a question is copied and Claude Desktop comes forward, and the hotkey works
    with EU4 (running as administrator) in front. The overlay toggle through the hotkey

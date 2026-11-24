@@ -20,11 +20,13 @@ function thousands(men) {
   return men >= 1000 ? `${oneDecimal.format(men / 1000)}k` : number.format(men);
 }
 
+// "ready": the campaign is read; its sections show (the game's own numbers are not
+// repeated here: the player sees them in the game).
 function show(section) {
-  for (const id of ["loading", "error", "numbers"]) $(id).hidden = id !== section;
-  $("alerts-section").hidden = section !== "numbers";
-  $("plan-section").hidden = section !== "numbers";
-  if (section !== "numbers") $("since-section").hidden = true; // renderSince shows it
+  for (const id of ["loading", "error"]) $(id).hidden = id !== section;
+  $("alerts-section").hidden = section !== "ready";
+  $("plan-section").hidden = section !== "ready";
+  if (section !== "ready") $("since-section").hidden = true; // renderSince shows it
 }
 
 // A fired watch or a plan entry the player can clear; Python removes it by id.
@@ -160,28 +162,7 @@ function render(status) {
   setText("country", `${status.name} (${status.tag})`);
   renderMeta(status);
 
-  setText("treasury", status.treasury === null ? "?" : `${number.format(status.treasury)} ducats`);
-  if (status.income !== null && status.expenses !== null) {
-    const balance = status.income - status.expenses;
-    setText("balance", `${signed(balance, oneDecimal)} a month`, balance < 0 ? "negative" : "positive");
-  } else {
-    setText("balance", "");
-  }
-
-  setText("manpower", status.manpower === null ? "?" : thousands(status.manpower));
-  setText("manpower-max", status.max_manpower === null ? "" : `of ${thousands(status.max_manpower)}`);
-  setText("regiments", number.format(status.regiments));
-  setText("loans", status.loans ? `${status.loans} loan${status.loans === 1 ? "" : "s"}` : "", status.loans ? "negative" : null);
-
-  const stability = status.stability ?? 0;
-  setText("stability", signed(stability), stability < 0 ? "negative" : null);
-  setText("legitimacy", status.legitimacy === null ? "" : `legitimacy ${number.format(status.legitimacy)}`);
-  setText("prestige", status.prestige === null ? "?" : number.format(status.prestige));
-  setText("rank", status.great_power_rank ? `great power #${status.great_power_rank}` : "");
-  setText("development", status.development === null ? "?" : number.format(status.development));
-  setText("powers", status.monarch_power ? status.monarch_power.join(" / ") : "?");
-  setText("wars", status.wars.length ? status.wars.join(", ") : "At peace");
-  show("numbers");
+  show("ready");
 }
 
 let lastStatus = null;
@@ -197,7 +178,7 @@ async function load() {
       readAt = result.read_at;
       lastStatus = result.status;
       render(result.status);
-      loadAlerts(); // slower (aggressive expansion scan); the numbers show first
+      loadAlerts(); // slower (aggressive expansion scan); the header shows first
       loadPlan();
     } else {
       setText("error-text", result.error);
@@ -346,41 +327,6 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-// --- Quick questions (build order step 5) ----------------------------------------------
-// In Claude Desktop mode Python copies the prompt and brings Claude Desktop forward; the
-// player pastes it there. With the API chat on, the question goes to the chat tab.
-async function ask(question, button) {
-  if (chat.mode === "api") {
-    showTab("chat");
-    sendToApi(question.prompt);
-    return;
-  }
-  status("Copying…", "busy");
-  const result = await window.pywebview.api.ask(question.id);
-  for (const other of $("questions").children) other.classList.remove("sent");
-  if (!result.ok) {
-    status(result.error, "error");
-    return;
-  }
-  button.classList.add("sent");
-  if (result.focused) status(`Copied "${question.label}". Paste it in Claude Desktop with Ctrl+V.`);
-  else status(`Copied, but Claude Desktop could not be opened: ${result.error}`, "error");
-}
-
-async function setUpQuestions() {
-  const { questions } = await window.pywebview.api.quick_questions();
-  const box = $("questions");
-  box.replaceChildren();
-  for (const question of questions) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = question.label;
-    button.title = question.prompt;
-    button.addEventListener("click", () => ask(question, button));
-    box.append(button);
-  }
-}
-
 async function setUpHotkey() {
   const hotkey = await window.pywebview.api.hotkey();
   const hint = $("menu-hotkey");
@@ -433,7 +379,6 @@ function showTab(name) {
     $(`tab-${tab}`).setAttribute("aria-selected", String(tab === name));
   }
   $("content").hidden = name !== "campaign";
-  $("ask").hidden = name !== "campaign";
   $("charts").hidden = name !== "charts";
   $("chat").hidden = name !== "chat";
   if (name === "chat") $("chat-input").focus();
@@ -704,7 +649,6 @@ async function start() {
   const autonomy = await window.pywebview.api.autonomy();
   if (autonomy.ok) showAutonomy(autonomy.autonomy);
   await setUpLayout();
-  setUpQuestions();
   setUpHotkey();
   showChatMode(await window.pywebview.api.chat_mode());
   load();

@@ -38,6 +38,8 @@ class Army:
         morale: Average regiment morale.
         general: The general's name, if it has one.
         marching_to: The last province of its path while it marches.
+        path: The provinces still ahead while it marches, in order (the save's ``path``;
+            the first is the next one, ``movement_progress`` of the way there).
         at_sea: Whether a fleet carries it.
     """
 
@@ -50,6 +52,7 @@ class Army:
     morale: float = 0.0
     general: str | None = None
     marching_to: int | None = None
+    path: list[int] = field(default_factory=list)
     at_sea: bool = False
 
     @property
@@ -118,6 +121,7 @@ def armies_of(campaign: Campaign, tag: str, kinds: dict[str, str] | None = None)
                 morale=sum(morales) / len(morales) if morales else 0.0,
                 general=str(leader.get("name")) if leader else None,
                 marching_to=path[-1] if path else None,
+                path=path,
                 at_sea=id(block) in at_sea,
             )
         )
@@ -209,6 +213,8 @@ def _army_line(campaign: Campaign, army: Army) -> str:
         line += ", at sea (carried by a fleet)"
     if army.marching_to is not None:
         line += f"; marching to {_place(campaign, army.marching_to)}"
+        if len(army.path) > 1:
+            line += f", {len(army.path)} provinces away, next {_short(campaign, army.path[0])}"
     if army.general:
         line += f"; general {army.general}"
     return line
@@ -224,6 +230,11 @@ def _place(campaign: Campaign, province: int) -> str:
         if isinstance(controller, str) and controller != owner:
             text += f", held by {campaign.name(controller)}"
     return text + ")"
+
+
+def _short(campaign: Campaign, province: int) -> str:
+    data = campaign.province(province) or {}
+    return str(data.get("name") or campaign.loc.province(str(province)))
 
 
 def _ref(value: Any) -> int | None:

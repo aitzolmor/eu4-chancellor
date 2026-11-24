@@ -4,7 +4,8 @@ While Claude plays on its own, the game runs on and the last save falls behind; 
 player should not have to save for Claude to see where the goal stands. The probe mod
 logs each month the numbers a goal is measured by (:data:`PROBE_METRICS`) and the
 treasury, so a goal's ``metric`` measures about the player can be read fresher than the
-save. Missions, provinces and countries still come from the save.
+save. Manpower is the logged percentage of the save's maximum. Missions, provinces and
+countries still come from the save.
 
 As with the casus belli and the war score (D-051, D-063), the log is used only when it is
 the save's country's; and only when it is newer than the save (otherwise the save is
@@ -58,12 +59,18 @@ def load_figures(campaign: Campaign, log: Path | None) -> LiveFigures | None:
     raw = dict(report.metrics)
     if report.treasury is not None:
         raw["treasury"] = report.treasury
+    raw.pop("manpower", None)  # logged by older probes, and wrong (D-080)
     for name, text in raw.items():
         factor = PROBE_METRICS[name][1] if name in PROBE_METRICS else 1.0
         try:
             values[name] = float(text) * factor
         except ValueError:
             continue
+    # Manpower in thousands: the probe's percentage of the save's maximum, which moves
+    # slowly (the trigger for manpower itself exports nonsense; D-080).
+    maximum = (campaign.country(player) or {}).get("max_manpower") if player else None
+    if "manpower_percent" in values and isinstance(maximum, int | float):
+        values["manpower"] = round(values["manpower_percent"] / 100 * float(maximum), 3)
     if year := _year(report.last_date):
         values["year"] = year
     return LiveFigures(report.last_date, values)

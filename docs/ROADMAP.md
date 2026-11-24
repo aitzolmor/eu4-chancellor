@@ -326,8 +326,9 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
   (stability, prestige, manpower, monarch power, technology, development, war
   exhaustion, overextension, treasury); `autonomy_status` uses them when newer than the
   save. The monthly autosave is the player's game setting before a run
-- [ ] Check the probe's goal figures against the game's screens (`chancellor probe read`
+- [x] Check the probe's goal figures against the game's screens (`chancellor probe read`
   after a month with the reinstalled mod)
+  (2026-11-24, D-080: all match the save but manpower, now derived from its percentage)
 - [x] Actions for playing on its own: take_loan, build_building, offer_alliance,
   royal_marriage, make_peace (demand, white peace, or concede: a red line)
 - [x] The loop's instructions for Claude Desktop (in `autonomy_status`): pause, read,
@@ -336,7 +337,8 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
 - [x] Armies (D-071): `get_armies` (where each army is, its regiments, general and
   march; recruits; the enemy's at war), and the actions recruit_regiment,
   hire_mercenaries and move_army, with a guardrail for marching on enemy armies
-- [ ] Check in game: an army's `path` while it marches, and the mercenary steps
+- [x] Check in game: an army's `path` while it marches (2026-11-24: as assumed)
+- [ ] Check in game: the mercenary steps
 - [x] Events (D-072): `get_event` finds the window's event by its title and reads out
   each option (hidden effects, events fired next, costs, red lines, the AI's weight),
   with the mode's verdict while autonomy runs
@@ -378,6 +380,15 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
   plan under way) so a long run carries on the same after the conversation is compacted
 - [ ] Exact peace terms: make_peace names the provinces to demand, from the war plan,
   instead of "choose what to demand"
+- [x] First live autonomous run (2026-11-24, Austria 1540.7 to 1541.9, prudent, "save
+  600 ducats"): goal reached, autonomy ended itself; it moved armies to beat a revolt
+  in Poznan, answered events and kept a diary. Findings: move_army ids guessed wrong
+  (names now accepted, D-081); 50 administrative points lost between 1541.1 and 1541.3
+  with no action recorded, and a stray click changed the map mode
+- [ ] Find where the 50 administrative points went in the first run (the save's
+  history and ledger between 1541.1 and 1541.3)
+- [ ] The panel while Claude Desktop uses the computer: it hides apps it was not
+  granted; check whether granting the Chancellor panel keeps it on screen
 - [ ] Then a Castile run (Granada, Spain)
 - Deferred (2026-11-23, the user's call; revisit after the first live run): *Stop* on
   the floating icon and the hotkey, and a coloured frame round the game's window. The

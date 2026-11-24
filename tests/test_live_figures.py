@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from chancellor.context.autonomy import autonomy_path, load
 from chancellor.context.campaign import Campaign
 from chancellor.context.tools import Toolbox
@@ -89,3 +91,21 @@ def test_autonomy_ends_on_the_live_figures(tmp_path: Path):
     context.write_text(store_text, encoding="utf-8")
     assert "**STOP**: the goal is reached" in toolbox.run("autonomy_status", {})
     assert load(autonomy_path(context)).status == "done"
+
+
+def test_manpower_comes_from_the_percentage_of_the_saves_maximum(tmp_path: Path):
+    """D-080: trigger_value:manpower logged -438051 with 33 thousand men in the game."""
+    world = WORLD.replace("treasury=150.0", "treasury=150.0 max_manpower=80.0")
+    save = Campaign(
+        {"player": "POR", "date": "1444.11.11"}, parse(world), Localisation({"POR": "Portugal"})
+    )
+    log = LOG.replace(
+        "EVENT [1445.2.1]:CHANCELLOR|metric|stability|1.000",
+        "EVENT [1445.2.1]:CHANCELLOR|metric|stability|1.000\n"
+        "EVENT [1445.2.1]:CHANCELLOR|metric|manpower|-438051.122\n"
+        "EVENT [1445.2.1]:CHANCELLOR|metric|manpower_percent|0.461",
+    )
+    live = load_figures(save, _log(tmp_path, log))
+    assert live.values["manpower_percent"] == pytest.approx(46.1)
+    assert live.values["manpower"] == pytest.approx(36.88)
+    assert "manpower" not in PROBE_METRICS

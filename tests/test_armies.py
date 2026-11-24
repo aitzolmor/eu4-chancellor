@@ -8,7 +8,7 @@ from chancellor.context.act import ActionError, prepare, verify
 from chancellor.context.armies import armies_of, find_army, recruiting, render_armies
 from chancellor.context.autonomy import autonomy_path, guard, save, start
 from chancellor.context.campaign import Campaign
-from chancellor.context.tools import Toolbox
+from chancellor.context.tools import Toolbox, ToolInputError
 from chancellor.game.localisation import Localisation
 from chancellor.game.units import parse_units
 from chancellor.save.parser import parse
@@ -146,3 +146,25 @@ def test_the_tools_list_armies_and_guard_a_march(tmp_path: Path):
     text = toolbox.run("prepare_action", {"kind": "move_army", "target": "Rei", "to": "229"})
     assert "marching on a larger enemy army (4 regiments against 5)" in text
     assert "ASK THE PLAYER" in text
+
+
+def test_provinces_are_named_or_numbered(tmp_path: Path):
+    """D-081: the model guessed province ids wrong; names are resolved instead."""
+    from chancellor.context.campaign import ProvinceLookupError  # noqa: PLC0415
+
+    c = campaign()
+    assert c.resolve_province("porto") == 228 and c.resolve_province("228") == 228
+    with pytest.raises(ProvinceLookupError, match="No province called"):
+        c.resolve_province("Atlantis")
+    twice = WORLD.replace('name="Castilla"', 'name="Porto"')
+    with pytest.raises(ProvinceLookupError, match="Several provinces are called 'Porto'"):
+        campaign(world=twice).resolve_province("Porto")
+    toolbox = Toolbox(c, None, tmp_path / "player_context.json")
+    text = toolbox.run("prepare_action", {"kind": "move_army", "target": "Rei", "to": "Porto"})
+    assert text.startswith("# Action #1: Move Exército do Rei to Porto")
+    recruit = toolbox.run(
+        "prepare_action", {"kind": "recruit_regiment", "target": "Lisboa", "unit": "infantry"}
+    )
+    assert "Recruit infantry in Lisboa" in recruit
+    with pytest.raises(ToolInputError, match="No province called 'Atlantis'"):
+        toolbox.run("prepare_action", {"kind": "move_army", "target": "Rei", "to": "Atlantis"})

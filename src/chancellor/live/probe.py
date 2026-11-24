@@ -27,7 +27,8 @@ that channel is worth building on:
 
 5. The goal's figures, fresher than the last save (D-070): each month the mod exports
    the numbers a goal can be measured by (:data:`PROBE_METRICS`: stability, prestige,
-   manpower, monarch power, technology, development, war exhaustion, overextension) with
+   manpower percentage, monarch power, technology, development, war exhaustion,
+   overextension) with
    ``trigger_value:<trigger>``, the way ``trigger_value:war_score`` proved exact, and
    logs a ``metric`` line for each. The autonomous mode reads them between saves.
 
@@ -68,10 +69,11 @@ DEFAULT_CB_TYPES = (
 # The goal's figures (D-070): metric name (chancellor.player.watches.METRICS) →
 # (the numeric trigger exported with trigger_value:, the factor that turns it into the
 # metric's unit). Percentages are fractions in triggers. The treasury has its own line.
+# ``trigger_value:manpower`` exports nonsense (-438051 in the user's game, 2026-11-24, with
+# 33 thousand men): manpower is derived from the percentage instead (live.figures).
 PROBE_METRICS: dict[str, tuple[str, float]] = {
     "stability": ("stability", 1.0),
     "prestige": ("prestige", 1.0),
-    "manpower": ("manpower", 1.0),
     "manpower_percent": ("manpower_percentage", 100.0),
     "adm_power": ("adm_power", 1.0),
     "dip_power": ("dip_power", 1.0),

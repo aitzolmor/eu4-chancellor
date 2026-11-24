@@ -52,7 +52,12 @@ from chancellor.context.autonomy import note as note_autonomy
 from chancellor.context.autonomy import render_status as render_autonomy
 from chancellor.context.autonomy import save as save_autonomy
 from chancellor.context.autonomy import start as start_autonomy
-from chancellor.context.campaign import Campaign, CountryLookupError, _date_key
+from chancellor.context.campaign import (
+    Campaign,
+    CountryLookupError,
+    ProvinceLookupError,
+    _date_key,
+)
 from chancellor.context.conditions import Evaluator
 from chancellor.context.coring import coring_costs
 from chancellor.context.decisions import check_decisions, render_decisions
@@ -549,7 +554,10 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                 "kind": {"type": "string", "enum": list(ACT_KINDS)},
                 "target": {
                     "type": "string",
-                    "description": "Mission or decision key, adm/dip/mil, province id or country.",
+                    "description": (
+                        "Mission or decision key, adm/dip/mil, a province (id or name) or "
+                        "a country."
+                    ),
                 },
                 "building": {
                     "type": "string",
@@ -559,7 +567,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                 "unit": {"type": "string", "enum": list(UNIT_CATEGORIES)},
                 "to": {
                     "type": "string",
-                    "description": "For move_army: the destination province id.",
+                    "description": "For move_army: the destination province (id or name).",
                 },
                 "why": {
                     "type": "string",
@@ -1384,6 +1392,13 @@ class Toolbox:
         kind, target = str(args["kind"]), args.get("target")
         if kind in COUNTRY_ACTIONS and target:
             target = self._tag(str(target))
+        try:  # provinces by name too: ids guessed by the model were wrong (D-081)
+            if kind in PROVINCE_ACTIONS and target:
+                target = str(self.campaign.resolve_province(str(target)))
+            if kind == "move_army" and args.get("to"):
+                args = {**args, "to": str(self.campaign.resolve_province(str(args["to"])))}
+        except ProvinceLookupError as exc:
+            raise ToolInputError(str(exc)) from exc
         extra: dict[str, Any] = {}
         if kind == "build_building":
             building = str(args.get("building") or "").strip().lower()
@@ -1834,6 +1849,14 @@ class Toolbox:
         return ImperialReformLibrary.load(self.game_dir) if self.game_dir else None
 
 
+# Actions whose target is a province, given by id or name (D-081).
+PROVINCE_ACTIONS = (
+    "core_province",
+    "build_building",
+    "fabricate_claim",
+    "recruit_regiment",
+    "hire_mercenaries",
+)
 # Actions whose target is a country, given by name or tag.
 COUNTRY_ACTIONS = (
     "declare_war",

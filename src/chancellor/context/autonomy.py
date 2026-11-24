@@ -105,7 +105,8 @@ LOOP = (
     "Call autonomy_status before every action; if it says STOP, stop at once and tell "
     "the player why.",
     "Keep the game paused while reading and acting; unpause only to let time pass "
-    "(a few weeks to a few months), then pause again.",
+    "(a few weeks to a few months), then pause again. Read the state with the tools, not "
+    "with screenshots: take one only to act or to read an event window.",
     "Choose the action that brings the goal closer within the mode, using "
     "get_recommendations and the other tools; one action at a time.",
     "Check every action with prepare_action, giving `why` in one sentence (the diary "
@@ -118,6 +119,10 @@ LOOP = (
     "Write the option you chose and why with autonomy_note.",
     "Stay inside the Europa Universalis IV window; never touch the launcher, Steam, "
     "Windows, other programs, the console or the settings.",
+    "To bring the game forward, click inside its window or its button on the taskbar. "
+    "Never use open_application (or any launch command) for Europa Universalis IV: it "
+    "starts a second copy of the game instead of switching to the running one. If the "
+    "game's window cannot be seen, ask the player to bring it forward.",
     "Save the game from the menu now and then (or rely on the monthly autosave, which "
     "the player sets in the game's settings before a run), then verify_action and "
     "autonomy_status read the new state; between saves the probe mod's monthly figures "

@@ -62,10 +62,20 @@ PEACE_TERMS = ("demand", "white_peace", "concede")
 
 RULES = (
     "Act only because the player asked for this action in this chat, and do one action.",
-    "Pause the game first (Space) and keep it paused; take a screenshot before every "
-    "click and check it matches the step.",
+    "Pause the game first (Space) and keep it paused. Screenshots are the expensive part: "
+    "take one to find the game, chain the steps you can see in one batch of actions "
+    "without screenshots between them, and take the next one only before the click to "
+    "confirm (or when a step's result is uncertain). Do not take one to check the result: "
+    "verify_action reads it from the next save.",
     "Stay inside the Europa Universalis IV window: never click the launcher, Steam, "
     "Windows dialogs or other programs, never open the console, never change settings.",
+    "When you ask for access to applications, include the Chancellor panel (the window "
+    "titled Chancellor) with Europa Universalis IV, so it stays on screen: the player "
+    "follows what you do there.",
+    "To bring the game forward, click inside its window or its button on the taskbar. "
+    "Never use open_application (or any launch command) for Europa Universalis IV: it "
+    "starts a second copy of the game instead of switching to the running one. If the "
+    "game's window cannot be seen, ask the player to bring it forward.",
     "Before the step marked CONFIRM, stop and ask the player in the chat; click it only "
     "after they say yes.",
     "If the screen differs from the step (another window, a different button, a "
@@ -74,7 +84,8 @@ RULES = (
     "verify_action.",
     "If clicks have no effect in the game, EU4 is probably running as administrator: "
     "Windows ignores clicks from programs that are not. Tell the player to start Claude "
-    "Desktop as administrator too, or EU4 without it.",
+    "Desktop as administrator too, or EU4 without it. In full-screen mode the game may "
+    "also not take the focus: ask the player to switch to windowed or borderless mode.",
 )
 
 

@@ -1917,9 +1917,10 @@ armies are and what a move risks, so:
   mercenaries was already a cost only urgent and desperate accept.
 
 Not covered: battles on the way (only the destination is weighed), terrain, generals'
-pips and morale in the odds, sieges, and naval transport. Unverified: the `path` field
-was not seen in a real save while an army marched (its shape, a list of province ids,
-is assumed), and the steps for mercenaries follow the localisation, not a screenshot.
+pips and morale in the odds, sieges, and naval transport. The `path` field was checked
+in a save on 2026-11-24 (the provinces still ahead, destination last), and armies now
+say how many provinces are left and the next one; the steps for mercenaries follow the
+localisation, not a screenshot.
 
 ## D-072 — Events: read the script behind the window
 
@@ -2159,4 +2160,72 @@ border (D-074) could not be told apart from one an army can land on.
 
 Moves count provinces, not days: terrain, rivers and the army's speed are not in it,
 and the path ignores who owns the land on the way. `CACHE_FORMAT` is now 9.
+
+## D-080 — The probe's goal figures checked in game; manpower derived
+
+**Date:** 2026-11-24 · **Status:** Accepted
+
+The user played Austria from 1539.12 to 1540.6.17 with the reinstalled probe (D-070).
+Its last line (1540.5.22) against the save of 1540.6.17: stability 2 and 2; prestige
+98.8 and 98.6; monarch power 295/338/68 and 300/347/75 (a month's gain); technology
+9/8/11 both; development 746 both; war exhaustion 0 both; overextension 0.064 both, so
+the triggers do give fractions and the scaling to percent was right; treasury 197 and
+204. The manpower percentage, 0.461, against the save's 33.2 of 76.9 (43%) a month
+later, is to be checked on the game's screen.
+
+`trigger_value:manpower`, though, logged -438051.122 with 33 thousand men: the trigger
+does not export the current manpower. It is no longer exported; `live.figures` derives
+manpower as the logged percentage of the save's maximum (`max_manpower`, which moves
+slowly), and ignores the raw line older probes still write.
+
+The monthly pulse runs on a different day each month for each country (04.26, 05.22),
+not on the first.
+
+## D-081 — Bringing the game forward without starting a second copy
+
+**Date:** 2026-11-24 · **Status:** Accepted
+
+The first live action (raise stability, with EU4 and Claude Desktop both run as
+administrator) failed before any click in the game: the desktop was in front, so
+Claude Desktop used its `open_application` tool to bring EU4 forward, and that started
+a second copy of the game (its loading screen, then a black screen). Claude stopped
+there, as the rules say, and the player's game was untouched.
+
+The rules of `prepare_action` and the autonomous loop now say: bring the game forward
+by clicking inside its window or its taskbar button; never use `open_application` or
+any launch command for EU4; if the window cannot be seen, ask the player to bring it
+forward. When clicks have no effect, the advice adds windowed or borderless mode, since a
+full-screen game may not take the focus.
+
+**Then (same day):** with the game in front, Claude Desktop raised stability, the first
+action carried out live, but it used about half of the user's plan session: computer use
+pays for every screenshot, and the rules asked for one before every click. They now ask
+for one to find the game, a batch of the visible steps without screenshots between
+them, one before the click to confirm, and none to check the result (`verify_action`
+reads the next save); the autonomous loop reads the state with the tools, taking
+screenshots only to act or to read an event. A smaller model in Claude Desktop also
+costs less per screenshot.
+
+**Then (the first autonomous run):** Claude Desktop played Austria on its own for 15
+months towards "save 600 ducats" in the prudent mode and stopped itself when the goal
+was met, at a far lower cost. Two of its army moves failed because it passed guessed
+province ids: `prepare_action` now takes a province by name too (the save's names, which
+follow renames, or the game's language), for move_army's `to` and for every action on a
+province, and says when a name matches none or several. The rules also ask Claude to
+include the Chancellor panel when it requests access to applications: Claude Desktop
+hides the windows of apps it was not granted while it works, which is likely why the
+panel disappeared during the run.
+
+## D-082 — The panel drops the key numbers and the quick questions
+
+**Date:** 2026-11-24 · **Status:** Accepted (the user's call)
+
+After the first autonomous run the user asked for a leaner panel. *At a glance*
+(treasury, manpower, regiments, stability, prestige, development, monarch power, wars)
+repeats the game's top bar, which the player sees anyway; *Ask the Chancellor*'s
+ready-made questions are not used, since the player talks to Claude Desktop directly.
+Both are gone, with `app.quick_questions` and the panel API's `quick_questions` and
+`ask`. The header, the alerts, the player's plan, *Since your last save*, the
+autonomous mode's banner and diary, and the Charts tab stay; the system-wide hotkey
+still opens the overlay or brings Claude Desktop forward.
 

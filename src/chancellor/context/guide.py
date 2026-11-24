@@ -35,6 +35,11 @@ UI: dict[str, tuple[str, str]] = {
     "buildings": ("HINT_BUILDING_TITLE", "Buildings"),
     "offer_alliance": ("ALLIANCETITLE", "Offer Alliance"),
     "royal_marriage": ("HINT_ENTERROYALMARRIAGE_TITLE", "Royal Marriage"),
+    "recruit": ("TIP_CONSTR_UNIT", "Recruit regiment"),
+    "infantry": ("INFANTRY", "Infantry"),
+    "cavalry": ("CAVALRY", "Cavalry"),
+    "artillery": ("ARTILLERY", "Artillery"),
+    "mercenaries": ("MACRO_MERCS", "Mercenaries"),
     "boost_stability": ("CV_BOOST_STABILITY", "Boost stability"),
     "dismiss": ("DISMISS", "Dismiss"),
     "army_maintenance": ("ARMYMAINTENANCE", "Army Maintenance"),
@@ -56,6 +61,12 @@ def ui(campaign: Campaign, name: str) -> str:
     return f"«{campaign.loc.get(key, '') or fallback}»"
 
 
+def _province_name(campaign: Campaign, province: str) -> str:
+    """The name the map shows: the save's, which follows renames (Widin, not Vidin)."""
+    data = campaign.province(int(province)) if province.isdigit() else None
+    return str((data or {}).get("name") or campaign.loc.province(province))
+
+
 def steps(
     campaign: Campaign,
     kind: str,
@@ -63,6 +74,8 @@ def steps(
     *,
     building: str | None = None,
     terms: str | None = None,
+    unit: str | None = None,
+    to: str | None = None,
 ) -> list[str]:
     """The steps in the game for a recommendation, or none when it is not one action.
 
@@ -73,6 +86,8 @@ def steps(
             a technology category.
         building: For ``build_building``: the building's key.
         terms: For ``make_peace``: ``demand``, ``white_peace`` or ``concede``.
+        unit: For ``recruit_regiment``: ``infantry``, ``cavalry`` or ``artillery``.
+        to: For ``move_army``: the destination province id.
     """
     tab = lambda name: f"{COUNTRY_SCREEN} → {ui(campaign, name)} tab"  # noqa: E731
     named = f"«{title(campaign, target)}»" if target else "it"
@@ -114,6 +129,24 @@ def steps(
             f"click any province of {campaign.name(target)} on the map, then its flag in the "
             f"province window to open its {ui(campaign, 'diplomacy')}",
             f"click {ui(campaign, kind)} and send it",
+        ]
+    if kind in ("recruit_regiment", "hire_mercenaries") and target:
+        place = _province_name(campaign, target)
+        if kind == "recruit_regiment" and unit in ("infantry", "cavalry", "artillery"):
+            last = f"click {ui(campaign, unit)}"
+        else:
+            last = f"open its {ui(campaign, 'mercenaries')} list and hire a company you can afford"
+        return [
+            f"click {place} on the map (or find it with the map's search)",
+            f"in the province window, click {ui(campaign, 'recruit')}",
+            last,
+        ]
+    if kind == "move_army" and target and to:
+        return [
+            f"select the army «{target}» (in the army list on the right of the screen, or "
+            "click it on the map)",
+            f"right-click {_province_name(campaign, to)} on the map: the game finds the path; "
+            "check the marching line it draws",
         ]
     if kind == "fix_deficit":
         return [

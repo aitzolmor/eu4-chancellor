@@ -33,9 +33,20 @@ Verdict = Literal["allow", "refuse", "ask"]
 # What each mode lets an action cost. "harms" name the costs; an action carries a set.
 MODE_ALLOWS: dict[str, frozenset[str]] = {
     "prudent": frozenset(),
-    "urgent": frozenset({"loan", "mercenaries", "stability_hit", "ae_edge", "even_war"}),
+    "urgent": frozenset(
+        {"loan", "mercenaries", "stability_hit", "ae_edge", "even_war", "even_battle"}
+    ),
     "desperate": frozenset(
-        {"loan", "mercenaries", "stability_hit", "ae_edge", "even_war", "coalition", "deficit"}
+        {
+            "loan",
+            "mercenaries",
+            "stability_hit",
+            "ae_edge",
+            "even_war",
+            "even_battle",
+            "coalition",
+            "deficit",
+        }
     ),
 }
 HARM_TEXT = {
@@ -44,6 +55,7 @@ HARM_TEXT = {
     "stability_hit": "losing stability",
     "ae_edge": "aggressive expansion up to the edge of a coalition",
     "even_war": "a war at odds below 1.5 to 1",
+    "even_battle": "marching on an enemy army at odds below 1.5 to 1",
     "coalition": "risking a coalition",
     "deficit": "running a deficit",
 }
@@ -238,7 +250,8 @@ def harms_of(kind: str, facts: dict[str, Any]) -> tuple[set[str], list[str]]:
         kind: The action's kind.
         facts: What the caller measured: for ``declare_war``, ``odds`` (our regiments to
             theirs, worst case) and ``coalition`` (``low``, ``medium``, ``high``); for
-            ``make_peace``, ``terms``.
+            ``make_peace``, ``terms``; for ``move_army``, ``ours`` and ``enemy_there``
+            (regiments of the army and of the enemy armies at the destination).
     """
     harms: set[str] = set()
     red: list[str] = []
@@ -248,6 +261,13 @@ def harms_of(kind: str, facts: dict[str, Any]) -> tuple[set[str], list[str]]:
         harms.add("loan")
     if kind in ("hire_mercenaries",):
         harms.add("mercenaries")
+    if kind == "move_army" and facts.get("enemy_there"):
+        ours, theirs = facts.get("ours") or 0, facts["enemy_there"]
+        odds = ours / theirs
+        if odds < EVEN_ODDS:
+            red.append(f"marching on a larger enemy army ({ours} regiments against {theirs})")
+        elif odds < SAFE_ODDS:
+            harms.add("even_battle")
     if kind == "make_peace" and facts.get("terms") == "concede":
         red.append("conceding in a peace (provinces, money or more)")
     if kind == "declare_war":

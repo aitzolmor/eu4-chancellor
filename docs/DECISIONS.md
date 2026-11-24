@@ -1884,5 +1884,39 @@ they set, with how hard it pushes chosen by them. Agreed in discussion:
   round the game's window. The panel's banner and *Stop* are enough until a live run
   shows otherwise.
 
-Not built yet: mercenaries and armies, checking the probe's figures in game, and a live
-run.
+Not built yet: checking the probe's figures in game, and a live run. Armies: D-071.
+
+## D-071 — Armies for the autonomous mode: read them, recruit, hire, march
+
+**Date:** 2026-11-24 · **Status:** Accepted (built; not yet tried in game)
+
+D-070 left war for later because EU4 has no AI for the player's armies. Moving troops
+by clicking is slow, but the game finds the path itself: selecting an army and
+right-clicking a province is all a march takes. What Claude lacks is knowing where the
+armies are and what a move risks, so:
+
+- **`get_armies`** reads every land army of a country from the save, fleets' passengers
+  included: name and id, the province it stands in (owner, occupier), infantry, cavalry
+  and artillery (each regiment's `type` looked up in `common/units`; without the game
+  files the country's `sub_unit` types are still recognised), men from the regiments'
+  `strength`, average morale, its general (the `leader` reference in the country's
+  history), and the last province of its `path` while it marches. It also lists
+  regiments being recruited (`military_construction` in a province) and, at war, the
+  enemies' armies. The save holds them all, so the list can show armies the fog of war
+  hides on the player's screen.
+- **Three actions** in `prepare_action`, verified on a later save:
+  `recruit_regiment` (a province of the player's, not occupied, a thousand manpower;
+  verified by one regiment more or a recruitment under way), `hire_mercenaries` (in a
+  province, the capital by default; verified by more regiments) and `move_army` (an army
+  by name or id, `to` a province id; verified when it stands there or its path ends
+  there). The steps name the game's buttons: «Reclutar regimiento», «Infantería»,
+  «Mercenarios».
+- **A battle guardrail:** while autonomy runs, a march is weighed against the enemy
+  regiments standing at the destination: below 1.5 to 1 it is an `even_battle` (urgent
+  and desperate accept it), below 1 to 1 a red line that asks the player. Hiring
+  mercenaries was already a cost only urgent and desperate accept.
+
+Not covered: battles on the way (only the destination is weighed), terrain, generals'
+pips and morale in the odds, sieges, and naval transport. Unverified: the `path` field
+was not seen in a real save while an army marched (its shape, a list of province ids,
+is assumed), and the steps for mercenaries follow the localisation, not a screenshot.

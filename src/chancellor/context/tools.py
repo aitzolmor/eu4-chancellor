@@ -16,6 +16,7 @@ from typing import Any
 
 from chancellor.context.act import (
     PEACE_TERMS,
+    UNIT_CATEGORIES,
     ActionError,
     ActionStore,
     actions_path,
@@ -28,6 +29,7 @@ from chancellor.context.act import verify as verify_action
 from chancellor.context.advice import Goal, goals_from, recommend, render_recommendations
 from chancellor.context.ae import render_ae_section
 from chancellor.context.alerts import ReadyNow, ready_now
+from chancellor.context.armies import armies_of, enemies_at_war, render_armies
 from chancellor.context.autonomy import MODES as AUTONOMY_MODES
 from chancellor.context.autonomy import AutonomyError, autonomy_path
 from chancellor.context.autonomy import check_stop as check_autonomy_stop
@@ -61,6 +63,7 @@ from chancellor.game.modifiers import ModifierLibrary
 from chancellor.game.power_rules import PowerRules
 from chancellor.game.rules import GameRules
 from chancellor.game.trade_nodes import TradeGraph
+from chancellor.game.units import unit_kinds
 from chancellor.live.casus_belli import load_casus_belli
 from chancellor.live.figures import LiveFigures, load_figures
 from chancellor.live.war_score import load_war_score
@@ -514,7 +517,10 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
             "your own: take_loan, build_building (province id, with `building`: "
             "marketplace, temple, workshop...), offer_alliance and royal_marriage "
             "(country), make_peace (the enemy war leader, with `terms`: demand, "
-            "white_peace or concede). Afterwards, once the player saved, call "
+            "white_peace or concede); armies: recruit_regiment (province id, with "
+            "`unit`: infantry, cavalry or artillery), hire_mercenaries (province id, the "
+            "capital if omitted), move_army (the army's name or id from get_armies, with "
+            "`to`: the destination province id). Afterwards, once the player saved, call "
             "verify_action."
         ),
         "input_schema": {
@@ -530,6 +536,11 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                     "description": "For build_building: the building's key (marketplace...).",
                 },
                 "terms": {"type": "string", "enum": list(PEACE_TERMS)},
+                "unit": {"type": "string", "enum": list(UNIT_CATEGORIES)},
+                "to": {
+                    "type": "string",
+                    "description": "For move_army: the destination province id.",
+                },
             },
             "required": ["kind"],
             "additionalProperties": False,
@@ -601,6 +612,22 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
             "nearest first), the nodes feeding home where it has no power, and who embargoes "
             "it. Use it for any question about trade income, merchants, trade steering or "
             "where to put a trade capital or centre of trade. Omit `country` for the player."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {"country": _COUNTRY},
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "get_armies",
+        "description": (
+            "A country's land armies from the save: each army's name and id, where it "
+            "stands (province id, owner, occupier), its infantry, cavalry and artillery, "
+            "men, strength, morale, general, and where it is marching; regiments being "
+            "recruited; and, at war, the enemies' armies. Use it before moving or "
+            "recruiting troops (prepare_action move_army, recruit_regiment). Omit "
+            "`country` for the player."
         ),
         "input_schema": {
             "type": "object",
@@ -705,6 +732,8 @@ _SCHEMAS: dict[str, dict[str, _Field]] = {
         "target": _Field(str),
         "building": _Field(str),
         "terms": _Field(str),
+        "unit": _Field(str),
+        "to": _Field(str),
     },
     "verify_action": {"id": _Field(int)},
     "start_autonomy": {
@@ -716,6 +745,7 @@ _SCHEMAS: dict[str, dict[str, _Field]] = {
     "stop_autonomy": {"reason": _Field(str)},
     "get_trade": {"country": _Field(str)},
     "get_wars": {"country": _Field(str)},
+    "get_armies": {"country": _Field(str)},
     "get_peace_options": {},
     "get_budget": {"country": _Field(str)},
     "create_watch": {
@@ -865,6 +895,11 @@ class Toolbox:
             if line:
                 text = f"{text.rstrip()}\n\n_{line}_\n"
         return text
+
+    def _get_armies(self, args: dict[str, Any]) -> str:
+        tag = self._tag(args.get("country"))
+        kinds = unit_kinds(self.game_dir) if self.game_dir is not None else None
+        return render_armies(self.campaign, tag, kinds)
 
     def _get_wars(self, args: dict[str, Any]) -> str:
         tag = self._tag(args.get("country"))
@@ -1214,6 +1249,10 @@ class Toolbox:
             extra |= {"building": building or None, "building_cost": costs.get(building)}
         if kind == "make_peace":
             extra["terms"] = args.get("terms")
+        if kind == "recruit_regiment":
+            extra["unit"] = args.get("unit")
+        if kind == "move_army":
+            extra["to"] = args.get("to")
         tag = self.campaign.player
         if self.game_dir is not None and kind in ("complete_mission", "form_nation"):
             ready = self.ready()
@@ -1242,6 +1281,8 @@ class Toolbox:
             facts = self._action_facts(kind, target)
             if kind == "make_peace":
                 facts["terms"] = args.get("terms") or "demand"
+            if kind == "move_army" and prepared.possible:
+                facts |= self._battle_facts(prepared.action.before)
             verdict = autonomy_guard(state.mode, kind, facts)
         if prepared.possible and (verdict is None or verdict.verdict != "refuse"):
             action = ActionStore(actions_path(self.context_file)).add(prepared.action)
@@ -1261,6 +1302,18 @@ class Toolbox:
         odds = ours / theirs if theirs else float(ours > 0) * 99.0
         risk = report.coalition_risk.level if report.coalition_risk else None
         return {"odds": odds, "coalition": risk}
+
+    def _battle_facts(self, before: dict[str, Any]) -> dict[str, Any]:
+        """The moving army's regiments and the enemy's at its destination (D-071)."""
+        tag = self.campaign.player
+        ours = next((a for a in armies_of(self.campaign, tag) if a.id == before.get("army")), None)
+        there = sum(
+            a.size
+            for foe in enemies_at_war(self.campaign, tag)
+            for a in armies_of(self.campaign, foe)
+            if a.location == before.get("to")
+        )
+        return {"ours": ours.size if ours else 0, "enemy_there": there}
 
     def _start_autonomy(self, args: dict[str, Any]) -> str:
         goal_id = int(args["goal"])

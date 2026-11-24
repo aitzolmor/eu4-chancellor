@@ -332,8 +332,11 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
 - [x] The loop's instructions for Claude Desktop (in `autonomy_status`): pause, read,
   choose, prepare, act, unpause, repeat; one action at a time; verify on the next save
 - [ ] First run: a new Portugal campaign with a peaceful goal
-- [ ] More actions: mercenaries, armies (moving them is the hard part); then a Castile
-  run (Granada, Spain)
+- [x] Armies (D-071): `get_armies` (where each army is, its regiments, general and
+  march; recruits; the enemy's at war), and the actions recruit_regiment,
+  hire_mercenaries and move_army, with a guardrail for marching on enemy armies
+- [ ] Check in game: an army's `path` while it marches, and the mercenary steps
+- [ ] Then a Castile run (Granada, Spain)
 - Deferred (2026-11-23, the user's call; revisit after the first live run): *Stop* on
   the floating icon and the hotkey, and a coloured frame round the game's window. The
   panel's banner and *Stop* stay the way to stop it

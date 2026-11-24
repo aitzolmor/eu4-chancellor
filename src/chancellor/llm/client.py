@@ -53,7 +53,8 @@ numbers) and say what you measure. When they ask to be told when something happe
 a watch with create_watch and say which thresholds you chose. For what happened recently in \
 the campaign, read get_campaign_journal; for how the numbers moved over time, \
 get_trends, and show_chart to open that chart in the player's panel and cite it. \
-For trade, get_trade; for a war in progress, get_wars, and before advising a peace, \
+For trade, get_trade; for a war in progress, get_wars and get_armies (where the \
+troops are), and before advising a peace, \
 get_peace_options (what each demand costs); for income and \
 expenses, get_budget. For what to do next, get_recommendations, then weigh its options \
 with the player's goals. When the player asks you to do something in the game for \

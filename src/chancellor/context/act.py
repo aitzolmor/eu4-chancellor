@@ -20,7 +20,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from chancellor.context.campaign import Campaign, as_list
+from chancellor.context.armies import armies_of, find_army
+from chancellor.context.campaign import Campaign, as_list, count_regiments, land_armies
 from chancellor.context.guide import steps as guide_steps
 from chancellor.context.guide import ui
 from chancellor.save.parser import get_all
@@ -44,7 +45,12 @@ SUPPORTED = (
     "offer_alliance",
     "royal_marriage",
     "make_peace",
+    # Armies (D-071).
+    "recruit_regiment",
+    "hire_mercenaries",
+    "move_army",
 )
+UNIT_CATEGORIES = ("infantry", "cavalry", "artillery")
 PEACE_TERMS = ("demand", "white_peace", "concede")
 
 RULES = (
@@ -163,6 +169,8 @@ def prepare(
     building: str | None = None,
     building_cost: float | None = None,
     terms: str | None = None,
+    unit: str | None = None,
+    to: str | None = None,
 ) -> Prepared:
     """Check an action against the save and work out how to confirm it later.
 
@@ -180,6 +188,8 @@ def prepare(
         building: For ``build_building``: the building's key (``marketplace``...).
         building_cost: Its base cost in ducats, from the game files.
         terms: For ``make_peace``: ``demand``, ``white_peace`` or ``concede``.
+        unit: For ``recruit_regiment``: ``infantry``, ``cavalry`` or ``artillery``.
+        to: For ``move_army``: the destination province id.
 
     Raises:
         ActionError: If the kind is not supported or a required target is missing.
@@ -315,6 +325,46 @@ def prepare(
             "white_peace": f"Make a white peace with {campaign.name(enemy)}",
             "concede": f"Make peace with {campaign.name(enemy)}, conceding",
         }[chosen]
+    elif kind == "recruit_regiment":
+        province = need(target, "the province id")
+        category = need(unit, "the unit: infantry, cavalry or artillery")
+        if category not in UNIT_CATEGORIES:
+            raise ActionError(f"recruit_regiment's unit is one of: {', '.join(UNIT_CATEGORIES)}.")
+        data = campaign.province(province) or {}
+        checks.append((data.get("owner") == tag, "the province is yours"))
+        checks.append((data.get("controller", tag) == tag, "it is not occupied"))
+        manpower = float(country.get("manpower") or 0.0)
+        checks.append((manpower >= 1.0, f"{manpower:.1f} thousand manpower for a regiment"))
+        before |= {"regiments": count_regiments(country), "province": int(province)}
+        place = data.get("name") or campaign.loc.province(province)
+        title = f"Recruit {category} in {place}"
+    elif kind == "hire_mercenaries":
+        province = str(target or country.get("capital") or "")
+        data = (campaign.province(province) if province else None) or {}
+        checks.append((data.get("owner") == tag, "the province to hire in is yours"))
+        before |= {"regiments": count_regiments(country), "armies": len(land_armies(country))}
+        place = data.get("name") or (campaign.loc.province(province) if province else "?")
+        target = province or None
+        title = f"Hire a mercenary company in {place}"
+    elif kind == "move_army":
+        army = find_army(armies_of(campaign, tag), need(target, "the army's name or id"))
+        destination = need(to, "the destination province id (`to`)")
+        if not destination.isdigit():
+            raise ActionError("move_army's `to` is a province id (a number).")
+        place = campaign.province(destination) or {}
+        if army is None:
+            raise ActionError(f"No army of yours called {target!r}; see get_armies.")
+        target = army.name
+        checks.append((bool(place), f"province {destination} exists"))
+        checks.append((army.location != int(destination), "the army is not there already"))
+        checks.append((not army.at_sea, "the army is on land (not carried by a fleet)"))
+        before |= {
+            "army": army.id,
+            "name": army.name,
+            "from": army.location,
+            "to": int(destination),
+        }
+        title = f"Move {army.name} to {place.get('name') or campaign.loc.province(destination)}"
     else:  # declare_war
         enemy = need(target, "the country tag")
         checks.append((campaign.exists(enemy), f"{campaign.name(enemy)} exists"))
@@ -324,7 +374,7 @@ def prepare(
         title = f"Declare war on {campaign.name(enemy)}"
 
     action = Action(0, kind, target, title, tag, campaign.date, before)
-    steps = guide_steps(campaign, kind, target, building=building, terms=terms)
+    steps = guide_steps(campaign, kind, target, building=building, terms=terms, unit=unit, to=to)
     return Prepared(action, checks, steps)
 
 
@@ -389,6 +439,23 @@ def verify(campaign: Campaign, action: Action) -> tuple[bool | None, str]:
         done = _linked(campaign, link, tag, str(action.target))
         why = f"{link.replace('_', ' ')} in place" if done else "none: declined, or not sent"
         return done, why
+    if action.kind in ("recruit_regiment", "hire_mercenaries"):
+        regiments = count_regiments(country)
+        if regiments > int(before.get("regiments", 0)):
+            return True, f"regiments {before.get('regiments')} → {regiments}"
+        province = campaign.province(int(before.get("province", 0) or 0)) or {}
+        if action.kind == "recruit_regiment" and get_all(province, "military_construction"):
+            return True, "a regiment is being recruited there"
+        return False, f"regiments {before.get('regiments')} → {regiments}, none being recruited"
+    if action.kind == "move_army":
+        army = next((a for a in armies_of(campaign, tag) if a.id == before.get("army")), None)
+        if army is None:
+            return False, f"{before.get('name')} is gone (destroyed, merged or disbanded)"
+        if army.location == before.get("to"):
+            return True, "the army has arrived"
+        if army.marching_to == before.get("to"):
+            return True, "the army is marching there"
+        return False, f"the army is in province {army.location}, not heading there"
     if action.kind == "make_peace":
         done = not _at_war(campaign, tag, str(action.target))
         return done, "the war is over" if done else "still at war with it"

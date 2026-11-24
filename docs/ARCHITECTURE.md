@@ -87,6 +87,8 @@ flowchart LR
 | `wiki.store` | Import `Special:Export` XML into a local SQLite FTS5 index (redirects as aliases); search with BM25 | 4 |
 | `context.development` | What developing each province costs, cheapest first, with its parts (D-031) | 4 |
 | `game.development_rules` | Its rules: static modifiers, centres of trade, institutions, golden bulls, imperial reforms, event modifiers, climate | 4 |
+| `context.armies` | Every land army of a country (place, regiments by category, strength, morale, general, march), recruits, and the enemies' armies at war (D-071) | 6 |
+| `game.units` | Each unit type's category (infantry, cavalry, artillery, ships) from `common/units` (D-071) | 6 |
 | `game.buildings` | Building keys and base costs from `common/buildings`, for `build_building` (D-070) | 6 |
 | `game.terrain` | Each province's terrain from `map/provinces.bmp`, `terrain.bmp` and `terrain.txt` (sampled, cached) | 4 |
 | `context.ae` | The AE of taking given provinces, per receiving country, and who would cross 50 (D-030) | 4 |

@@ -106,8 +106,17 @@ monarch power points (adm, dip, mil).
 
 #### Armies and navies
 
-`army` (repeated): `name`, `location` (province id), `leader` reference, and `regiment`
-(repeated) with `type`, `morale`, `home`. Strength per regiment is not stored when full.
+`army` (repeated): `id={ id=… type=54 }`, `name`, `location` (province id), `leader`
+reference (resolved in the country's `history`, `leader={ name=… id=… }`), `previous`,
+`movement_progress_last_updated`, `mission` (AI-style missions such as
+`drill_army_mission`), `path` while marching (assumed a list of province ids; not yet
+seen in a save), and `regiment` (repeated) with `id`, `name`, `type` (a unit key, whose
+category is `type = infantry|cavalry|artillery` in `common/units/<key>.txt`), `morale`,
+`home`, `drill`. Strength per regiment is not stored when full. The country's
+`sub_unit={ infantry=… cavalry=… artillery=… }` names the types it recruits now. A
+regiment being recruited is `military_construction={ start_date date progress cost
+country type }` in the province. Country-level `mercenary_company` blocks (`tag`,
+`leader`) are the companies on offer, not hired troops.
 `navy` has the same shape with `ship`. Totals by unit category are cached in
 `num_subunits_type_and_cat={ infantry={ normal=28 } cavalry={…} … }`.
 

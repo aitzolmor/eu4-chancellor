@@ -176,7 +176,10 @@ player.
 
 `dependency` entries have `first` (overlord), `second` (subject) and `subject_type`
 (`personal_union`, `march`, `vassal`, …). `royal_marriage`, `alliance` and `guarantee`
-use the same `first`/`second` shape; in `guarantee`, `first` guarantees `second`.
+use the same `first`/`second` shape; in `guarantee`, `first` guarantees `second`. So do
+the actions under way: `improve_relation` and `annexation` (`first` acts on `second`),
+`military_access` (`first` grants it to `second`), `warning`, `support_independence`…
+A country's rivals are `rival={ country="TUR" date=… }` (repeated) in its block.
 
 Links are **kept after they end**: a `dependency` or `guarantee` may carry an `end_date`
 in the past (e.g. Denmark's 1444 unions). Filter by comparing `end_date` with the save

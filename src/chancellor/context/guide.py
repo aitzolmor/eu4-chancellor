@@ -40,6 +40,9 @@ UI: dict[str, tuple[str, str]] = {
     "cavalry": ("CAVALRY", "Cavalry"),
     "artillery": ("ARTILLERY", "Artillery"),
     "mercenaries": ("MACRO_MERCS", "Mercenaries"),
+    "rivals": ("HINT_RIVAL_TITLE", "Rivals"),
+    "annex": ("ANNEXTITLE", "Annex"),
+    "integrate": ("HINT_INTEGRATE_TITLE", "Integrate"),
     "boost_stability": ("CV_BOOST_STABILITY", "Boost stability"),
     "dismiss": ("DISMISS", "Dismiss"),
     "army_maintenance": ("ARMYMAINTENANCE", "Army Maintenance"),
@@ -147,6 +150,35 @@ def steps(
             "click it on the map)",
             f"right-click {_province_name(campaign, to)} on the map: the game finds the path; "
             "check the marching line it draws",
+        ]
+    if kind == "improve_relations" and target:
+        return [
+            f"click any province of {campaign.name(target)} on the map, then its flag in the "
+            f"province window to open its {ui(campaign, 'diplomacy')}",
+            f"click {ui(campaign, 'improve_relations')} (it sends a diplomat)",
+        ]
+    if kind == "fabricate_claim" and target:
+        return [
+            f"click {_province_name(campaign, target)} on the map (or find it with the "
+            "map's search)",
+            f"click {ui(campaign, 'fabricate_claim')} in the province window (it sends a "
+            "diplomat; the claim takes months)",
+        ]
+    if kind == "set_rival" and target:
+        return [
+            tab("diplomacy"),
+            f"under {ui(campaign, 'rivals')}, click an empty slot and choose "
+            f"{campaign.name(target)}",
+        ]
+    if kind == "choose_idea_group" and target:
+        name = campaign.loc.get(target, "") or target
+        return [tab("ideas"), f"click an empty idea group slot and choose «{name}»"]
+    if kind == "annex_subject" and target:
+        union = campaign.subject_type(campaign.player, target) == "personal_union"
+        return [
+            f"click any province of {campaign.name(target)} on the map, then its flag to "
+            f"open its {ui(campaign, 'diplomacy')}",
+            f"click {ui(campaign, 'integrate' if union else 'annex')}",
         ]
     if kind == "fix_deficit":
         return [

@@ -2107,3 +2107,27 @@ Antwerp and 's-Hertogenbosch.
 Not computed: distances (the save has no province adjacency; the map files would give
 it), battles on the way, terrain, supply limits, and fort levels against artillery.
 
+## D-078 — Diplomatic actions for playing on its own
+
+**Date:** 2026-11-24 · **Status:** Accepted (checked against a save; not clicked in game)
+
+Alliances, marriages and peace came with D-070; a run on its own also needs the steady
+diplomacy a player does between wars. Five more kinds in `prepare_action`, each with
+the save's checks, the steps in the game's words and a check on a later save:
+
+| Kind | Target | Checked first | Seen done when |
+| --- | --- | --- | --- |
+| `improve_relations` | a country | not at war, no diplomat on it yet | an `improve_relation` link from the player |
+| `fabricate_claim` | a province | someone else's, no claim yet | the player's claim on it (months later) |
+| `set_rival` | a country | not a rival yet, a free slot of three | a `rival` entry for it |
+| `choose_idea_group` | a group key | not taken, an empty slot (from the power report) | the group in `active_idea_groups` |
+| `annex_subject` | a subject | the player's subject, not being annexed | an `annexation` link, or the subject gone |
+
+A vassal is annexed («Anexionar») and a personal union integrated («Integrar»); the
+steps follow the subject type. None carries a cost the modes weigh. On Austria in 1483
+the rival is refused (three rivals already: the Ottomans, France, Venice) and so is a new
+idea group (no empty slot), as the game would.
+
+Not checked: the relations an annexation needs (190, and years for a union), the
+diplomatic power a claim costs, and whether a rival is a valid choice for the game.
+

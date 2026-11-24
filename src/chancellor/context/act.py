@@ -49,7 +49,14 @@ SUPPORTED = (
     "recruit_regiment",
     "hire_mercenaries",
     "move_army",
+    # Diplomacy (D-078).
+    "improve_relations",
+    "fabricate_claim",
+    "set_rival",
+    "choose_idea_group",
+    "annex_subject",
 )
+MAX_RIVALS = 3
 UNIT_CATEGORIES = ("infantry", "cavalry", "artillery")
 PEACE_TERMS = ("demand", "white_peace", "concede")
 
@@ -171,6 +178,7 @@ def prepare(
     terms: str | None = None,
     unit: str | None = None,
     to: str | None = None,
+    free_idea_slots: int | None = None,
 ) -> Prepared:
     """Check an action against the save and work out how to confirm it later.
 
@@ -190,6 +198,7 @@ def prepare(
         terms: For ``make_peace``: ``demand``, ``white_peace`` or ``concede``.
         unit: For ``recruit_regiment``: ``infantry``, ``cavalry`` or ``artillery``.
         to: For ``move_army``: the destination province id.
+        free_idea_slots: For ``choose_idea_group``: idea group slots still empty.
 
     Raises:
         ActionError: If the kind is not supported or a required target is missing.
@@ -365,6 +374,49 @@ def prepare(
             "to": int(destination),
         }
         title = f"Move {army.name} to {place.get('name') or campaign.loc.province(destination)}"
+    elif kind == "improve_relations":
+        other = need(target, "the country tag")
+        checks.append((campaign.exists(other), f"{campaign.name(other)} exists"))
+        checks.append((not _at_war(campaign, tag, other), "you are not at war with it"))
+        checks.append(
+            (not _directed(campaign, "improve_relation", tag, other), "no diplomat on it already")
+        )
+        title = f"Improve relations with {campaign.name(other)}"
+    elif kind == "fabricate_claim":
+        province = need(target, "the province id")
+        data = campaign.province(province) or {}
+        owner = data.get("owner")
+        checks.append((isinstance(owner, str) and owner != tag, "the province is someone else's"))
+        checks.append((tag not in as_list(data.get("claims")), "you hold no claim on it yet"))
+        before["province"] = int(province)
+        place = data.get("name") or campaign.loc.province(province)
+        title = f"Fabricate a claim on {place}" + (
+            f" ({campaign.name(owner)})" if isinstance(owner, str) else ""
+        )
+    elif kind == "set_rival":
+        other = need(target, "the country tag")
+        rivals = _rivals(country)
+        checks.append((campaign.exists(other), f"{campaign.name(other)} exists"))
+        checks.append((other not in rivals, "it is not your rival already"))
+        checks.append((len(rivals) < MAX_RIVALS, f"{len(rivals)} of {MAX_RIVALS} rival slots used"))
+        title = f"Make {campaign.name(other)} a rival"
+    elif kind == "choose_idea_group":
+        group = need(target, "the idea group's key (diplomatic_ideas, quality_ideas...)")
+        taken = set((country.get("active_idea_groups") or {}).keys())
+        checks.append((group not in taken, "the group is not taken yet"))
+        if free_idea_slots is not None:
+            checks.append((free_idea_slots > 0, f"{free_idea_slots} empty idea group slots"))
+        title = f"Choose the idea group {campaign.loc.get(group, '') or group}"
+    elif kind == "annex_subject":
+        subject = need(target, "the subject's tag")
+        kind_of = campaign.subject_type(tag, subject)
+        checks.append((kind_of is not None, f"{campaign.name(subject)} is your subject"))
+        checks.append(
+            (not _directed(campaign, "annexation", tag, subject), "it is not being annexed already")
+        )
+        before["subject_type"] = kind_of
+        verb = "Integrate" if kind_of == "personal_union" else "Annex"
+        title = f"{verb} {campaign.name(subject)}"
     else:  # declare_war
         enemy = need(target, "the country tag")
         checks.append((campaign.exists(enemy), f"{campaign.name(enemy)} exists"))
@@ -456,6 +508,26 @@ def verify(campaign: Campaign, action: Action) -> tuple[bool | None, str]:
         if army.marching_to == before.get("to"):
             return True, "the army is marching there"
         return False, f"the army is in province {army.location}, not heading there"
+    if action.kind == "improve_relations":
+        done = _directed(campaign, "improve_relation", tag, str(action.target))
+        return done, "a diplomat improves relations" if done else "no diplomat on it"
+    if action.kind == "fabricate_claim":
+        data = campaign.province(int(before.get("province", 0))) or {}
+        if tag in as_list(data.get("claims")):
+            return True, "the claim is fabricated"
+        return False, "no claim yet (fabricating takes months; check a later save)"
+    if action.kind == "set_rival":
+        done = str(action.target) in _rivals(country)
+        return done, "now a rival" if done else "not a rival"
+    if action.kind == "choose_idea_group":
+        done = str(action.target) in (country.get("active_idea_groups") or {})
+        return done, "the group is taken" if done else "the group is not taken"
+    if action.kind == "annex_subject":
+        subject = str(action.target)
+        if not campaign.exists(subject):
+            return True, "the subject is annexed"
+        done = _directed(campaign, "annexation", tag, subject)
+        return done, "annexation under way" if done else "no annexation under way"
     if action.kind == "make_peace":
         done = not _at_war(campaign, tag, str(action.target))
         return done, "the war is over" if done else "still at war with it"
@@ -558,6 +630,23 @@ def _at_war(campaign: Campaign, tag: str, enemy: str) -> bool:
             if tag in mine and enemy in theirs:
                 return True
     return False
+
+
+def _directed(campaign: Campaign, kind: str, actor: str, other: str) -> bool:
+    """Whether ``actor`` (``first``) runs a diplomatic action of ``kind`` on ``other``."""
+    return any(
+        link.get("first") == actor and link.get("second") == other
+        for link in campaign.active_links(kind)
+    )
+
+
+def _rivals(country: dict[str, Any]) -> list[str]:
+    """The country's rivals (``rival={ country=… }``, repeated)."""
+    return [
+        str(r.get("country"))
+        for r in get_all(country, "rival")
+        if isinstance(r, dict) and r.get("country")
+    ]
 
 
 def _linked(campaign: Campaign, kind: str, tag: str, other: str) -> bool:

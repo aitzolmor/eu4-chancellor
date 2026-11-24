@@ -537,8 +537,10 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
             "white_peace or concede); armies: recruit_regiment (province id, with "
             "`unit`: infantry, cavalry or artillery), hire_mercenaries (province id, the "
             "capital if omitted), move_army (the army's name or id from get_armies, with "
-            "`to`: the destination province id). Afterwards, once the player saved, call "
-            "verify_action."
+            "`to`: the destination province id); diplomacy: improve_relations, set_rival "
+            "and annex_subject (country), fabricate_claim (province id), "
+            "choose_idea_group (the group's key, such as quality_ideas). Afterwards, once "
+            "the player saved, call verify_action."
         ),
         "input_schema": {
             "type": "object",
@@ -1393,6 +1395,9 @@ class Toolbox:
             extra["ready_formables"] = ready.formables if ready else None
             decision = self._decisions.get(str(target)) if kind == "form_nation" else None
             extra["forms"] = decision.forms if decision else None
+        if self._power_rules and kind == "choose_idea_group":
+            power = power_report(self.campaign, self._power_rules, tag)
+            extra["free_idea_slots"] = max(power.idea_slots - len(power.idea_groups), 0)
         if self._power_rules and kind in ("buy_technology", "buy_idea", "raise_stability"):
             power = power_report(self.campaign, self._power_rules, tag)
             tech = power.techs.get(str(target)) if kind == "buy_technology" else None
@@ -1807,7 +1812,15 @@ class Toolbox:
 
 
 # Actions whose target is a country, given by name or tag.
-COUNTRY_ACTIONS = ("declare_war", "offer_alliance", "royal_marriage", "make_peace")
+COUNTRY_ACTIONS = (
+    "declare_war",
+    "offer_alliance",
+    "royal_marriage",
+    "make_peace",
+    "improve_relations",
+    "set_rival",
+    "annex_subject",
+)
 
 
 def validate(name: str, arguments: Any) -> dict[str, Any]:

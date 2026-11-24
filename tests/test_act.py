@@ -247,3 +247,134 @@ def test_the_tools_check_the_building_key_and_name_countries(tmp_path: Path):
         "prepare_action", {"kind": "offer_alliance", "target": "Nápoles"}
     )
     assert offer.startswith("# Action #") and "Offer an alliance to Nápoles" in offer
+
+
+# --- diplomacy (D-078) -------------------------------------------------------------------
+
+DIPLO = """
+countries={
+    HAB={ owned_provinces={ 134 } capital=134 subjects={ HUN BOH }
+          rival={ country="TUR" date=1444.12.1 } rival={ country="FRA" date=1460.7.18 }
+          active_idea_groups={ HAB_ideas=0 diplomatic_ideas=2 } }
+    HUN={ owned_provinces={ 153 } overlord=HAB }
+    BOH={ owned_provinces={ 266 } overlord=HAB }
+    POL={ owned_provinces={ 262 } }
+    TUR={ owned_provinces={ 151 } }
+    FRA={ owned_provinces={ 183 } }
+}
+provinces={
+    -134={ owner="HAB" controller="HAB" name="Wien" }
+    -153={ owner="HUN" controller="HUN" name="Pest" }
+    -266={ owner="BOH" controller="BOH" name="Praha" }
+    -262={ owner="POL" controller="POL" name="Krakow" }
+    -151={ owner="TUR" controller="TUR" name="Istanbul" }
+    -183={ owner="FRA" controller="FRA" name="Paris" }
+}
+diplomacy={
+    dependency={ first="HAB" second="HUN" subject_type="vassal" }
+    dependency={ first="HAB" second="BOH" subject_type="personal_union" }
+}
+"""
+DIPLO_NAMES = {
+    "POL": "Polonia",
+    "HUN": "Hungría",
+    "BOH": "Bohemia",
+    "ANNEXTITLE": "Anexionar",
+    "HINT_INTEGRATE_TITLE": "Integrar",
+    "quality_ideas": "Ideas de Calidad",
+}
+
+
+def diplo(date: str = "1483.3.2", change: str = "") -> Campaign:
+    world = DIPLO
+    if change:
+        old, new = change.split(" => ")
+        assert old in world
+        world = world.replace(old, new, 1)
+    return Campaign({"player": "HAB", "date": date}, parse(world), Localisation(DIPLO_NAMES))
+
+
+@pytest.mark.parametrize(
+    ("kind", "target", "extra", "change", "expected"),
+    [
+        (
+            "improve_relations",
+            "POL",
+            {},
+            'diplomacy={ => diplomacy={ improve_relation={ first="HAB" second="POL" }',
+            True,
+        ),
+        (
+            "improve_relations",
+            "POL",
+            {},
+            'diplomacy={ => diplomacy={ improve_relation={ first="POL" second="HAB" }',
+            False,
+        ),
+        (
+            "fabricate_claim",
+            "262",
+            {},
+            '-262={ owner="POL" => -262={ claims={ "HAB" } owner="POL"',
+            True,
+        ),
+        ("fabricate_claim", "262", {}, "", False),
+        (
+            "set_rival",
+            "POL",
+            {},
+            'rival={ country="FRA" date=1460.7.18 } => '
+            'rival={ country="FRA" date=1460.7.18 } rival={ country="POL" }',
+            True,
+        ),
+        (
+            "choose_idea_group",
+            "quality_ideas",
+            {"free_idea_slots": 1},
+            "diplomatic_ideas=2 => diplomatic_ideas=2 quality_ideas=0",
+            True,
+        ),
+        (
+            "annex_subject",
+            "HUN",
+            {},
+            'diplomacy={ => diplomacy={ annexation={ first="HAB" second="HUN" }',
+            True,
+        ),
+        (
+            "annex_subject",
+            "HUN",
+            {},
+            "    HUN={ owned_provinces={ 153 } overlord=HAB } => ",
+            True,
+        ),  # gone: annexed
+        ("annex_subject", "HUN", {}, "", False),
+    ],
+)
+def test_diplomatic_actions_are_verified(kind, target, extra, change, expected):
+    prepared = prepare(diplo(), kind, target, **extra)
+    assert prepared.possible, prepared.checks
+    assert verify(diplo("1483.6.1", change), prepared.action)[0] is expected
+
+
+def test_diplomatic_actions_are_checked_first():
+    assert not prepare(diplo(), "set_rival", "TUR").possible  # already a rival
+    three = (
+        'rival={ country="FRA" date=1460.7.18 } => rival={ country="FRA" } rival={ country="VEN" }'
+    )
+    assert not prepare(diplo(change=three), "set_rival", "POL").possible  # slots full
+    assert not prepare(diplo(), "choose_idea_group", "diplomatic_ideas").possible
+    assert not prepare(diplo(), "choose_idea_group", "quality_ideas", free_idea_slots=0).possible
+    assert not prepare(diplo(), "fabricate_claim", "134").possible  # your own
+    assert not prepare(diplo(), "annex_subject", "POL").possible  # not a subject
+    annexing = 'diplomacy={ => diplomacy={ annexation={ first="HAB" second="HUN" }'
+    assert not prepare(diplo(change=annexing), "annex_subject", "HUN").possible
+
+
+def test_a_union_is_integrated_and_a_vassal_annexed():
+    vassal = prepare(diplo(), "annex_subject", "HUN")
+    union = prepare(diplo(), "annex_subject", "BOH")
+    assert (vassal.action.title, union.action.title) == ("Annex Hungría", "Integrate Bohemia")
+    assert vassal.steps[-1] == "click «Anexionar»" and union.steps[-1] == "click «Integrar»"
+    idea = prepare(diplo(), "choose_idea_group", "quality_ideas", free_idea_slots=1)
+    assert idea.steps[-1] == "click an empty idea group slot and choose «Ideas de Calidad»"

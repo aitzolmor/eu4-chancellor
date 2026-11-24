@@ -358,6 +358,9 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
 - [x] War plan (D-077): `get_war_plan` per war: sieges in order (war goal, the leader's
   forts and capital, claims, development; allies' land after; harsh winters flagged),
   seek or avoid battle, retake, and peace when the score covers occupied land
+- [x] Diplomatic actions (D-078): improve_relations, fabricate_claim, set_rival,
+  choose_idea_group and annex_subject (annex a vassal, integrate a union), each checked
+  and verified in the save
 - [ ] War plan: distances between armies and sieges (province adjacency from the map),
   supply limits, and fort levels against artillery
 - [ ] Then a Castile run (Granada, Spain)

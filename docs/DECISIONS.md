@@ -2016,3 +2016,31 @@ with Portugal, Castile none with West Africa.
 Not covered: naval invasions (a coast and transports would make an overseas war
 reachable), and allies' land, which armies cross only with access.
 
+## D-075 — The run's diary: what Claude did on its own, and why
+
+**Date:** 2026-11-24 · **Status:** Accepted (built; checked in the browser with a stubbed
+bridge)
+
+A run on its own lasts hours and the player is not watching every step; afterwards they
+need to know what was done, why, and whether it worked. The state kept only the ids of
+the actions prepared.
+
+- **The diary** lives in `autonomy.json` (`diary`, the last 300 entries, the start always
+  kept). Each entry has the game's date (the probe mod's when newer than the save), a
+  kind and one line: `start` (goal, mode, limit, the goal's progress), `action` (every
+  `prepare_action` while it runs: title, verdict, and Claude's reason, a new optional
+  `why` argument), `verified` (`verify_action` on one of the run's actions: done or not),
+  `progress` (each change in the goal's progress seen by `autonomy_status`), `event`
+  (each event `get_event` found), `note` (a new tool, `autonomy_note`, for the option
+  chosen in an event and why, a plan, something seen on screen) and `stop` (why it
+  ended). The loop asks for `why` and for a note after each event.
+- **Where it is read:** `autonomy_status` shows the latest six entries while it runs and,
+  once it ended, a report of the whole run: from and to, actions prepared and seen done,
+  events, notes, the goal at the start and at the end, and every entry. The panel shows
+  the latest entries under the banner; when the run ends the banner becomes the report
+  (why, a summary, the latest entries) until the player closes it, remembered per run in
+  the page's local storage.
+
+Not recorded: the clicks themselves, and the option chosen in an event unless Claude
+notes it (the save does not say which option was taken).
+

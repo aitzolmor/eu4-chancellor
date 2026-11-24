@@ -182,3 +182,72 @@ def test_conceding_a_peace_is_a_red_line_and_a_loan_needs_urgency():
     assert guard("prudent", "make_peace", {"terms": "white_peace"}).verdict == "allow"
     assert guard("prudent", "take_loan", {}).verdict == "refuse"
     assert guard("urgent", "take_loan", {}).verdict == "allow"
+
+
+def test_the_diary_tells_the_run(tmp_path: Path):
+    """D-075: start, actions with their reason, events, notes, checks, progress, stop."""
+    from chancellor.game.events import EventLibrary, parse_event_file  # noqa: PLC0415
+
+    context = tmp_path / "player_context.json"
+    toolbox = Toolbox(campaign(), None, context)
+    goal = _goal(toolbox, "Save 300 ducats", 300)
+    toolbox.run("start_autonomy", {"goal": goal, "mode": "prudent"})
+    toolbox.run("prepare_action", {"kind": "raise_stability", "why": "Stability +1 saves money."})
+    toolbox.run("prepare_action", {"kind": "take_loan"})  # refused by the prudent mode
+    events = "country_event = { id = t.1 title = t.1.t option = { name = t.1.a } }"
+    toolbox.__dict__["_events"] = EventLibrary(parse_event_file(events))
+    toolbox.run("get_event", {"title": "t.1"})
+    assert "Noted" in toolbox.run("autonomy_note", {"text": "Chose A: it costs nothing."})
+    later = campaign(
+        "1445.3.1",
+        WORLD.replace("stability=1.0", "stability=2.0").replace("treasury=150.0", "treasury=200.0"),
+    )
+    after = Toolbox(later, None, context)
+    after.run("verify_action", {"id": 1})
+    after.run("autonomy_status", {})  # the goal moved: 150 → 200
+    after.run("stop_autonomy", {"reason": "the player wants to play"})
+    state = load(autonomy_path(context))
+    assert [e["kind"] for e in state.diary] == [
+        "start",
+        "action",
+        "action",
+        "event",
+        "note",
+        "verified",
+        "progress",
+        "stop",
+    ]
+    start_entry, why, refused = state.diary[:3]
+    assert "Goal #1: Save 300 ducats (prudent mode)" in start_entry["text"]
+    assert "(now 150" in start_entry["progress"]
+    assert why["text"] == "Raise stability by one (#1): allowed. Why: Stability +1 saves money."
+    assert refused["text"] == "Take a loan: refused by the prudent mode"
+    assert state.diary[3]["text"].endswith("(`t.1`)")
+    assert state.diary[5]["done"] == "yes" and state.diary[5]["date"] == "1445.3.1"
+    report = after.run("autonomy_status", {})
+    assert "## Report of the run" in report and "## The loop" not in report
+    assert "From 1444.11.11 to 1445.3.1; 2 actions prepared, 1 seen done in a save, 1 events" in (
+        report
+    )
+    assert "- Goal at the end: 0 of 1 reached: treasury of you >= 300 (now 200)" in report
+    assert "- 1445.3.1 · stop: the player wants to play" in report
+    # The panel gets the latest entries and a summary.
+    api = PanelApi(SimpleNamespace())
+    api._autonomy_file = autonomy_path(context)
+    shown = api.autonomy()["autonomy"]
+    assert shown["entries"] == 8 and len(shown["diary"]) == 8
+    assert shown["summary"] == "2 actions prepared, 1 seen done"
+    with pytest.raises(ToolInputError, match="not running"):
+        after.run("autonomy_note", {"text": "x"})
+
+
+def test_the_diary_keeps_its_start_and_shows_the_latest_while_running():
+    from chancellor.context.autonomy import DIARY_KEPT, note, render_diary  # noqa: PLC0415
+
+    state = start(1, "x", "prudent", "1444.11.11", None)
+    note(state, "1444.11.11", "start", "Goal #1: x")
+    for i in range(DIARY_KEPT + 5):
+        note(state, "1445.1.1", "note", f"n{i}")
+    assert len(state.diary) == DIARY_KEPT and state.diary[0]["kind"] == "start"
+    latest = render_diary(state, 3)
+    assert latest[0] == "## Diary (latest)" and f"- … {DIARY_KEPT - 3} earlier entries" in latest

@@ -691,7 +691,19 @@ def _autonomy_detail(state: Autonomy | None) -> dict[str, Any] | None:
         "reason": state.reason,
         "stop_requested": state.stop_requested,
         "drill": state.drill,
+        # The run's diary (D-075): the latest entries, how many in all, and a summary.
+        "diary": [{k: e.get(k, "") for k in ("date", "kind", "text")} for e in state.diary[-8:]],
+        "entries": len(state.diary),
+        "summary": _diary_summary(state),
+        "updated": state.updated,
     }
+
+
+def _diary_summary(state: Autonomy) -> str:
+    """``3 actions prepared, 2 seen done``: the run in a few words."""
+    actions = sum(1 for e in state.diary if e["kind"] == "action")
+    done = sum(1 for e in state.diary if e["kind"] == "verified" and e.get("done") == "yes")
+    return f"{actions} action{'s' if actions != 1 else ''} prepared, {done} seen done"
 
 
 def event_script(name: str, detail: dict[str, Any]) -> str:

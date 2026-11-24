@@ -259,6 +259,7 @@ def build_server(provider: CampaignProvider) -> Any:
         terms: str | None = None,
         unit: str | None = None,
         to: str | None = None,
+        why: str | None = None,
     ) -> str:
         return call(
             "prepare_action",
@@ -268,6 +269,7 @@ def build_server(provider: CampaignProvider) -> Any:
             terms=terms,
             unit=unit,
             to=to,
+            why=why,
         )
 
     @server.tool(
@@ -292,6 +294,13 @@ def build_server(provider: CampaignProvider) -> Any:
     )
     def autonomy_status() -> str:
         return call("autonomy_status")
+
+    @server.tool(
+        description=_DESCRIPTIONS["autonomy_note"],
+        annotations=ToolAnnotations(readOnlyHint=False, openWorldHint=False),
+    )
+    def autonomy_note(text: str) -> str:
+        return call("autonomy_note", text=text)
 
     @server.tool(
         description=_DESCRIPTIONS["stop_autonomy"],

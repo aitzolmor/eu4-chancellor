@@ -133,6 +133,7 @@ def test_server_lists_every_tool(provider):
         "start_autonomy",  # the autonomous mode's state (D-070)
         "autonomy_status",  # ends it when it must stop
         "stop_autonomy",
+        "autonomy_note",  # the run's diary (D-075)
     }
     assert tools["update_player_context"].annotations.destructive_hint is False
     assert set(tools["check_war"].input_schema["required"]) == {"target"}

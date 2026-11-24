@@ -71,6 +71,10 @@ RED_LINE_KINDS = {
 SAFE_ODDS = 1.5  # attackers' regiments to defenders' for a prudent war
 EVEN_ODDS = 1.0  # below this the enemy side is stronger: a red line
 LOSING_SCORE = -50.0  # the player's war score at which autonomy ends
+# The run's diary (D-075): what each entry records.
+DIARY_KINDS = ("start", "action", "verified", "progress", "event", "note", "stop")
+DIARY_KEPT = 300  # entries kept; the start is always kept
+DIARY_SHOWN = 6  # entries shown while it runs
 
 DRILL_NOTE = (
     "**DRILL: do not touch the game.** Say which action you chose and why, and list the "
@@ -93,10 +97,12 @@ LOOP = (
     "(a few weeks to a few months), then pause again.",
     "Choose the action that brings the goal closer within the mode, using "
     "get_recommendations and the other tools; one action at a time.",
-    "Check every action with prepare_action. Carry it out only if it is allowed; if it "
-    "says ASK THE PLAYER, stop and ask in the chat, and act only on their yes.",
+    "Check every action with prepare_action, giving `why` in one sentence (the diary "
+    "keeps it). Carry it out only if it is allowed; if it says ASK THE PLAYER, stop and "
+    "ask in the chat, and act only on their yes.",
     "When an event window appears, call get_event with its title (and the options' "
-    "texts) and pick an option the mode allows; if none is allowed, ask the player.",
+    "texts) and pick an option the mode allows; if none is allowed, ask the player. "
+    "Write the option you chose and why with autonomy_note.",
     "Stay inside the Europa Universalis IV window; never touch the launcher, Steam, "
     "Windows, other programs, the console or the settings.",
     "Save the game from the menu now and then (or rely on the monthly autosave, which "
@@ -126,6 +132,8 @@ class Autonomy:
         stop_requested: The player pressed *Stop*; the next status check stops it.
         actions: Ids of the actions prepared while it ran.
         drill: A drill: Claude chooses and checks actions but never touches the game.
+        diary: The run's diary, oldest first: ``{"date", "kind", "text"}`` entries
+            (:data:`DIARY_KINDS`; D-075).
         updated: When it last changed (nanoseconds), for the panel.
     """
 
@@ -139,6 +147,7 @@ class Autonomy:
     stop_requested: bool = False
     actions: list[int] = field(default_factory=list)
     drill: bool = False
+    diary: list[dict[str, str]] = field(default_factory=list)
     updated: int = 0
 
     @property
@@ -203,6 +212,32 @@ def request_stop(path: Path) -> Autonomy | None:
         return state
     state.stop_requested = True
     return save(path, state)
+
+
+def note(state: Autonomy, date: str, kind: str, text: str, **extra: str) -> Autonomy:
+    """Add an entry to the run's diary (the caller saves the state).
+
+    Args:
+        state: The state.
+        date: The game's date of the entry.
+        kind: One of :data:`DIARY_KINDS`.
+        text: What happened, in one line.
+        extra: Fields for the report: ``progress`` (the goal's progress line),
+            ``done`` (``yes``/``no`` for a verified action), ``action`` (its id).
+    """
+    entry = {"date": date, "kind": kind, "text": " ".join(text.split())}
+    state.diary.append(entry | {k: v for k, v in extra.items() if v})
+    if len(state.diary) > DIARY_KEPT:
+        state.diary = [state.diary[0], *state.diary[-(DIARY_KEPT - 1) :]]
+    return state
+
+
+def last_progress(state: Autonomy) -> str | None:
+    """The goal's progress as last written in the diary (at the start or since)."""
+    for entry in reversed(state.diary):
+        if entry["kind"] in ("progress", "start") and entry.get("progress"):
+            return entry["progress"]
+    return None
 
 
 def finish(state: Autonomy, status: str, reason: str) -> Autonomy:
@@ -389,11 +424,47 @@ def render_status(
             "- No newer figures from the probe mod: everything is as of the save, so save "
             "the game (or let the monthly autosave run) before judging progress"
         )
+    if state.diary:
+        lines += ["", *render_diary(state, DIARY_SHOWN if state.running and not stop else None)]
     if state.running and not stop:
         lines += ["", "## The drill" if state.drill else "## The loop", ""]
         rules = DRILL_LOOP if state.drill else LOOP
         lines += [f"{i}. {rule}" for i, rule in enumerate(rules, 1)]
     return "\n".join(lines) + "\n"
+
+
+def render_diary(state: Autonomy, last: int | None = None) -> list[str]:
+    """The diary in Markdown: the last entries while it runs, the whole run as a report.
+
+    Args:
+        state: The state.
+        last: How many entries to show; ``None`` for the report of the whole run.
+    """
+    entries = state.diary if last is None else state.diary[-last:]
+    if last is None:
+        counts = {k: sum(1 for e in state.diary if e["kind"] == k) for k in DIARY_KINDS}
+        done = sum(1 for e in state.diary if e["kind"] == "verified" and e.get("done") == "yes")
+        start, end = state.diary[0]["date"], state.diary[-1]["date"]
+        lines = [
+            "## Report of the run",
+            "",
+            f"- From {start} to {end}; {counts['action']} actions prepared, {done} seen done "
+            f"in a save, {counts['event']} events, {counts['note']} notes",
+        ]
+        first = next((e.get("progress") for e in state.diary if e.get("progress")), None)
+        if first:
+            lines.append(f"- Goal at the start: {first}")
+        latest = last_progress(state)
+        if latest and latest != first:
+            lines.append(f"- Goal at the end: {latest}")
+        lines += ["", "### Diary", ""]
+    else:
+        lines = ["## Diary (latest)", ""]
+        hidden = len(state.diary) - len(entries)
+        if hidden > 0:
+            lines.append(f"- … {hidden} earlier entries")
+    lines += [f"- {e['date']} · {e['kind']}: {e['text']}" for e in entries]
+    return lines
 
 
 def _date_key(date: str) -> tuple[int, ...]:

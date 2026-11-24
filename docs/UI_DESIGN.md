@@ -124,6 +124,12 @@ From top to bottom:
    expand?". In Claude Desktop mode they copy the question to the clipboard and bring
    Claude Desktop to the front; in API mode they send it to the chat tab.
 
+While Claude plays on its own (D-070), a banner above the alerts names the goal and the
+mode, with *Stop*, and the panel is framed in the autonomy colour; under it, the run's
+latest diary entries (D-075). When the run ends the frame goes, and the same box, in
+quieter colours, becomes the run's report (why it stopped, actions prepared and seen
+done, the latest entries) until the player closes it.
+
 There is no footer: everything the player does not need while playing lives in the
 menu, so the overlay panel (about 350 px high on one screen) keeps its room for the
 alerts and numbers.

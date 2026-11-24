@@ -36,12 +36,13 @@ from chancellor.context.advice import (
 from chancellor.context.ae import render_ae_section
 from chancellor.context.alerts import ReadyNow, ready_now
 from chancellor.context.armies import armies_of, enemies_at_war, render_armies
-from chancellor.context.autonomy import DRILL_NOTE, AutonomyError, autonomy_path
+from chancellor.context.autonomy import DRILL_NOTE, AutonomyError, autonomy_path, last_progress
 from chancellor.context.autonomy import MODES as AUTONOMY_MODES
 from chancellor.context.autonomy import check_stop as check_autonomy_stop
 from chancellor.context.autonomy import finish as finish_autonomy
 from chancellor.context.autonomy import guard as autonomy_guard
 from chancellor.context.autonomy import load as load_autonomy
+from chancellor.context.autonomy import note as note_autonomy
 from chancellor.context.autonomy import render_status as render_autonomy
 from chancellor.context.autonomy import save as save_autonomy
 from chancellor.context.autonomy import start as start_autonomy
@@ -550,6 +551,13 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                     "type": "string",
                     "description": "For move_army: the destination province id.",
                 },
+                "why": {
+                    "type": "string",
+                    "description": (
+                        "While playing on your own: why this action, in one sentence "
+                        "(it goes into the run's diary)."
+                    ),
+                },
             },
             "required": ["kind"],
             "additionalProperties": False,
@@ -608,6 +616,21 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
             "mode's rules and the loop to follow. A stop ends the autonomous mode."
         ),
         "input_schema": {"type": "object", "properties": {}, "additionalProperties": False},
+    },
+    {
+        "name": "autonomy_note",
+        "description": (
+            "While playing on your own: write one line in the run's diary, which the player "
+            "reads in the panel and in the final report: the option you chose in an event "
+            "and why, a plan, something you saw on screen. Actions are written by "
+            "prepare_action (give it `why`), checks by verify_action."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {"text": {"type": "string"}},
+            "required": ["text"],
+            "additionalProperties": False,
+        },
     },
     {
         "name": "stop_autonomy",
@@ -774,6 +797,7 @@ _SCHEMAS: dict[str, dict[str, _Field]] = {
         "terms": _Field(str),
         "unit": _Field(str),
         "to": _Field(str),
+        "why": _Field(str),
     },
     "verify_action": {"id": _Field(int)},
     "start_autonomy": {
@@ -784,6 +808,7 @@ _SCHEMAS: dict[str, dict[str, _Field]] = {
     },
     "autonomy_status": {},
     "stop_autonomy": {"reason": _Field(str)},
+    "autonomy_note": {"text": _Field(str, required=True)},
     "get_trade": {"country": _Field(str)},
     "get_wars": {"country": _Field(str)},
     "get_armies": {"country": _Field(str)},
@@ -952,8 +977,16 @@ class Toolbox:
                 return evaluator.country(event.trigger)
 
         events = find_events(self.campaign, library, title, options, possible)
-        state = load_autonomy(autonomy_path(self.context_file))
+        path = autonomy_path(self.context_file)
+        state = load_autonomy(path)
         mode = state.mode if state is not None and state.running else None
+        if state is not None and state.running and events:  # the run's diary (D-075)
+            found = events[0]
+            text = f"«{self.campaign.loc.get(found.title, '') or title}» (`{found.id}`)"
+            if len(events) > 1:
+                text += f", or one of {len(events) - 1} more with this title"
+            note_autonomy(state, self._today(), "event", text)
+            save_autonomy(path, state)
         modifiers = self._modifiers if self.game_dir is not None else None
         return render_event(self.campaign, events, library, modifiers, mode, title)
 
@@ -1345,11 +1378,30 @@ class Toolbox:
             if kind == "move_army" and prepared.possible:
                 facts |= self._battle_facts(prepared.action.before)
             verdict = autonomy_guard(state.mode, kind, facts)
+        recorded = None
         if prepared.possible and (verdict is None or verdict.verdict != "refuse"):
-            action = ActionStore(actions_path(self.context_file)).add(prepared.action)
+            recorded = ActionStore(actions_path(self.context_file)).add(prepared.action)
             if state is not None and state.running:
-                state.actions.append(action.id)
-                save_autonomy(autonomy_path(self.context_file), state)
+                state.actions.append(recorded.id)
+        if state is not None and state.running:  # the run's diary (D-075)
+            if not prepared.possible:
+                outcome = "not possible on this save"
+            elif verdict is not None and verdict.verdict == "refuse":
+                outcome = f"refused by the {state.mode} mode"
+            elif verdict is not None and verdict.verdict == "ask":
+                outcome = "to ask the player (a red line)"
+            else:
+                outcome = "allowed"
+            why = str(args.get("why") or "").strip()
+            title = prepared.action.title + (f" (#{recorded.id})" if recorded else "")
+            note_autonomy(
+                state,
+                self._today(),
+                "action",
+                f"{title}: {outcome}" + (f". Why: {why}" if why else ""),
+                action=str(recorded.id) if recorded else "",
+            )
+            save_autonomy(autonomy_path(self.context_file), state)
         mode = state.mode if verdict is not None and state is not None else None
         text = render_prepared(self.campaign, prepared, verdict, mode)
         if state is not None and state.running and state.drill:
@@ -1408,6 +1460,16 @@ class Toolbox:
             )
         except AutonomyError as exc:
             raise ToolInputError(str(exc)) from exc
+        limit = f", until {state.until}" if state.until else ""
+        note_autonomy(
+            state,
+            self._today(live),
+            "start",
+            f"Goal #{goal_id}: {goal.text} ({state.mode} mode{limit}"
+            + ("; a drill" if state.drill else "")
+            + ")",
+            progress=render_goal(items) if items else "",
+        )
         save_autonomy(autonomy_path(self.context_file), state)
         return self._autonomy_status({})
 
@@ -1425,6 +1487,10 @@ class Toolbox:
             if items:
                 progress = render_goal(items)
                 done = all(p.done for p in items)
+            today = self._today(live)
+            if progress and progress != last_progress(state):
+                note_autonomy(state, today, "progress", progress, progress=progress)
+                save_autonomy(path, state)
             stop = check_autonomy_stop(
                 self.campaign,
                 state,
@@ -1433,9 +1499,27 @@ class Toolbox:
                 today=live_date,
             )
             if stop is not None:
+                note_autonomy(state, today, "stop", stop[1])
                 save_autonomy(path, finish_autonomy(state, *stop))
                 return render_autonomy(self.campaign, state, progress, stop[1], live_date)
         return render_autonomy(self.campaign, state, progress, None, live_date)
+
+    def _autonomy_note(self, args: dict[str, Any]) -> str:
+        path = autonomy_path(self.context_file)
+        state = load_autonomy(path)
+        if state is None or not state.running:
+            raise ToolInputError("The autonomous mode is not running: there is no diary to write.")
+        text = str(args["text"]).strip()
+        if not text:
+            raise ToolInputError("The note is empty.")
+        note_autonomy(state, self._today(), "note", text[:500])
+        save_autonomy(path, state)
+        return f"Noted in the run's diary ({len(state.diary)} entries)."
+
+    def _today(self, live: LiveFigures | None = None) -> str:
+        """The game's date: the probe mod's when it is newer than the save (D-070)."""
+        live = live or load_figures(self.campaign, self.game_log)
+        return live.date if live is not None else self.campaign.date
 
     def _stop_autonomy(self, args: dict[str, Any]) -> str:
         path = autonomy_path(self.context_file)
@@ -1443,6 +1527,7 @@ class Toolbox:
         if state is None or not state.running:
             return "# Autonomous mode: off\n\nIt was not running.\n"
         reason = str(args.get("reason") or "the player asked in the chat")
+        note_autonomy(state, self._today(), "stop", reason)
         save_autonomy(path, finish_autonomy(state, "stopped", reason))
         return render_autonomy(self.campaign, state, None, None)
 
@@ -1461,6 +1546,19 @@ class Toolbox:
             action.status = "done" if result[0] else "not_done"
             action.checked_on = self.campaign.date
             store.update(action)
+            path = autonomy_path(self.context_file)
+            state = load_autonomy(path)
+            if state is not None and action.id in state.actions:  # the run's diary (D-075)
+                word = "done" if result[0] else "not done"
+                note_autonomy(
+                    state,
+                    self.campaign.date,
+                    "verified",
+                    f"{action.title} (#{action.id}): {word}, {result[1]}",
+                    done="yes" if result[0] else "no",
+                    action=str(action.id),
+                )
+                save_autonomy(path, state)
         return render_verified(self.campaign, action, result)
 
     def _get_campaign_journal(self, args: dict[str, Any]) -> str:

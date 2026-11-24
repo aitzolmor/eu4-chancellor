@@ -348,6 +348,10 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
 - [x] Drill finding fixed (D-074): the advice proposed wars far from home (Austria on
   Portugal in 1483, Castile on Jolof and Benin in 1446); now a war needs a border
 - [ ] A Portugal 1444 save as the first run's starting drill
+- [x] The run's diary (D-075): start, each action with its verdict and Claude's reason
+  (`why`), checks, goal progress, events, Claude's notes (`autonomy_note`) and the stop,
+  in `autonomy.json`; the latest entries in `autonomy_status` and the panel, and a
+  report of the whole run when it ends
 - [ ] Then a Castile run (Granada, Spain)
 - Deferred (2026-11-23, the user's call; revisit after the first live run): *Stop* on
   the floating icon and the hotkey, and a coloured frame round the game's window. The

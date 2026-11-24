@@ -54,12 +54,17 @@
   </header>
 
   <!-- While Claude plays on its own (D-070): what it pursues, and the way to stop it. -->
+  <!-- After it stops, the same box holds the run's report until closed (D-075). -->
   <div id="autonomy" class="autonomy" role="status" hidden>
-    <div class="autonomy-text">
-      <strong>Claude is playing</strong>
-      <span id="autonomy-goal"></span>
+    <div class="autonomy-row">
+      <div class="autonomy-text">
+        <strong id="autonomy-title">Claude is playing</strong>
+        <span id="autonomy-goal"></span>
+      </div>
+      <button id="autonomy-stop" type="button" class="autonomy-stop">Stop</button>
+      <button id="autonomy-close" type="button" class="autonomy-close" hidden>Close</button>
     </div>
-    <button id="autonomy-stop" type="button" class="autonomy-stop">Stop</button>
+    <ol id="autonomy-diary" class="autonomy-diary"></ol>
   </div>
 
   <p id="status" class="status" role="status" hidden></p>

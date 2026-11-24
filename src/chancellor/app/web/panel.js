@@ -631,17 +631,61 @@ $("chat-input").addEventListener("keydown", (event) => {
   }
 });
 
-// Autonomous mode (D-070): the banner and the frame while it runs, and Stop.
-function showAutonomy(state) {
-  const running = Boolean(state?.running);
-  document.body.classList.toggle("autonomous", running);
-  $("autonomy").hidden = !running;
-  if (!running) return;
-  const stopping = state.stop_requested ? " Stopping at its next step…" : "";
-  const drill = state.drill ? " Drill: no clicks in the game." : "";
-  $("autonomy-goal").textContent = `Goal #${state.goal}: ${state.goal_text} (${state.mode} mode).${drill}${stopping}`;
-  $("autonomy-stop").disabled = Boolean(state.stop_requested);
+// Autonomous mode (D-070): the banner and the frame while it runs, and Stop; its diary,
+// and after it stops the run's report until the player closes it (D-075).
+let lastAutonomy = null;
+
+function closedReport() {
+  try { return localStorage.getItem("autonomy-closed"); } catch { return null; }
 }
+
+function showDiary(entries) {
+  const list = $("autonomy-diary");
+  list.replaceChildren();
+  for (const entry of entries || []) {
+    const item = document.createElement("li");
+    const when = document.createElement("span");
+    when.className = "when";
+    when.textContent = entry.date;
+    const kind = document.createElement("span");
+    kind.className = "kind";
+    kind.textContent = `${entry.kind}:`;
+    item.append(when, kind, document.createTextNode(entry.text));
+    list.append(item);
+  }
+  list.scrollTop = list.scrollHeight;
+}
+
+function showAutonomy(state) {
+  lastAutonomy = state;
+  const running = Boolean(state?.running);
+  const report = Boolean(state && !running && state.entries && closedReport() !== String(state.updated));
+  document.body.classList.toggle("autonomous", running);
+  const box = $("autonomy");
+  box.hidden = !(running || report);
+  box.classList.toggle("finished", report);
+  $("autonomy-stop").hidden = !running;
+  $("autonomy-close").hidden = running;
+  if (box.hidden) return;
+  showDiary(state.diary);
+  if (running) {
+    const stopping = state.stop_requested ? " Stopping at its next step…" : "";
+    const drill = state.drill ? " Drill: no clicks in the game." : "";
+    $("autonomy-title").textContent = "Claude is playing";
+    $("autonomy-goal").textContent = `Goal #${state.goal}: ${state.goal_text} (${state.mode} mode).${drill}${stopping}`;
+    $("autonomy-stop").disabled = Boolean(state.stop_requested);
+    return;
+  }
+  const more = state.entries > state.diary.length ? ` The whole diary: ask Claude for autonomy_status.` : "";
+  $("autonomy-title").textContent = "Claude stopped playing";
+  const why = state.reason || state.status;
+  $("autonomy-goal").textContent = `Goal #${state.goal}: ${state.goal_text}. ${why.charAt(0).toUpperCase()}${why.slice(1)}. ${state.summary}.${more}`;
+}
+
+$("autonomy-close").addEventListener("click", () => {
+  try { localStorage.setItem("autonomy-closed", String(lastAutonomy?.updated)); } catch { /* the report shows again next time */ }
+  $("autonomy").hidden = true;
+});
 
 window.addEventListener("autonomy-changed", (event) => {
   showAutonomy(event.detail);

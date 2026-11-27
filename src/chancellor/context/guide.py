@@ -48,12 +48,18 @@ UI: dict[str, tuple[str, str]] = {
     "boost_stability": ("CV_BOOST_STABILITY", "Boost stability"),
     "dismiss": ("DISMISS", "Dismiss"),
     "army_maintenance": ("ARMYMAINTENANCE", "Army Maintenance"),
+    "navy_maintenance": ("FLEETMAINTENANCE", "Fleet Maintenance"),
+    "advisors": ("HINT_ADVISOR_TITLE", "Advisors"),
+    "base_tax": ("BASE_TAX", "Base Tax"),
+    "base_production": ("BASE_PRODUCTION", "Base Production"),
+    "base_manpower": ("BASE_MANPOWER", "Base Manpower"),
     "fort_maintenance": ("EXPENSEFORTM", "Fort Maintenance"),
     "adm": ("adm_tech", "Administrative Technology"),
     "dip": ("dip_tech", "Diplomatic Technology"),
     "mil": ("mil_tech", "Military Technology"),
 }
 COUNTRY_SCREEN = "F1 (your country)"
+BASE = {"adm": "base_tax", "dip": "base_production", "mil": "base_manpower"}
 PEACE_CHOICE = {
     "white_peace": "demand nothing (a white peace)",
     "concede": "choose what to give up",
@@ -91,6 +97,8 @@ def steps(
     terms: str | None = None,
     unit: str | None = None,
     to: str | None = None,
+    category: str | None = None,
+    level: str | None = None,
 ) -> list[str]:
     """The steps in the game for a recommendation, or none when it is not one action.
 
@@ -103,6 +111,8 @@ def steps(
         terms: For ``make_peace``: ``demand``, ``white_peace`` or ``concede``.
         unit: For ``recruit_regiment``: ``infantry``, ``cavalry`` or ``artillery``.
         to: For ``move_army``: the destination province id.
+        category: ``adm``, ``dip`` or ``mil``, for advisors and development (D-090).
+        level: ``min`` or ``max``, for maintenance.
     """
     tab = lambda name: f"{COUNTRY_SCREEN} → {ui(campaign, name)} tab"  # noqa: E731
     named = f"«{title(campaign, target)}»" if target else "it"
@@ -191,6 +201,28 @@ def steps(
             f"click any province of {campaign.name(target)} on the map, then its flag to "
             f"open its {ui(campaign, 'diplomacy')}",
             f"click {ui(campaign, 'integrate' if union else 'annex')}",
+        ]
+    words = {"adm": "administrative", "dip": "diplomatic", "mil": "military"}
+    if kind == "hire_advisor" and category in words:
+        return [
+            tab("court"),
+            f"under {ui(campaign, 'advisors')}, click the empty {words[category]} slot and "
+            "hire a candidate you can afford (the cheapest skill that serves is enough)",
+        ]
+    if kind == "dismiss_advisor" and category in words:
+        return [
+            tab("court"),
+            f"click the {words[category]} advisor's portrait and {ui(campaign, 'dismiss')}",
+        ]
+    if kind == "set_maintenance" and target in ("army", "navy") and level in ("min", "max"):
+        slider = ui(campaign, f"{target}_maintenance")
+        side = "all the way left" if level == "min" else "all the way right"
+        return [tab("economy"), f"drag the {slider} slider {side}"]
+    if kind == "develop_province" and target and category in BASE:
+        return [
+            f"click {_province_name(campaign, target)} on the map (or find it with the map's "
+            "search)",
+            f"in the province window, click the + beside {ui(campaign, BASE[category])}",
         ]
     if kind == "save_game" and target:
         return save_steps(campaign, target)

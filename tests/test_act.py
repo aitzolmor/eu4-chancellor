@@ -423,3 +423,84 @@ def test_a_plain_action_needs_no_save_but_one_can_be_asked_for(tmp_path: Path):
     assert "**Not done**" in missing and "is not in the save folder" in missing
     (tmp_path / "save games" / "chancellor before before the 1540-1-1.eu4").write_bytes(b"")
     assert "**Done**" in toolbox.run("verify_action", {"id": 2})
+
+
+# --- economy (D-090) ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("kind", "target", "extra", "change", "expected"),
+    [
+        (
+            "hire_advisor",
+            None,
+            {"category": "mil", "hired": {"adm": "Kolin"}},
+            "completed_missions={ hab_first } => completed_missions={ hab_first } "
+            "advisor={ id=1 type=51 }",
+            True,
+        ),
+        (
+            "dismiss_advisor",
+            None,
+            {"category": "adm", "hired": {"adm": "Kolin"}},
+            "",
+            False,
+        ),
+        (
+            "set_maintenance",
+            "army",
+            {"level": "min"},
+            "stability=1.0 => stability=1.0 land_maintenance=0.5",
+            True,
+        ),
+        (
+            "set_maintenance",
+            "army",
+            {"level": "min"},
+            "stability=1.0 => stability=1.0 land_maintenance=0.8",
+            False,
+        ),
+        (
+            "develop_province",
+            "134",
+            {"category": "adm", "development_cost": 50},
+            '-134={ owner="HAB" => -134={ base_tax=1 owner="HAB"',
+            True,
+        ),
+    ],
+)
+def test_economy_actions_are_verified(kind, target, extra, change, expected):
+    prepared = prepare(campaign(), kind, target, **extra)
+    assert prepared.possible, prepared.checks
+    world = later(change) if change else campaign("1540.3.1")
+    assert verify(world, prepared.action)[0] is expected
+
+
+def test_economy_actions_are_checked_first():
+    hired = {"mil": "Trakl"}
+    assert not prepare(campaign(), "hire_advisor", None, category="mil", hired=hired).possible
+    assert not prepare(campaign(), "dismiss_advisor", None, category="adm", hired=hired).possible
+    poor = prepare(campaign(), "develop_province", "134", category="mil", development_cost=100)
+    assert not poor.possible and "90 mil points for 100" in poor.checks[-1][1]
+    at_war = WORLD.replace(
+        "}\nprovinces={",
+        '}\nactive_war={ attackers={ "HAB" } defenders={ "NAP" } }\nprovinces={',
+        1,
+    )
+    cut = prepare(campaign(world=at_war), "set_maintenance", "army", level="min")
+    assert not cut.possible  # low maintenance at war costs morale
+    assert (
+        prepare(campaign(world=at_war), "set_maintenance", "army", level="max").checks[0][0]
+        is False
+    )
+    with pytest.raises(ActionError, match="adm, dip or mil"):
+        prepare(campaign(), "hire_advisor", None, category="trade")
+    with pytest.raises(ActionError, match="army or navy"):
+        prepare(campaign(), "set_maintenance", "forts", level="min")
+
+
+def test_economy_steps_name_the_game_screens():
+    steps = prepare(campaign(), "set_maintenance", "navy", level="max").steps
+    assert steps[-1] == "drag the «Fleet Maintenance» slider all the way right"
+    develop = prepare(campaign(), "develop_province", "134", category="dip", development_cost=50)
+    assert develop.steps[-1] == "in the province window, click the + beside «Base Production»"

@@ -68,6 +68,7 @@ from chancellor.context.campaign import (
 from chancellor.context.conditions import Evaluator
 from chancellor.context.coring import coring_costs
 from chancellor.context.decisions import check_decisions, render_decisions
+from chancellor.context.development import development_costs
 from chancellor.context.events import find_events, read_option, render_event
 from chancellor.context.guide import save_steps
 from chancellor.context.ledger import read_ledger, render_budget
@@ -558,7 +559,10 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
             "`to`: the destination province id); diplomacy: improve_relations, set_rival "
             "and annex_subject (country), fabricate_claim (province id), "
             "choose_idea_group (the group's key, such as quality_ideas); save_game (a "
-            "name, optional). Before a war, a peace or a red line the steps begin with a "
+            "name, optional); economy: hire_advisor and dismiss_advisor (`category`), "
+            "set_maintenance (army or navy, with `level` min or max; min only at peace), "
+            "develop_province (a province, with `category`: adm tax, dip production, mil "
+            "manpower). Before a war, a peace or a red line the steps begin with a "
             "named save to come back to. Afterwards, once the player saved, call "
             "verify_action."
         ),
@@ -582,6 +586,16 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                 "to": {
                     "type": "string",
                     "description": "For move_army: the destination province (id or name).",
+                },
+                "category": {
+                    "type": "string",
+                    "enum": ["adm", "dip", "mil"],
+                    "description": "hire_advisor, dismiss_advisor, develop_province.",
+                },
+                "level": {
+                    "type": "string",
+                    "enum": ["min", "max"],
+                    "description": "set_maintenance.",
                 },
                 "why": {
                     "type": "string",
@@ -858,6 +872,8 @@ _SCHEMAS: dict[str, dict[str, _Field]] = {
         "unit": _Field(str),
         "to": _Field(str),
         "why": _Field(str),
+        "category": _Field(str),
+        "level": _Field(str),
     },
     "verify_action": {"id": _Field(int)},
     "start_autonomy": {
@@ -1446,6 +1462,17 @@ class Toolbox:
             extra["ready_formables"] = ready.formables if ready else None
             decision = self._decisions.get(str(target)) if kind == "form_nation" else None
             extra["forms"] = decision.forms if decision else None
+        if kind in ("hire_advisor", "dismiss_advisor", "develop_province", "set_maintenance"):
+            extra |= {"category": args.get("category"), "level": args.get("level")}
+        if self._power_rules and kind in ("hire_advisor", "dismiss_advisor"):
+            extra["hired"] = self._hired_advisors()
+        if self.game_dir is not None and kind == "develop_province" and target:
+            costs = development_costs(
+                self.campaign, self._development_rules, self._rules, self.campaign.player
+            )
+            extra["development_cost"] = next(
+                (c.cost for c in costs if str(c.province) == str(target)), None
+            )
         if self._power_rules and kind == "choose_idea_group":
             power = power_report(self.campaign, self._power_rules, tag)
             extra["free_idea_slots"] = max(power.idea_slots - len(power.idea_groups), 0)
@@ -1731,6 +1758,20 @@ class Toolbox:
             power=power,
             live=live,
         )
+
+    def _hired_advisors(self) -> dict[str, str]:
+        """The advisors hired now, category → name (D-090)."""
+        from chancellor.context.power import _advisors  # noqa: PLC0415
+
+        country = self.campaign.country(self.campaign.player) or {}
+        people, power = _advisors(self.campaign, country, self._power_rules)
+        rules = self._power_rules.advisor_categories
+        hired = {}
+        for person in people:
+            category = rules.get(person.kind.replace(" ", "_"))
+            if category and category not in hired:
+                hired[category] = person.name
+        return hired if hired or not power else {c: "?" for c in power}
 
     def _save_names(self) -> set[str] | None:
         """The save files' names (without ``.eu4``), when the save folder is known."""
@@ -2039,6 +2080,7 @@ PROVINCE_ACTIONS = (
     "fabricate_claim",
     "recruit_regiment",
     "hire_mercenaries",
+    "develop_province",
 )
 # Actions whose target is a country, given by name or tag.
 COUNTRY_ACTIONS = (

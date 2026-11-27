@@ -57,7 +57,16 @@ SUPPORTED = (
     "annex_subject",
     # A save to come back to (D-087).
     "save_game",
+    # Economy (D-090).
+    "hire_advisor",
+    "dismiss_advisor",
+    "set_maintenance",
+    "develop_province",
 )
+POWER_CATEGORIES = ("adm", "dip", "mil")
+BASE_FIELDS = {"adm": "base_tax", "dip": "base_production", "mil": "base_manpower"}
+MAINTENANCE = {"army": "land_maintenance", "navy": "naval_maintenance"}
+LEVELS = ("min", "max")
 # Actions a named save comes before, whoever acts (D-087).
 RISKY_KINDS = ("declare_war", "make_peace")
 _UNSAFE_IN_NAMES = str.maketrans({c: " " for c in '<>:"/\\|?*«»'})
@@ -197,6 +206,10 @@ def prepare(
     unit: str | None = None,
     to: str | None = None,
     free_idea_slots: int | None = None,
+    category: str | None = None,
+    level: str | None = None,
+    hired: dict[str, str] | None = None,
+    development_cost: int | None = None,
 ) -> Prepared:
     """Check an action against the save and work out how to confirm it later.
 
@@ -217,6 +230,11 @@ def prepare(
         unit: For ``recruit_regiment``: ``infantry``, ``cavalry`` or ``artillery``.
         to: For ``move_army``: the destination province id.
         free_idea_slots: For ``choose_idea_group``: idea group slots still empty.
+        category: ``adm``, ``dip`` or ``mil``: the advisor to hire or dismiss, or the
+            development to add (D-090).
+        level: For ``set_maintenance``: ``min`` or ``max``.
+        hired: The advisors hired now, category → name (the power report's).
+        development_cost: For ``develop_province``: the cost of one point there.
 
     Raises:
         ActionError: If the kind is not supported or a required target is missing.
@@ -435,6 +453,56 @@ def prepare(
         before["subject_type"] = kind_of
         verb = "Integrate" if kind_of == "personal_union" else "Annex"
         title = f"{verb} {campaign.name(subject)}"
+    elif kind in ("hire_advisor", "dismiss_advisor"):
+        chosen = need(category, "the category: adm, dip or mil")
+        if chosen not in POWER_CATEGORIES:
+            raise ActionError("The advisor's category is adm, dip or mil.")
+        now = (hired or {}).get(chosen)
+        if hired is not None:
+            if kind == "hire_advisor":
+                checks.append(
+                    (now is None, f"no {chosen} advisor yet" + (f" ({now})" if now else ""))
+                )
+            else:
+                checks.append((now is not None, f"you have a {chosen} advisor to dismiss"))
+        before |= {"category": chosen, "advisors": len(as_list(country.get("advisor")))}
+        title = (
+            f"Hire a {chosen} advisor"
+            if kind == "hire_advisor"
+            else f"Dismiss the {chosen} advisor" + (f" ({now})" if now else "")
+        )
+        target = chosen
+    elif kind == "set_maintenance":
+        which = need(target, "army or navy")
+        chosen = need(level, "min or max")
+        if which not in MAINTENANCE or chosen not in LEVELS:
+            raise ActionError("set_maintenance takes army or navy, and min or max.")
+        value = float(country.get(MAINTENANCE[which]) or 1.0)
+        at_war = bool(campaign.wars_of(tag))
+        if chosen == "min":
+            checks.append((not at_war, "at peace (low maintenance at war costs morale)"))
+            checks.append((value > 0.5, f"maintenance is {value:.0%}, not at its minimum"))
+        else:
+            checks.append((value < 1.0, f"maintenance is {value:.0%}, not at its maximum"))
+        before |= {"field": MAINTENANCE[which], "value": value, "level": chosen}
+        title = f"Set {which} maintenance to its {'minimum' if chosen == 'min' else 'maximum'}"
+    elif kind == "develop_province":
+        province = need(target, "the province id")
+        chosen = need(category, "the category: adm (tax), dip (production) or mil (manpower)")
+        if chosen not in POWER_CATEGORIES:
+            raise ActionError("develop_province's category is adm, dip or mil.")
+        data = campaign.province(province) or {}
+        checks.append((data.get("owner") == tag, "the province is yours"))
+        index = POWER_CATEGORIES.index(chosen)
+        points = powers[index] if len(powers) == 3 else None
+        if development_cost is not None and points is not None:
+            checks.append(
+                (points >= development_cost, f"{points} {chosen} points for {development_cost}")
+            )
+        field_name = BASE_FIELDS[chosen]
+        before |= {"province": int(province), "field": field_name, "value": data.get(field_name, 0)}
+        place = data.get("name") or campaign.loc.province(province)
+        title = f"Develop {place} ({field_name.replace('_', ' ')})"
     elif kind == "save_game":
         name = save_name(str(target) if target else "", campaign.date)
         target = name
@@ -449,7 +517,17 @@ def prepare(
         title = f"Declare war on {campaign.name(enemy)}"
 
     action = Action(0, kind, target, title, tag, campaign.date, before)
-    steps = guide_steps(campaign, kind, target, building=building, terms=terms, unit=unit, to=to)
+    steps = guide_steps(
+        campaign,
+        kind,
+        target,
+        building=building,
+        terms=terms,
+        unit=unit,
+        to=to,
+        category=category,
+        level=level,
+    )
     return Prepared(action, checks, steps)
 
 
@@ -560,6 +638,20 @@ def verify(campaign: Campaign, action: Action) -> tuple[bool | None, str]:
             return True, "the subject is annexed"
         done = _directed(campaign, "annexation", tag, subject)
         return done, "annexation under way" if done else "no annexation under way"
+    if action.kind in ("hire_advisor", "dismiss_advisor"):
+        count = len(as_list(country.get("advisor")))
+        was = int(before.get("advisors", 0))
+        done = count > was if action.kind == "hire_advisor" else count < was
+        return done, f"advisors {was} → {count}"
+    if action.kind == "set_maintenance":
+        value = float(country.get(str(before.get("field"))) or 1.0)
+        done = value <= 0.55 if before.get("level") == "min" else value >= 0.95
+        return done, f"maintenance {float(before.get('value', 1.0)):.0%} → {value:.0%}"
+    if action.kind == "develop_province":
+        data = campaign.province(int(before.get("province", 0))) or {}
+        value = float(data.get(str(before.get("field"))) or 0)
+        was = float(before.get("value") or 0)
+        return value > was, f"{str(before.get('field')).replace('_', ' ')} {was:g} → {value:g}"
     if action.kind == "make_peace":
         done = not _at_war(campaign, tag, str(action.target))
         return done, "the war is over" if done else "still at war with it"

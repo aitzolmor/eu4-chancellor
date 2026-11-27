@@ -378,3 +378,48 @@ def test_a_union_is_integrated_and_a_vassal_annexed():
     assert vassal.steps[-1] == "click «Anexionar»" and union.steps[-1] == "click «Integrar»"
     idea = prepare(diplo(), "choose_idea_group", "quality_ideas", free_idea_slots=1)
     assert idea.steps[-1] == "click an empty idea group slot and choose «Ideas de Calidad»"
+
+
+# --- a named save before anything risky (D-087) -----------------------------------------
+
+
+def _game_folders(tmp_path: Path) -> Path:
+    """The game's user folder: ``logs/game.log`` beside ``save games``."""
+    (tmp_path / "logs").mkdir()
+    (tmp_path / "save games").mkdir()
+    log = tmp_path / "logs" / "game.log"
+    log.write_text("", encoding="cp1252")
+    return log
+
+
+def test_a_war_begins_with_a_named_save_that_verify_looks_for(tmp_path: Path):
+    log = _game_folders(tmp_path)
+    context = tmp_path / "player_context.json"
+    text = Toolbox(campaign(), None, context, log).run(
+        "prepare_action", {"kind": "declare_war", "target": "NAP"}
+    )
+    name = "chancellor before Declare war on Nápoles 1540-1-1"
+    assert "2. press Esc to open the menu and click «Save Game»" in text
+    assert f"type «{name}» and press Enter" in text
+    assert text.index("Save Game") < text.index("Declare War")  # saving comes first
+    at_war = later(
+        '}\nprovinces={ => }\nactive_war={ attackers={ "HAB" } defenders={ "NAP" } }\nprovinces={'
+    )
+    skipped = Toolbox(at_war, None, context, log).run("verify_action", {})
+    assert "**Done**" in skipped and f"the save «{name}» was not found: it was skipped" in skipped
+    (tmp_path / "save games" / f"{name}.eu4").write_bytes(b"")
+    made = Toolbox(at_war, None, context, log).run("verify_action", {})
+    assert f"the save «{name}» was made first" in made
+
+
+def test_a_plain_action_needs_no_save_but_one_can_be_asked_for(tmp_path: Path):
+    log = _game_folders(tmp_path)
+    context = tmp_path / "player_context.json"
+    toolbox = Toolbox(campaign(), None, context, log)
+    assert "Save Game" not in toolbox.run("prepare_action", {"kind": "raise_stability"})
+    text = toolbox.run("prepare_action", {"kind": "save_game", "target": "before: the "})
+    assert text.startswith("# Action #2: Save the game as «chancellor before before the 1540-1-1»")
+    missing = toolbox.run("verify_action", {"id": 2})
+    assert "**Not done**" in missing and "is not in the save folder" in missing
+    (tmp_path / "save games" / "chancellor before before the 1540-1-1.eu4").write_bytes(b"")
+    assert "**Done**" in toolbox.run("verify_action", {"id": 2})

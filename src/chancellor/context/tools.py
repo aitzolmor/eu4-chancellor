@@ -17,12 +17,14 @@ from typing import Any
 
 from chancellor.context.act import (
     PEACE_TERMS,
+    RISKY_KINDS,
     UNIT_CATEGORIES,
     ActionError,
     ActionStore,
     actions_path,
     render_prepared,
     render_verified,
+    save_name,
 )
 from chancellor.context.act import SUPPORTED as ACT_KINDS
 from chancellor.context.act import prepare as prepare_action
@@ -50,6 +52,7 @@ from chancellor.context.autonomy import MODES as AUTONOMY_MODES
 from chancellor.context.autonomy import check_stop as check_autonomy_stop
 from chancellor.context.autonomy import finish as finish_autonomy
 from chancellor.context.autonomy import guard as autonomy_guard
+from chancellor.context.autonomy import harms_of as autonomy_harms
 from chancellor.context.autonomy import load as load_autonomy
 from chancellor.context.autonomy import note as note_autonomy
 from chancellor.context.autonomy import pace as autonomy_pace
@@ -66,6 +69,7 @@ from chancellor.context.conditions import Evaluator
 from chancellor.context.coring import coring_costs
 from chancellor.context.decisions import check_decisions, render_decisions
 from chancellor.context.events import find_events, read_option, render_event
+from chancellor.context.guide import save_steps
 from chancellor.context.ledger import read_ledger, render_budget
 from chancellor.context.missions import mission_tree, render_missions
 from chancellor.context.peace import peace_options, render_peace
@@ -552,8 +556,10 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
             "capital if omitted), move_army (the army's name or id from get_armies, with "
             "`to`: the destination province id); diplomacy: improve_relations, set_rival "
             "and annex_subject (country), fabricate_claim (province id), "
-            "choose_idea_group (the group's key, such as quality_ideas). Afterwards, once "
-            "the player saved, call verify_action."
+            "choose_idea_group (the group's key, such as quality_ideas); save_game (a "
+            "name, optional). Before a war, a peace or a red line the steps begin with a "
+            "named save to come back to. Afterwards, once the player saved, call "
+            "verify_action."
         ),
         "input_schema": {
             "type": "object",
@@ -1466,6 +1472,15 @@ class Toolbox:
             if kind == "move_army" and prepared.possible:
                 facts |= self._battle_facts(prepared.action.before)
             verdict = autonomy_guard(state.mode, kind, facts)
+        # A named save comes first before anything risky (D-087).
+        risky = kind in RISKY_KINDS or (verdict is not None and verdict.verdict == "ask")
+        if state is not None and state.running and not risky:
+            harms, red = autonomy_harms(kind, facts)
+            risky = bool(red) or bool(harms & {"even_war", "even_battle", "coalition", "ae_edge"})
+        if risky and prepared.possible and kind != "save_game":
+            name = save_name(prepared.action.title, self._today())
+            prepared.action.before["save_name"] = name
+            prepared.steps = [*save_steps(self.campaign, name), *prepared.steps]
         recorded = None
         if prepared.possible and (verdict is None or verdict.verdict != "refuse"):
             recorded = ActionStore(actions_path(self.context_file)).add(prepared.action)
@@ -1695,6 +1710,13 @@ class Toolbox:
             save_autonomy(path, state)
         return warnings
 
+    def _save_names(self) -> set[str] | None:
+        """The save files' names (without ``.eu4``), when the save folder is known."""
+        if self.game_log is None:
+            return None
+        folder = self.game_log.parent.parent / "save games"
+        return {p.stem for p in folder.glob("*.eu4")} if folder.is_dir() else None
+
     def _event_choices(self) -> list[tuple[str, str, int]]:
         """The options picked in event windows this game session (the game log)."""
         if self.game_log is None or not self.game_log.is_file():
@@ -1741,6 +1763,14 @@ class Toolbox:
                 + (f" with id {wanted}." if wanted else "; use prepare_action.")
             )
         result = verify_action(self.campaign, action)
+        saved = action.before.get("save_name")
+        names = self._save_names()
+        if action.kind == "save_game" and names is not None:
+            found = saved in names
+            result = (found, f"«{saved}» is {'in' if found else 'not in'} the save folder")
+        elif saved and names is not None and result[0] is not None:
+            made = "was made first" if saved in names else "was not found: it was skipped"
+            result = (result[0], f"{result[1]}; the save «{saved}» {made}")
         if result[0] is not None:
             action.status = "done" if result[0] else "not_done"
             action.checked_on = self.campaign.date

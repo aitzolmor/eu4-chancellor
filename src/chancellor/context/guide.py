@@ -41,6 +41,8 @@ UI: dict[str, tuple[str, str]] = {
     "artillery": ("ARTILLERY", "Artillery"),
     "mercenaries": ("MACRO_MERCS", "Mercenaries"),
     "rivals": ("HINT_RIVAL_TITLE", "Rivals"),
+    "save_game": ("MENU_BAR_SAVE_GAME", "Save Game"),
+    "save": ("SAVE", "Save"),
     "annex": ("ANNEXTITLE", "Annex"),
     "integrate": ("HINT_INTEGRATE_TITLE", "Integrate"),
     "boost_stability": ("CV_BOOST_STABILITY", "Boost stability"),
@@ -62,6 +64,16 @@ def ui(campaign: Campaign, name: str) -> str:
     """An interface text in the game's language, in «guillemets»."""
     key, fallback = UI[name]
     return f"«{campaign.loc.get(key, '') or fallback}»"
+
+
+def save_steps(campaign: Campaign, name: str) -> list[str]:
+    """Saving under a name, by keys where they exist (D-087)."""
+    return [
+        f"press Esc to open the menu and click {ui(campaign, 'save_game')}",
+        f"select the name box's text (Ctrl+A), type «{name}» and press Enter (or click "
+        f"{ui(campaign, 'save')})",
+        "press Esc to close the menu (the game stays paused)",
+    ]
 
 
 def _province_name(campaign: Campaign, province: str) -> str:
@@ -180,6 +192,8 @@ def steps(
             f"open its {ui(campaign, 'diplomacy')}",
             f"click {ui(campaign, 'integrate' if union else 'annex')}",
         ]
+    if kind == "save_game" and target:
+        return save_steps(campaign, target)
     if kind == "fix_deficit":
         return [
             tab("economy"),

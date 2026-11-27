@@ -374,8 +374,10 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
   time), set with the keys '+' and '-'; keys over clicks wherever a key exists
 - [ ] Pace from what is pending: the date power reaches the next technology, a building
   or siege finishes, a truce ends, to wait exactly that long
-- [ ] A named save before anything risky (a red line, a war): Claude saves as
-  "chancellor before …" so the player can load it if it goes wrong
+- [x] A named save before anything risky (D-087): prepare_action's steps begin with a
+  save named "chancellor before <the action> <date>" before a war, a peace, a red line
+  or (while autonomy runs) an even war, battle or coalition risk; verify_action says
+  whether that save exists; save_game saves on demand
 - [ ] Economy actions for peaceful runs: hire and dismiss advisors, army maintenance at
   peace, develop provinces, estate privileges and interactions, send merchants
 - [x] Resume in a fresh conversation (D-086): after 12 status checks or 6 game months

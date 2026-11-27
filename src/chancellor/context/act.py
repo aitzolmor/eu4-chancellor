@@ -55,7 +55,12 @@ SUPPORTED = (
     "set_rival",
     "choose_idea_group",
     "annex_subject",
+    # A save to come back to (D-087).
+    "save_game",
 )
+# Actions a named save comes before, whoever acts (D-087).
+RISKY_KINDS = ("declare_war", "make_peace")
+_UNSAFE_IN_NAMES = str.maketrans({c: " " for c in '<>:"/\\|?*«»'})
 MAX_RIVALS = 3
 UNIT_CATEGORIES = ("infantry", "cavalry", "artillery")
 PEACE_TERMS = ("demand", "white_peace", "concede")
@@ -430,6 +435,11 @@ def prepare(
         before["subject_type"] = kind_of
         verb = "Integrate" if kind_of == "personal_union" else "Annex"
         title = f"{verb} {campaign.name(subject)}"
+    elif kind == "save_game":
+        name = save_name(str(target) if target else "", campaign.date)
+        target = name
+        before["save_name"] = name
+        title = f"Save the game as «{name}»"
     else:  # declare_war
         enemy = need(target, "the country tag")
         checks.append((campaign.exists(enemy), f"{campaign.name(enemy)} exists"))
@@ -443,6 +453,13 @@ def prepare(
     return Prepared(action, checks, steps)
 
 
+def save_name(what: str, date: str) -> str:
+    """A save's file name: ``chancellor before Declare war on Polonia 1541-03-02``."""
+    text = " ".join(what.translate(_UNSAFE_IN_NAMES).split())
+    stamp = date.replace(".", "-")
+    return f"chancellor before {text} {stamp}" if text else f"chancellor {stamp}"
+
+
 def verify(campaign: Campaign, action: Action) -> tuple[bool | None, str]:
     """Whether the newest save shows the action done.
 
@@ -450,6 +467,8 @@ def verify(campaign: Campaign, action: Action) -> tuple[bool | None, str]:
         ``(True, why)`` done, ``(False, why)`` not done in this save, ``(None, why)`` when
         the save is not newer than the one the action was prepared against.
     """
+    if action.kind == "save_game":  # the save folder settles it, not the save (D-087)
+        return None, "a save is checked in the save folder"
     if _date_key(campaign.date) <= _date_key(action.prepared_on):
         return None, (
             f"The newest save ({campaign.date}) is not later than the one the action was "

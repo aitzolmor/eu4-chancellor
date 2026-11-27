@@ -2316,3 +2316,20 @@ conversations save the pile.
 Not done: the brief does not carry what was on screen; Claude takes one screenshot to
 find the game again.
 
+## D-087 — A named save before anything risky
+
+**Date:** 2026-11-27 · **Status:** Accepted (not yet tried in game)
+
+The user plays non-ironman, so a bad war or a bad peace can be undone by loading a save,
+if there is one from just before. The autosave is monthly at best.
+
+- `prepare_action` begins the steps with a named save before **a war or a peace**
+  (whoever acts), any action the autonomous mode sends to the player as a red line,
+  and, while autonomy runs, an even war or battle and a coalition risk. The name is
+  «chancellor before <the action's title> <date>», with characters Windows refuses in
+  file names left out. The steps go by keys where they can: Esc for the menu, «Guardar
+  partida», Ctrl+A and the name, Enter, Esc.
+- `verify_action` looks for that file in the save folder (beside `logs/game.log`) and
+  says whether the save was made first or skipped.
+- `save_game` (a name, optional) saves on demand and is checked the same way.
+

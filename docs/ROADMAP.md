@@ -443,10 +443,9 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
 The panel as it is goes unopened while playing: most of it repeats the game. Two views
 would earn their place:
 
-- **War room**, while at war: each side's armies (infantry, cavalry, artillery),
-  navies and totals; the war score; when to ask for peace and what to demand; the war's
-  objectives in order ("first occupy X, then destroy their main army, ..."), from
-  get_war_plan.
+- **War room**, while at war (built: D-091, the panel's War tab): each side's armies
+  (infantry, cavalry, artillery), navies and totals; the war score; when to ask for
+  peace and what to demand; the war's objectives in order, from get_war_plan.
 - **Roadmap**, at peace: Claude draws up a roadmap for the campaign by itself (from the
   player's goals, the missions, the formables and the targets) and the tab shows how
   each step is being met, with the goals' progress.

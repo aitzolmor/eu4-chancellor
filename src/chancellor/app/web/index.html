@@ -72,6 +72,7 @@
   <!-- Only while the API chat is on: the campaign view or the chat. -->
   <nav id="tabs" class="tabs" role="tablist">
     <button id="tab-campaign" type="button" role="tab" aria-selected="true" aria-controls="content">Campaign</button>
+    <button id="tab-war" type="button" role="tab" aria-selected="false" aria-controls="war" hidden>War</button>
     <button id="tab-charts" type="button" role="tab" aria-selected="false" aria-controls="charts">Charts</button>
     <button id="tab-chat" type="button" role="tab" aria-selected="false" aria-controls="chat" hidden>Chat</button>
   </nav>
@@ -105,6 +106,12 @@
     </section>
 
   </main>
+
+  <!-- The war room (D-091): shown only while the country is at war. -->
+  <section id="war" class="war" role="tabpanel" aria-labelledby="tab-war" hidden>
+    <p id="war-loading" class="quiet">Reading the war…</p>
+    <div id="war-body"></div>
+  </section>
 
   <section id="charts" class="charts" role="tabpanel" aria-labelledby="tab-charts" hidden>
     <p id="charts-loading" class="quiet">Reading the campaign journal…</p>

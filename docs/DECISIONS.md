@@ -2403,3 +2403,29 @@ developing Vienna costs 101 administrative points of the 67 held.
 
 Not covered yet: estate privileges and interactions, merchants, mothballing forts.
 
+## D-091 — The war room: a War tab in the panel
+
+**Date:** 2026-11-27 · **Status:** Accepted (checked in the browser with a stubbed bridge
+on the user's 1537 war)
+
+The panel goes unopened while playing because most of it repeats the game. The user
+asked for a view that earns its place at war: how each country on both sides stands in
+armies and fleets, the war score, when to ask for peace and what to take, and the war's
+objectives in order.
+
+- A **War** tab appears only while the country is at war and goes when the war ends.
+  For each war: the score on a bar from -100 to +100 (the probe's when it runs, else the
+  quarterly check), the provinces each side holds, a box saying to ask for peace and
+  what the score covers when the plan says so, the plan's advice (D-077) without the
+  hints meant for Claude, each side's forces country by country with totals
+  (infantry, cavalry, artillery, men, ships), and the sieges in order with the closest
+  army (D-079) and harsh winters marked.
+- `context.war_room` builds it from `Toolbox.war_plans()`, now shared with
+  `get_war_plan`; ships are counted by kind (heavy, light, galley, transport) from the
+  unit files or the country's `sub_unit`.
+
+On the user's war against Poland in 1537 it shows +87, «Ask for peace now» with Barlad
+(the war goal), the claimed Moldavian provinces and Poznan, 298 regiments on Austria's
+side against 57, and the allies' forts left to besiege. It fits the panel at 420
+pixels wide.
+

@@ -161,6 +161,11 @@ function renderMeta(status) {
 function render(status) {
   setText("country", `${status.name} (${status.tag})`);
   renderMeta(status);
+  // The War tab only while at war (D-091); back to the campaign when the war ends.
+  const atWar = Boolean(status.wars && status.wars.length);
+  $("tab-war").hidden = !atWar;
+  if (!atWar && currentTab === "war") showTab("campaign");
+  if (atWar && currentTab === "war") loadWarRoom();
 
   show("ready");
 }
@@ -375,14 +380,114 @@ let currentTab = "campaign";
 function showTab(name) {
   if (name === "chat" && chat.mode !== "api") name = "campaign";
   currentTab = name;
-  for (const tab of ["campaign", "charts", "chat"]) {
+  for (const tab of ["campaign", "war", "charts", "chat"]) {
     $(`tab-${tab}`).setAttribute("aria-selected", String(tab === name));
   }
   $("content").hidden = name !== "campaign";
+  $("war").hidden = name !== "war";
   $("charts").hidden = name !== "charts";
   $("chat").hidden = name !== "chat";
   if (name === "chat") $("chat-input").focus();
   if (name === "charts") loadCharts();
+  if (name === "war") loadWarRoom();
+}
+
+// --- The war room (D-091) --------------------------------------------------------------
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function forcesTable(title, side, total) {
+  const table = el("table", "war-table");
+  const head = el("tr");
+  for (const label of [title, "Inf", "Cav", "Art", "Men", "Ships"]) head.append(el("th", "", label));
+  table.append(head);
+  const row = (name, f, className) => {
+    const tr = el("tr", className);
+    tr.append(el("td", "", name));
+    for (const key of ["infantry", "cavalry", "artillery"]) tr.append(el("td", "", number.format(f[key])));
+    tr.append(el("td", "", thousands(f.men)));
+    tr.append(el("td", "", number.format(f.fleet)));
+    table.append(tr);
+  };
+  for (const f of side) row(f.name, f, "");
+  if (side.length > 1) row("Total", total, "total");
+  return table;
+}
+
+function scoreBar(score) {
+  const bar = el("div", "war-bar");
+  if (score === null || score === undefined) return bar;
+  const fill = el("span");
+  const width = Math.min(Math.abs(score), 100) / 2;
+  fill.style.left = score >= 0 ? "50%" : `${50 - width}%`;
+  fill.style.width = `${width}%`;
+  fill.style.background = score >= 0 ? "#9cc58a" : "var(--danger)";
+  bar.append(fill);
+  return bar;
+}
+
+function renderWar(war) {
+  const card = el("article", "war-card");
+  card.append(el("h2", "", war.name));
+  const score = el("div", "war-score");
+  const value = war.score === null ? "?" : signed(war.score);
+  score.append(el("span", "", `War score ${value}`), scoreBar(war.score));
+  card.append(score);
+  card.append(el("p", "quiet", `Held by your side: ${war.held_by_us} provinces · by theirs: ${war.held_by_them}. Score from ${war.score_source}.`));
+  if (war.ask_peace && war.covered.length) {
+    const peace = el("div", "war-peace");
+    peace.append(el("strong", "", "Ask for peace now. "));
+    const names = war.covered.map((d) => `${d.name} (${d.cost}${d.war_goal ? ", war goal" : ""})`);
+    peace.append(document.createTextNode(`The score covers: ${names.join(", ")}.`));
+    card.append(peace);
+  }
+  card.append(el("h3", "", "What to do"));
+  const advice = el("ol");
+  for (const line of war.advice) advice.append(el("li", "", line));
+  card.append(advice);
+  card.append(el("h3", "", "Forces"));
+  card.append(forcesTable("Your side", war.ours, war.totals.ours));
+  card.append(forcesTable("Their side", war.theirs, war.totals.theirs));
+  if (war.sieges.length) {
+    card.append(el("h3", "", "Sieges, in order"));
+    const table = el("table", "war-table");
+    const head = el("tr");
+    for (const label of ["Province", "Why", "Closest army"]) {
+      head.append(el("th", label === "Why" ? "why" : "", label));
+    }
+    table.append(head);
+    for (const s of war.sieges) {
+      const tr = el("tr");
+      tr.append(el("td", "", `${s.name}${s.harsh_winter ? " ❄" : ""}`));
+      tr.append(el("td", "why", s.why));
+      tr.append(el("td", "", s.closest || "–"));
+      table.append(tr);
+    }
+    card.append(table);
+  }
+  return card;
+}
+
+async function loadWarRoom() {
+  $("war-loading").hidden = false;
+  try {
+    const result = await window.pywebview.api.war_room();
+    if (!result.ok) {
+      setText("war-loading", `War room unavailable: ${result.error}`);
+      return;
+    }
+    $("war-loading").hidden = true;
+    const body = $("war-body");
+    body.replaceChildren();
+    if (!result.wars.length) body.append(el("p", "quiet", "At peace."));
+    for (const war of result.wars) body.append(renderWar(war));
+  } catch (error) {
+    setText("war-loading", `War room unavailable: ${error}`);
+  }
 }
 
 let trends = null;
@@ -480,6 +585,7 @@ $("api-confirm-no").addEventListener("click", () => {
 $("tab-campaign").addEventListener("click", () => showTab("campaign"));
 $("tab-chat").addEventListener("click", () => showTab("chat"));
 $("tab-charts").addEventListener("click", () => showTab("charts"));
+$("tab-war").addEventListener("click", () => showTab("war"));
 
 function setBusy(busy) {
   $("chat-send").disabled = busy;

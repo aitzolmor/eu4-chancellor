@@ -182,6 +182,17 @@ class PanelApi:
         except (RuntimeError, OSError, KeyError, ValueError) as exc:
             return {"ok": False, "error": str(exc) or exc.__class__.__name__}
 
+    def war_room(self) -> dict[str, Any]:
+        """The player's wars for the War tab (D-091): empty at peace.
+
+        Returns:
+            ``{"ok": True, "wars": [...]}`` or ``{"ok": False, "error": "<message>"}``.
+        """
+        try:
+            return {"ok": True, "wars": self._provider.toolbox().war_room()}
+        except (RuntimeError, OSError, KeyError, ValueError) as exc:
+            return {"ok": False, "error": str(exc) or exc.__class__.__name__}
+
     def set_compare(self, countries: list[str]) -> dict[str, Any]:
         """Pick the countries the Charts tab compares with; an empty list means rivals.
 

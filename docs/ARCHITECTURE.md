@@ -90,6 +90,7 @@ flowchart LR
 | `context.development` | What developing each province costs, cheapest first, with its parts (D-031) | 4 |
 | `game.development_rules` | Its rules: static modifiers, centres of trade, institutions, golden bulls, imperial reforms, event modifiers, climate | 4 |
 | `context.pending` | What is pending for the player and when: the goal at this month's rate, constructions, truces ending, the next technology (D-088) | 6 |
+| `context.war_room` | The panel's War tab: each side's forces (regiments by category, men, ships by kind), the score, the peace the score covers, the plan's advice and the sieges with the closest army (D-091) | 6 |
 | `context.war_plan` | A plan per war: sieges in order, battle or not, land to retake, and what the war score covers for a peace now (D-077) | 6 |
 | `context.armies` | Every land army of a country (place, regiments by category, strength, morale, general, march), recruits, and the enemies' armies at war (D-071) | 6 |
 | `game.units` | Each unit type's category (infantry, cavalry, artillery, ships) from `common/units` (D-071) | 6 |

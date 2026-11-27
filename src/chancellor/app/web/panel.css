@@ -185,6 +185,27 @@ main {
 .legend { flex-wrap: wrap; }
 .legend .swatch.dashed { height: 0; border-top: 2px dashed; background: none; }
 .charts { flex: 1; min-height: 0; overflow-y: auto; padding-top: 10px; }
+
+/* The war room (D-091). */
+.war { flex: 1; min-height: 0; overflow-y: auto; padding-top: 10px; }
+.war-card { margin: 0 0 18px; }
+.war-card h2 { margin: 0 0 6px; font-size: 15px; color: var(--text); }
+.war-score { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-secondary); }
+.war-bar { position: relative; flex: 1; height: 8px; border-radius: 4px; background: var(--surface-raised); }
+.war-bar span { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
+.war-bar::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--text-muted); }
+.war-peace { margin: 10px 0; padding: 8px 10px; border: 1px solid var(--accent); border-radius: var(--radius); font-size: 13px; }
+.war-peace strong { color: var(--accent); }
+.war h3 { margin: 12px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent); }
+.war ol { margin: 0; padding-left: 18px; font-size: 13px; }
+.war ol li { margin: 2px 0; }
+.war-table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.war-table th, .war-table td { padding: 3px 4px; text-align: right; border-bottom: 1px solid var(--border); }
+.war-table th:first-child, .war-table td:first-child { text-align: left; }
+.war-table th { color: var(--text-muted); font-weight: 500; }
+.war-table tr.total td { font-weight: 600; color: var(--text); }
+.war-table td.why, .war-table th.why { text-align: left; }
+.war-table td.why { color: var(--text-secondary); }
 .chart { position: relative; margin: 0 0 14px; }
 /* The chart the Chancellor pointed to (show_chart, D-068), marked for a few seconds. */
 .chart { border-radius: 6px; transition: background-color 0.6s, box-shadow 0.6s; }

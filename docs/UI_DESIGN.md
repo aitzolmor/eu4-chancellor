@@ -133,7 +133,10 @@ There is no footer: everything the player does not need while playing lives in t
 menu, so the overlay panel (about 350 px high on one screen) keeps its room for the
 alerts and numbers.
 
-Tabs: **Campaign** (the sections above), **Charts** (D-045: the campaign's numbers
+Tabs: **Campaign** (the sections above), **War** (only while at war, D-091: for each
+war the score on a bar from -100 to +100, a box saying to ask for peace and what the
+score covers when it is time, what to do now, each side's forces country by country with
+totals, and the sieges in order with the closest army), **Charts** (D-045: the campaign's numbers
 over time, from the journal, and, below, development, regiments and income against the
 rivals, or up to three countries picked with *Compare with*, D-048 and D-049) and
 **Chat** (only while the API mode is on).

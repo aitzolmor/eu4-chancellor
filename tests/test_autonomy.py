@@ -395,3 +395,33 @@ def test_event_choices_from_the_game_log_reach_the_diary(tmp_path: Path):
     assert "NOT checked" not in choices[1]["text"]
     toolbox.run("autonomy_status", {})  # nothing new: written once
     assert len([e for e in load(autonomy_path(context)).diary if e.get("choice")]) == 2
+
+
+@pytest.mark.parametrize(
+    ("at_war", "warnings", "goal_waits", "unseen", "speed"),
+    [
+        (True, [], True, False, 2),  # war first, whatever the goal
+        (False, ["stability is -2"], True, False, 2),
+        (False, [], True, True, 2),  # an event slipped through: slow down
+        (False, [], True, False, 5),  # only time is needed
+        (False, [], False, False, 3),
+    ],
+)
+def test_the_pace_slows_down_when_things_move(at_war, warnings, goal_waits, unseen, speed):
+    from chancellor.context.autonomy import pace  # noqa: PLC0415
+
+    assert pace(at_war, warnings, goal_waits, unseen).speed == speed
+
+
+def test_the_status_gives_the_pace_and_keys(tmp_path: Path):
+    """D-085: the user plays at full speed; Claude needs time to see what happens."""
+    context = tmp_path / "player_context.json"
+    toolbox = Toolbox(campaign(), None, context)
+    text = toolbox.run("start_autonomy", {"goal": _goal(toolbox, "Save 900 ducats", 900)})
+    assert "## Pace" in text
+    assert "- Speed 5 (fastest): only time is needed for the goal." in text
+    assert "Let about two or three months pass, then pause (Space)" in text
+    assert "Use keys, not clicks" in text
+    drill = Toolbox(campaign(), None, tmp_path / "d" / "player_context.json")
+    goal = _goal(drill, "Save 900 ducats", 900)
+    assert "## Pace" not in drill.run("start_autonomy", {"goal": goal, "drill": True})

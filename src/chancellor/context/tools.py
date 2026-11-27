@@ -50,6 +50,7 @@ from chancellor.context.autonomy import finish as finish_autonomy
 from chancellor.context.autonomy import guard as autonomy_guard
 from chancellor.context.autonomy import load as load_autonomy
 from chancellor.context.autonomy import note as note_autonomy
+from chancellor.context.autonomy import pace as autonomy_pace
 from chancellor.context.autonomy import render_status as render_autonomy
 from chancellor.context.autonomy import save as save_autonomy
 from chancellor.context.autonomy import start as start_autonomy
@@ -82,6 +83,7 @@ from chancellor.game.decisions import DecisionLibrary
 from chancellor.game.development_rules import DevelopmentRules
 from chancellor.game.events import EventLibrary
 from chancellor.game.imperial_reforms import ImperialReformLibrary
+from chancellor.game.localisation import Localisation
 from chancellor.game.missions import MissionLibrary
 from chancellor.game.modifiers import ModifierLibrary
 from chancellor.game.power_rules import PowerRules
@@ -1028,7 +1030,7 @@ class Toolbox:
             note_autonomy(state, self._today(), "event", text, event=found.id)
             save_autonomy(path, state)
         modifiers = self._modifiers if self.game_dir is not None else None
-        return render_event(self.campaign, events, library, modifiers, mode, title)
+        return render_event(self.campaign, events, library, modifiers, mode, title, self._english)
 
     def _get_war_plan(self, args: dict[str, Any]) -> str:
         wars = war_reports(self.campaign, self.campaign.player)
@@ -1586,7 +1588,16 @@ class Toolbox:
                 if level == "warn"
             ]
             warnings += unseen
-            return render_autonomy(self.campaign, state, progress, None, live_date, warnings)
+            kinds = {item.measure.kind for item in items}
+            pacing = autonomy_pace(
+                at_war=bool(self.campaign.wars_of(self.campaign.player)),
+                warnings=warnings,
+                goal_waits=bool(kinds) and kinds <= {"metric"},
+                events_unseen=bool(unseen),
+            )
+            return render_autonomy(
+                self.campaign, state, progress, None, live_date, warnings, pacing
+            )
         return render_autonomy(self.campaign, state, progress, None, live_date)
 
     def _autonomy_note(self, args: dict[str, Any]) -> str:
@@ -1874,6 +1885,16 @@ class Toolbox:
     def _province_map(self) -> ProvinceMap | None:
         """Optional: without the map files, distances are left out (D-079)."""
         return ProvinceMap.load(self.game_dir) if self.game_dir else None
+
+    @cached_property
+    def _english(self) -> Localisation | None:
+        """The game's English texts: the wiki is in English (D-084)."""
+        if self.game_dir is None:
+            return None
+        try:
+            return Localisation.load(self.game_dir, "english")
+        except OSError:
+            return None
 
     @cached_property
     def _events(self) -> EventLibrary:

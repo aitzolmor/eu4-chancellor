@@ -158,3 +158,12 @@ def test_the_tool_reads_the_running_mode(tmp_path: Path):
     save(autonomy_path(context), start(1, "x", "urgent", "1520.1.1", None))
     text = toolbox.run("get_event", {"title": "test.1", "options": ["Resistir"]})
     assert "**urgent mode: allowed** (accepted by the urgent mode: losing stability)" in text
+
+
+def test_the_english_title_points_at_the_wiki():
+    """D-084: the Council of Trent's event only opens a choice the wiki explains."""
+    lib, c = library(), campaign()
+    english = Localisation({"test.2.t": "Rising prices"})
+    text = render_event(c, [lib.get("test.2")], lib, english=english)
+    assert "_In English: «Rising prices»." in text and "search_wiki for «Rising prices»" in text
+    assert "In English" not in render_event(c, [lib.get("test.2")], lib)

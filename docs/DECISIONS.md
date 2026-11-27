@@ -2255,3 +2255,41 @@ notice without a choice.
 Replayed on the first run's log, the diary gets the cardinal event (option A), the
 speculation in Laibach (option B) and 5090 (option B, -50 adm, not checked first).
 
+## D-084 — Wiki tables with cells on several lines; events point at the wiki in English
+
+**Date:** 2026-11-27 · **Status:** Accepted
+
+Asked in game what the Council of Trent was and what to do, Claude Desktop called
+`get_event` and searched the wiki twice, then had to recall the positions' modifiers from
+memory. Two causes:
+
+- **The wiki import dropped table cells whose text follows on the next lines** (a lone
+  `|`, then a list of `* ...` lines): the empty cell was skipped and its lines with it.
+  The Council of Trent's national positions came out as their headers alone; so did any
+  table written that way. Empty cells are now kept and gather the lines after them. The
+  user's two exports were imported again.
+- **The event alone does little**: «The Council of Trent» only opens the choice of a
+  position, which the wiki explains, and the wiki is in English while the title on
+  screen is in Spanish. `get_event` now gives each event's English title (from the
+  game's English localisation) and says to search the wiki for it.
+
+## D-085 — Pace: the game's speed and how long to let it run, by keys
+
+**Date:** 2026-11-27 · **Status:** Accepted (the user's idea)
+
+The user plays at the fastest speed. In the first run Claude could pause, but by the
+time it saw something worth stopping for, more had happened. And every click costs a
+screenshot to aim, while a key costs nothing.
+
+- `autonomy_status` gives a **Pace** while a run goes on (not in a drill): speed 2 at
+  war (battles and sieges move by the day), near a setback or after an event answered
+  unseen; speed 5 for "two or three months" when the goal only needs time (every
+  measure is a number that grows on its own); otherwise speed 3 for about a month. Then
+  pause with Space and check again; pause at once on any window or battle.
+- **Keys over clicks**: the loop and `prepare_action`'s rules say to use Space to pause,
+  '+' and '-' to change the speed (one step a press), F1 for the country screen, and a
+  click only where no key exists.
+
+Not yet: waiting exactly as long as what is pending needs (power for a technology, a
+building or a siege finishing, a truce ending).
+

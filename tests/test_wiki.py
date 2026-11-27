@@ -69,6 +69,19 @@ def test_tables_become_rows():
     assert text.splitlines() == ["A | B", "1 | 2"]
 
 
+def test_a_cell_whose_text_follows_on_the_next_lines_keeps_it():
+    """D-084: the Council of Trent's positions came out as their headers alone."""
+    text = clean(
+        '{| class="mildtable"\n! Harsh\n! Neutral\n|- style="vertical-align: top;"\n|\n'
+        "* {{green|+25%}} Resistance to reformation\n* {{red|−10}} Opinion of heretics\n"
+        "|\n* {{red|−33%}} Resistance to reformation\n|}"
+    )
+    lines = text.splitlines()
+    assert lines[0] == "Harsh | Neutral"
+    assert "+25% Resistance to reformation" in lines[1] and "−10 Opinion of heretics" in lines[1]
+    assert lines[1].split(" | ")[1].endswith("−33% Resistance to reformation")
+
+
 def test_sections_carry_headings_and_versions():
     pages = read_exports([_tmp_export()])
     sections = page_sections("Relations", pages["Relations"])

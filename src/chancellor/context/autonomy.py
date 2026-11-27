@@ -82,6 +82,44 @@ WARN_SHARE = 0.75  # a warning at three quarters of a limit
 MIN_STABILITY = -3.0  # the floor: a stop in every mode
 WARN_STABILITY = -2.0
 REBEL_PROVINCES = 3  # provinces held by rebels for a stop (the capital alone is enough)
+# How fast and how long to let the game run between checks (D-085).
+SPEEDS = {1: "slowest", 2: "slow", 3: "normal", 4: "fast", 5: "fastest"}
+
+
+@dataclass
+class Pace:
+    """How the next stretch of game time should run.
+
+    Attributes:
+        speed: The game speed, 1 (slowest) to 5 (fastest).
+        wait: How much game time to let pass before pausing to check again.
+        why: The reason, in a few words.
+    """
+
+    speed: int
+    wait: str
+    why: str
+
+
+def pace(at_war: bool, warnings: list[str], goal_waits: bool, events_unseen: bool = False) -> Pace:
+    """Pick the speed: slow while things move fast, fast while only time is needed.
+
+    Args:
+        at_war: The country is at war: armies, sieges and battles change by the day.
+        warnings: Setbacks close to a stop (D-076), or events answered unseen.
+        goal_waits: The goal only needs time (its measures are numbers that grow on
+            their own, like the treasury or monarch power).
+        events_unseen: An event was answered without get_event since the last check.
+    """
+    if at_war:
+        return Pace(2, "one or two weeks", "at war: battles and sieges move by the day")
+    if warnings or events_unseen:
+        return Pace(2, "two or three weeks", "a setback is close: watch it closely")
+    if goal_waits:
+        return Pace(5, "two or three months", "only time is needed for the goal")
+    return Pace(3, "about a month", "nothing urgent")
+
+
 # The run's diary (D-075): what each entry records.
 DIARY_KINDS = ("start", "action", "verified", "progress", "event", "note", "stop")
 DIARY_KEPT = 300  # entries kept; the start is always kept
@@ -104,9 +142,12 @@ DRILL_LOOP = (
 LOOP = (
     "Call autonomy_status before every action; if it says STOP, stop at once and tell "
     "the player why.",
-    "Keep the game paused while reading and acting; unpause only to let time pass "
-    "(a few weeks to a few months), then pause again. Read the state with the tools, not "
-    "with screenshots: take one only to act or to read an event window.",
+    "Keep the game paused while reading and acting; unpause only to let time pass, at the "
+    "speed and for the time the status's Pace gives, then pause again. Read the state with "
+    "the tools, not with screenshots: take one only to act or to read an event window.",
+    "Use keys, not clicks, for what has a key: Space pauses and unpauses, '+' and '-' "
+    "change the speed (one step a press, 1 to 5), F1 opens the country screen. A key "
+    "needs no screenshot to aim; a click on a button does.",
     "Choose the action that brings the goal closer within the mode, using "
     "get_recommendations and the other tools; one action at a time.",
     "Check every action with prepare_action, giving `why` in one sentence (the diary "
@@ -479,6 +520,7 @@ def render_status(
     stop: str | None,
     live_date: str | None = None,
     warnings: list[str] | None = None,
+    pacing: Pace | None = None,
 ) -> str:
     """Markdown for ``autonomy_status``.
 
@@ -490,6 +532,7 @@ def render_status(
         live_date: The game date of the probe mod's figures, when they are newer than
             the save and the progress uses them.
         warnings: Setbacks close to a stop (D-076), to turn back from.
+        pacing: How fast and how long to let the game run next (D-085).
     """
     if state is None:
         return (
@@ -520,6 +563,16 @@ def render_status(
             "- No newer figures from the probe mod: everything is as of the save, so save "
             "the game (or let the monthly autosave run) before judging progress"
         )
+    if pacing is not None and state.running and not stop and not state.drill:
+        lines += [
+            "",
+            "## Pace",
+            "",
+            f"- Speed {pacing.speed} ({SPEEDS[pacing.speed]}): {pacing.why}. Set it with the "
+            "keys '+' and '-' (one step a press), not the buttons.",
+            f"- Let about {pacing.wait} pass, then pause (Space) and call autonomy_status. "
+            "Pause at once if a window appears or a battle starts.",
+        ]
     if warnings and state.running and not stop:
         lines += ["", "## Warnings", ""]
         lines += [f"- {w}: deal with it first, or the run stops" for w in warnings]

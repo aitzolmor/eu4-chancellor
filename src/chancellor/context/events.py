@@ -150,6 +150,7 @@ def render_event(
     modifiers: ModifierLibrary | None = None,
     mode: str | None = None,
     query: str = "",
+    english: Any = None,
 ) -> str:
     """Markdown for ``get_event``: each match with its options read out.
 
@@ -160,6 +161,8 @@ def render_event(
         modifiers: Modifier definitions, so granted modifiers list their bonuses.
         mode: The autonomous mode while it runs: each option then gets its verdict.
         query: What was searched, for the "not found" answer.
+        english: The game's English texts (a ``Localisation``), for each event's English
+            title: the wiki is in English, so that is what to search it for (D-084).
     """
     if not events:
         return (
@@ -174,7 +177,7 @@ def render_event(
             "",
         ]
     for event in events:
-        lines += _event_lines(campaign, event, library, modifiers, mode)
+        lines += _event_lines(campaign, event, library, modifiers, mode, english)
     return "\n".join(lines).rstrip() + "\n"
 
 
@@ -184,6 +187,7 @@ def _event_lines(
     library: EventLibrary,
     modifiers: ModifierLibrary | None,
     mode: str | None,
+    english: Any = None,
 ) -> list[str]:
     scope = "a province" if event.kind == "province_event" else "the country"
     lines = [
@@ -191,6 +195,13 @@ def _event_lines(
         "",
         f"_An event for {scope}._",
     ]
+    title = english.get(event.title, "") if english is not None else ""
+    if title:
+        name = clean_text(_FORMAT.sub("", title), campaign)
+        lines.append(
+            f"_In English: «{name}». The options below are only what this window does; for "
+            f"the mechanic or the choice it opens, search_wiki for «{name}»._"
+        )
     if event.immediate:
         lines += ["", "**Whatever you choose** (applied when it fired):"]
         lines += describe(event.immediate, campaign, max_lines=8, modifiers=modifiers)

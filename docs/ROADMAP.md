@@ -369,9 +369,11 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
   by sea
 - [ ] War plan: supply limits, fort levels against artillery, and marching days (not
   only moves)
-- [ ] How long to let the game run: a tool that says when to look again from what is
-  pending (power for the next technology, a building or siege finishing, a truce
-  ending), so long runs take fewer screenshots and less of the plan's limits
+- [x] Pace (D-085): autonomy_status gives a speed (1-5) and how long to let the game run
+  (slow at war, near a setback or after an unseen event; fast when the goal only needs
+  time), set with the keys '+' and '-'; keys over clicks wherever a key exists
+- [ ] Pace from what is pending: the date power reaches the next technology, a building
+  or siege finishes, a truce ends, to wait exactly that long
 - [ ] A named save before anything risky (a red line, a war): Claude saves as
   "chancellor before …" so the player can load it if it goes wrong
 - [ ] Economy actions for peaceful runs: hire and dismiss advisors, army maintenance at
@@ -420,6 +422,22 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
 - [ ] War score in the war check and the briefing, once a session at war confirms it
 
 ## Ideas / later
+
+### Idea: a war room and a roadmap tab for the panel (2026-11-27, the user's)
+
+The panel as it is goes unopened while playing: most of it repeats the game. Two views
+would earn their place:
+
+- **War room**, while at war: each side's armies (infantry, cavalry, artillery),
+  navies and totals; the war score; when to ask for peace and what to demand; the war's
+  objectives in order ("first occupy X, then destroy their main army, ..."), from
+  get_war_plan.
+- **Roadmap**, at peace: Claude draws up a roadmap for the campaign by itself (from the
+  player's goals, the missions, the formables and the targets) and the tab shows how
+  each step is being met, with the goals' progress.
+
+Other ideas on the table: Windows notifications instead of a panel to look at (a watch
+fires, the autonomous mode stops, a truce ends, a coalition forms).
 
 - Ironman support via a token file
 - Package as a single executable

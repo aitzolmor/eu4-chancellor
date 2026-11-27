@@ -62,7 +62,9 @@ PEACE_TERMS = ("demand", "white_peace", "concede")
 
 RULES = (
     "Act only because the player asked for this action in this chat, and do one action.",
-    "Pause the game first (Space) and keep it paused. Screenshots are the expensive part: "
+    "Pause the game first with the Space key (not the button) and keep it paused. Use a "
+    "key wherever one exists (Space, '+' and '-' for the speed, F1): it needs no "
+    "screenshot to aim. Screenshots are the expensive part: "
     "take one to find the game, chain the steps you can see in one batch of actions "
     "without screenshots between them, and take the next one only before the click to "
     "confirm (or when a step's result is uncertain). Do not take one to check the result: "

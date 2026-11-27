@@ -6,6 +6,8 @@ from pathlib import Path
 import pytest
 
 from chancellor.context.act import prepare, verify
+from chancellor.context.ae import ConquestAe, Receiver
+from chancellor.context.autonomy import harms_of
 from chancellor.context.campaign import Campaign
 from chancellor.context.peace import best_deal
 from chancellor.context.tools import Toolbox, ToolInputError
@@ -220,3 +222,39 @@ def test_supply_limits_and_the_plans_new_columns():
     text = render_war_plan(campaign, [plan])
     assert "| Fort / siege | Supply |" in text
     assert "| Main, 1 move, ~10 days | level 2, ~" in text
+
+
+def test_a_deal_weighs_its_aggressive_expansion_and_the_modes_limits(tmp_path: Path, monkeypatch):
+    campaign, plan = _plan(60)
+    deal = best_deal(plan.peace, [1, 4])  # Barlad (claimed) and Vilnius (no claim)
+    assert deal.ae_harm is None  # not estimated
+    deal.ae = ConquestAe("HAB", [], [], [Receiver("POL", 20.0, 40.0)])
+    assert deal.ae_harm == "coalition" and deal.describe_ae(campaign) == "Polonia 40 → 60"
+    deal.ae = ConquestAe("HAB", [], [], [Receiver("POL", 10.0, 30.0)])
+    assert deal.ae_harm == "ae_edge"
+    smaller = deal.without(deal.provinces[1])
+    assert [p.name for p in smaller.provinces] == ["Barlad"] and smaller.reparations
+    assert [p.name for p in smaller.left_out] == ["Vilnius"] and smaller.ae is None
+    assert harms_of("make_peace", {"terms": "demand", "ae": "coalition"})[0] == {"coalition"}
+
+    # While a prudent run chooses the deal, unclaimed provinces go until the AE is fine:
+    # here Vilnius alone brings Poland to the edge.
+    toolbox = Toolbox(campaign, None, tmp_path / "pc.json")
+    toolbox.game_dir = tmp_path
+
+    def fake_ae(chosen):
+        added = 20.0 if any(p.name == "Vilnius" for p in chosen.provinces) else 0.0
+        return ConquestAe("HAB", [], [], [Receiver("POL", added, 20.0)] if added else [])
+
+    monkeypatch.setattr(toolbox, "_deal_ae", fake_ae)
+    prudent = toolbox._peace_deal("POL", [], "prudent")
+    assert [p.name for p in prudent.provinces] == [] and [p.name for p in prudent.left_out] == [
+        "Vilnius"
+    ]
+    assert prudent.reparations and prudent.ae_harm is None
+    urgent = toolbox._peace_deal("POL", [], "urgent")  # accepts the edge of a coalition
+    assert [p.name for p in urgent.provinces] == ["Vilnius"] and urgent.ae_harm == "ae_edge"
+    assert [p.name for p in toolbox._peace_deal("POL", [], None).provinces] == ["Vilnius"]
+    assert [p.name for p in toolbox._peace_deal("POL", ["Vilnius"], "prudent").provinces] == [
+        "Vilnius"
+    ]  # what the caller asked for stays; the guard then weighs it

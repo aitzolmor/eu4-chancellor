@@ -6,6 +6,8 @@ from types import SimpleNamespace
 import pytest
 
 from chancellor.app.ui import PanelApi
+from chancellor.context.autonomy import autonomy_path
+from chancellor.context.autonomy import load as load_autonomy
 from chancellor.context.campaign import Campaign
 from chancellor.context.tools import Toolbox, ToolInputError
 from chancellor.game.localisation import Localisation
@@ -132,3 +134,58 @@ def test_the_panel_serves_it(tmp_path: Path):
     toolbox.run("set_roadmap", {"steps": [{"title": "Ally Bohemia"}]})
     result = api.roadmap()
     assert result["ok"] and result["roadmap"]["steps"][0]["state"] == "current"
+
+
+def test_the_autonomous_mode_follows_the_roadmaps_current_step(tmp_path: Path):
+    toolbox = _toolbox(tmp_path)
+    toolbox.run("update_player_context", {"action": "add", "kind": "goal", "text": "Take Gelre"})
+    goal_id = int(toolbox.run("get_player_context", {}).split("- #")[1].split(" ")[0])
+    toolbox.run(
+        "track_goal",
+        {"goal": goal_id, "measures": [{"kind": "country", "key": "Gelre", "state": "gone"}]},
+    )
+    toolbox.run("start_autonomy", {"goal": goal_id, "mode": "prudent"})
+    assert "## The roadmap" not in toolbox.run("autonomy_status", {})  # none drawn up yet
+    toolbox.run(
+        "set_roadmap",
+        {
+            "steps": [
+                {
+                    "title": "Vassalise Holland",
+                    "measures": [{"kind": "country", "key": "HOL", "state": "subject"}],
+                },
+                {"title": "Ally Bohemia", "why": "Against Poland", "by": 1540},
+                {"title": "Take Gelre", "goal": goal_id},
+            ]
+        },
+    )
+    status = toolbox.run("autonomy_status", {})
+    assert "## The roadmap\n\n- Step 2 of 3 (1 done): **Ally Bohemia** (by 1540)" in status
+    assert "- Why: Against Poland" in status and "- Then: Take Gelre" in status
+    assert "- Not measured: mark it done with set_roadmap once it is" in status
+    assert "prefer actions that also advance it" in status  # the loop's rule
+    state = load_autonomy(autonomy_path(tmp_path / "context.json"))
+    assert [e["text"] for e in state.diary if e["kind"] == "roadmap"] == [
+        "Current roadmap step: Ally Bohemia"
+    ]
+    toolbox.run("autonomy_status", {})  # the same step: no new entry
+    toolbox.run(
+        "set_roadmap",
+        {
+            "steps": [
+                {
+                    "title": "Vassalise Holland",
+                    "measures": [{"kind": "country", "key": "HOL", "state": "subject"}],
+                },
+                {"title": "Ally Bohemia", "done": True},
+                {"title": "Take Gelre", "goal": goal_id},
+            ]
+        },
+    )
+    status = toolbox.run("autonomy_status", {})
+    assert "**Take Gelre**" in status and "- Gelre still exists" in status
+    state = load_autonomy(autonomy_path(tmp_path / "context.json"))
+    assert [e["step"] for e in state.diary if e["kind"] == "roadmap"] == [
+        "Ally Bohemia",
+        "Take Gelre",
+    ]

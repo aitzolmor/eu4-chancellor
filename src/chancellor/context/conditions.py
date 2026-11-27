@@ -252,6 +252,8 @@ class Evaluator:
         return None, None
 
     def _logic(self, key: str, value: Any, entry: Callable[[str, Any], Truth]) -> Truth:
+        if key in ("and", "or", "not"):  # the game reads them in any case
+            key = key.upper()
         if key == "AND":
             return self._block(value, entry)
         if key == "OR":
@@ -409,6 +411,18 @@ class Evaluator:
             return _is(kind is not None and "personal_union" in kind, value)
         if key == "has_country_flag":
             return value in (c.get("flags") or {})
+        if key == "has_unlocked_estate_privilege" and isinstance(value, dict):
+            # The save keeps an unlocked privilege as a flag (D-098).
+            return f"unlocked_privilege_{value.get('estate_privilege')}" in (c.get("flags") or {})
+        if key == "is_or_was_tag":
+            return value == this or value in as_list(c.get("previous_country_tags"))
+        if key == "has_disaster":
+            return c.get("active_disaster") == value
+        if key == "has_disaster_progress" and isinstance(value, dict):
+            progress = c.get("disaster_progress")
+            if progress is None:  # never started: every disaster at 0
+                return float(value.get("value", 0) or 0) <= 0
+            return None  # indexed by the disasters' order in the game files
         if key == "had_country_flag" and isinstance(value, dict):
             since = (c.get("flags") or {}).get(value.get("flag"))
             if since is None:

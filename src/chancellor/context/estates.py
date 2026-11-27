@@ -13,6 +13,7 @@ upkeep. With the map files the report says which forts are inland in that sense.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -32,7 +33,9 @@ class EstateView:
     loyalty: float
     land: float
     granted: list[tuple[str, str]] = field(default_factory=list)  # (key, name)
-    available: list[tuple[str, str, float]] = field(default_factory=list)  # + land share
+    # (key, name, land share, whether its conditions hold: None when unknown)
+    available: list[tuple[str, str, float, bool | None]] = field(default_factory=list)
+    ruled_out: int = 0  # privileges whose conditions do not hold now (D-098)
 
 
 @dataclass
@@ -46,8 +49,21 @@ class Fort:
     inland: bool | None  # None without the map files
 
 
-def estates_of(campaign: Campaign, tag: str, rules: Any = None) -> list[EstateView]:
-    """The country's estates, with their privileges (granted, and the rest with ``rules``)."""
+def estates_of(
+    campaign: Campaign,
+    tag: str,
+    rules: Any = None,
+    possible: Callable[[Any], bool | None] | None = None,
+) -> list[EstateView]:
+    """The country's estates, with their privileges (granted, and the rest with ``rules``).
+
+    Args:
+        campaign: The loaded save.
+        tag: The country.
+        rules: The estates' privileges from the game files (``game.estates``).
+        possible: Whether a privilege's conditions hold for the country (``None`` when
+            they cannot be checked); privileges ruled out are counted, not listed (D-098).
+    """
     found = []
     for estate in _estates(campaign.country(tag) or {}):
         key = str(estate.get("type") or "")
@@ -62,10 +78,13 @@ def estates_of(campaign: Campaign, tag: str, rules: Any = None) -> list[EstateVi
         if rules is not None:
             for privilege in rules.estates.get(key, []):
                 if privilege not in granted and privilege in rules.privileges:
-                    share = rules.privileges[privilege].land_share
-                    view.available.append(
-                        (privilege, privilege_name(campaign, privilege, key), share)
-                    )
+                    data = rules.privileges[privilege]
+                    holds = possible(data) if possible is not None else None
+                    if holds is False:
+                        view.ruled_out += 1
+                        continue
+                    name = privilege_name(campaign, privilege, key)
+                    view.available.append((privilege, name, data.land_share, holds))
         found.append(view)
     return found
 
@@ -125,12 +144,13 @@ def render_estates(campaign: Campaign, tag: str, estates: list[EstateView], list
                 "- Granted: " + "; ".join(f"{name} (`{key}`)" for key, name in estate.granted)
             )
         if estate.available:
-            shown = estate.available[:listed]
+            shown = sorted(estate.available, key=lambda p: p[3] is not True)[:listed]
             lines.append(
-                "- Can be granted (land share): "
+                "- Can be granted: "
                 + "; ".join(
                     f"{name} (`{key}`{f', {share:+.0f}% land' if share else ''})"
-                    for key, name, share in shown
+                    + (" [?]" if holds is None else "")
+                    for key, name, share, holds in shown
                 )
                 + (
                     f"; {len(estate.available) - listed} more"
@@ -138,12 +158,15 @@ def render_estates(campaign: Campaign, tag: str, estates: list[EstateView], list
                     else ""
                 )
             )
+        if estate.ruled_out:
+            lines.append(f"- {estate.ruled_out} more whose conditions do not hold now")
         lines.append("")
     lines.append(
-        "_Not every privilege listed can be granted now (each has conditions, and the "
-        "estates' screen greys out the rest). Influence is not in the save. To act: "
-        "prepare_action grant_privilege or revoke_privilege (the privilege's key), "
-        "seize_land (every estate loses land and loyalty)._"
+        "_Privileges are checked against their conditions in the game files; [?] marks "
+        "one with a condition that could not be checked (the estates' screen greys it out "
+        "if it fails). Influence is not in the save. To act: prepare_action "
+        "grant_privilege or revoke_privilege (the privilege's key), seize_land (every "
+        "estate loses land and loyalty)._"
     )
     return "\n".join(lines) + "\n"
 

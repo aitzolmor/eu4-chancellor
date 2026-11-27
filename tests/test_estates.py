@@ -65,11 +65,28 @@ def test_estates_with_their_privileges_and_the_crown_land():
     (nobles, church) = estates_of(campaign(), "HAB", RULES)
     assert (nobles.name, nobles.loyalty, nobles.land) == ("Nobleza", 65.8, 17.0)
     assert nobles.granted == [("estate_nobles_land_rights", "Derechos sobre la tierra de Nobleza")]
-    assert nobles.available == [("estate_nobles_strong_duchies", "Ducados fuertes", 0.0)]
+    assert nobles.available == [("estate_nobles_strong_duchies", "Ducados fuertes", 0.0, None)]
     text = render_estates(campaign(), "HAB", [nobles, church])
     assert "- Crown land: 72%" in text
     assert "## Clero (`estate_church`)\n\n- Loyalty 20% — disloyal; land 11%" in text
-    assert "- Can be granted (land share): Ducados fuertes (`estate_nobles_strong_duchies`)" in text
+    assert "- Can be granted: Ducados fuertes (`estate_nobles_strong_duchies`) [?]" in text
+
+
+def test_privileges_whose_conditions_fail_are_counted_not_listed():
+    (nobles, _) = estates_of(campaign(), "HAB", RULES, lambda p: False)
+    assert (nobles.available, nobles.ruled_out) == ([], 1)
+    text = render_estates(campaign(), "HAB", [nobles])
+    assert "- 1 more whose conditions do not hold now" in text
+    (allowed, _) = estates_of(campaign(), "HAB", RULES, lambda p: True)
+    assert allowed.available[0][3] is True
+    privilege = RULES.privileges["estate_nobles_strong_duchies"]
+    refused = prepare(
+        campaign(), "grant_privilege", privilege.key, privilege=privilege, privilege_allowed=False
+    )
+    assert not refused.possible and refused.checks[-1] == (
+        False,
+        "its conditions hold (the game files)",
+    )
 
 
 def test_privileges_are_granted_and_revoked():
@@ -168,10 +185,17 @@ def test_the_rules_are_read_from_the_game_files(tmp_path: Path):
         "estate_nobles = {\n\ticon = 2\n\tprivileges = {\n\t\testate_nobles_land_rights\n\t}\n}\n"
     )
     (common / "estate_privileges" / "02_noble_privileges.txt").write_text(
-        "# land\nestate_nobles_land_rights = {\n\tland_share = 5\n\tloyalty = 0.05\n\tbenefits = { governing_capacity = 100 }\n}\n"
+        "# land\nestate_nobles_land_rights = {\n\tland_share = 5\n\tloyalty = 0.05\n"
+        "\tis_valid = { has_estate = estate_nobles }\n\tcan_select = { NOT = { tag = FRA } }\n"
+        "\tbenefits = { governing_capacity = 100 }\n}\n"
     )
     rules = parse_estate_files(tmp_path)
     assert rules.estates == {"estate_nobles": ["estate_nobles_land_rights"]}
     assert rules.privileges["estate_nobles_land_rights"] == Privilege(
-        "estate_nobles_land_rights", "estate_nobles", 5.0, 0.05, 0.0
+        "estate_nobles_land_rights",
+        "estate_nobles",
+        5.0,
+        0.05,
+        0.0,
+        [{"has_estate": "estate_nobles"}, {"NOT": {"tag": "FRA"}}],
     )

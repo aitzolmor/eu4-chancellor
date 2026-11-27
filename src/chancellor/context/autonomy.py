@@ -166,7 +166,17 @@ def add_months(date: str, months: float) -> str:
 
 
 # The run's diary (D-075): what each entry records.
-DIARY_KINDS = ("start", "action", "verified", "progress", "event", "note", "resume", "stop")
+DIARY_KINDS = (
+    "start",
+    "action",
+    "verified",
+    "progress",
+    "event",
+    "note",
+    "resume",
+    "roadmap",
+    "stop",
+)
 # A fresh conversation every so often (D-086): screenshots stay in a conversation and are
 # paid again at every later step, so a long run is cheaper in short conversations.
 FRESH_AFTER_CHECKS = 12  # autonomy_status calls in one conversation
@@ -198,7 +208,10 @@ LOOP = (
     "change the speed (one step a press, 1 to 5), F1 opens the country screen. A key "
     "needs no screenshot to aim; a click on a button does.",
     "Choose the action that brings the goal closer within the mode, using "
-    "get_recommendations and the other tools; one action at a time.",
+    "get_recommendations and the other tools; one action at a time. When the status "
+    "shows the roadmap's current step, prefer actions that also advance it, and never "
+    "one that works against a later step. Once a step no measure shows is done, mark it "
+    "done with set_roadmap (keeping the other steps).",
     "Check every action with prepare_action, giving `why` in one sentence (the diary "
     "keeps it). Carry it out only if it is allowed; if it says ASK THE PLAYER, stop and "
     "ask in the chat, and act only on their yes.",
@@ -346,6 +359,14 @@ def note(state: Autonomy, date: str, kind: str, text: str, **extra: str) -> Auto
     if len(state.diary) > DIARY_KEPT:
         state.diary = [state.diary[0], *state.diary[-(DIARY_KEPT - 1) :]]
     return state
+
+
+def last_roadmap_step(state: Autonomy) -> str | None:
+    """The roadmap step the diary last named as current (D-100)."""
+    for entry in reversed(state.diary):
+        if entry["kind"] == "roadmap":
+            return entry.get("step")
+    return None
 
 
 def last_progress(state: Autonomy) -> str | None:
@@ -513,7 +534,8 @@ def harms_of(kind: str, facts: dict[str, Any]) -> tuple[set[str], list[str]]:
         kind: The action's kind.
         facts: What the caller measured: for ``declare_war``, ``odds`` (our regiments to
             theirs, worst case) and ``coalition`` (``low``, ``medium``, ``high``); for
-            ``make_peace``, ``terms``; for ``move_army``, ``ours`` and ``enemy_there``
+            ``make_peace``, ``terms`` and ``ae`` (the deal's AE harm, D-099); for
+            ``move_army``, ``ours`` and ``enemy_there``
             (regiments of the army and of the enemy armies at the destination).
     """
     harms: set[str] = set()
@@ -540,6 +562,8 @@ def harms_of(kind: str, facts: dict[str, Any]) -> tuple[set[str], list[str]]:
             harms.add("even_battle")
     if kind == "make_peace" and facts.get("terms") == "concede":
         red.append("conceding in a peace (provinces, money or more)")
+    if kind == "make_peace" and facts.get("ae") in ("coalition", "ae_edge"):
+        harms.add(facts["ae"])  # the AE the provinces demanded add (D-099)
     if kind == "declare_war":
         odds = facts.get("odds")
         if odds is None:
@@ -593,6 +617,7 @@ def render_status(
     warnings: list[str] | None = None,
     pacing: Pace | None = None,
     fresh: str | None = None,
+    roadmap: list[str] | None = None,
 ) -> str:
     """Markdown for ``autonomy_status``.
 
@@ -606,6 +631,7 @@ def render_status(
         warnings: Setbacks close to a stop (D-076), to turn back from.
         pacing: How fast and how long to let the game run next (D-085).
         fresh: Why the run should move to a fresh conversation now (D-086).
+        roadmap: The campaign roadmap's current step, as Markdown lines (D-100).
     """
     if state is None:
         return (
@@ -636,6 +662,8 @@ def render_status(
             "- No newer figures from the probe mod: everything is as of the save, so save "
             "the game (or let the monthly autosave run) before judging progress"
         )
+    if roadmap and state.running and not stop:
+        lines += ["", "## The roadmap", "", *roadmap]
     if pacing is not None and state.running and not stop and not state.drill:
         lines += [
             "",

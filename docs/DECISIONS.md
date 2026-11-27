@@ -2597,3 +2597,59 @@ many artillery regiments give the full +5, and when to split the army for supply
 1554 save the plan takes 0.8 s. Not computed: generals' siege skill, blockades,
 breaches, garrison losses and the siege-ability modifiers (D-092 has them per country).
 
+## D-098 — Privileges are filtered by their conditions
+
+**Date:** 2026-11-27 · **Status:** Accepted
+
+`get_estates` listed every privilege of an estate that was not granted (79 more for the
+nobles on the 1559 save), French ones for Austria included. Each privilege's
+`is_valid` and `can_select` blocks are now kept (`game.estates`, parsed whole) and
+checked with the condition evaluator the missions use: a privilege whose conditions fail
+is counted, not listed; one with a condition the evaluator cannot read is marked [?];
+`grant_privilege` adds a check that its conditions hold.
+
+The evaluator learned what the privileges ask most: `has_unlocked_estate_privilege` (the
+save keeps an unlocked privilege as the country flag `unlocked_privilege_<key>`),
+`has_disaster` (the country's `active_disaster`), `has_disaster_progress` (false when the
+country has no `disaster_progress`; otherwise unknown, since the array follows the
+disasters' order in the game files), `is_or_was_tag` (and `previous_country_tags`), and
+`and`, `or`, `not` in lower case, which the game accepts. On the 1559 save, of the 218
+privileges of the clergy, nobles and burghers, 156 are ruled out, 50 can be granted and
+12 are unknown (colonists, papal influence, monarch-power privileges...).
+
+The cache format is 10: privileges carry their conditions.
+
+## D-099 — A peace weighs the aggressive expansion it adds
+
+**Date:** 2026-11-27 · **Status:** Accepted (the AE is the war check's estimate)
+
+A deal (D-093) took every occupied province the score covered, claimed or not. Now the
+deal's AE is estimated with `context.ae.conquest_ae`, the war check's estimator, for the
+provinces the player takes (those a subject claims go to the subject: the peace screen
+showed no AE for them, D-064):
+
+- `prepare_action make_peace` shows the AE of the countries that receive the most
+  ("Baviera 95 → 100").
+- The deal's harm, as for a declaration of war: `coalition` when a country crosses 50,
+  `ae_edge` when one ends at 35 or more. The autonomous mode's guard weighs it (the
+  prudent mode accepts neither, the urgent one the edge, the desperate one both).
+- While the mode runs and chose the deal itself, unclaimed provinces are dropped, the
+  largest first, until the harm is one the mode accepts; war reparations take the score
+  freed. Provinces the caller named in `demands` stay, and the guard decides.
+
+On the 1557 save before the peace with Poland, the prudent mode drops Varsovia and
+Zaporoze (unclaimed) and adds war reparations; the rest are claims of the vassal
+Hungary.
+
+## D-100 — The autonomous mode follows the roadmap
+
+**Date:** 2026-11-27 · **Status:** Accepted
+
+The roadmap (D-094) planned the campaign, but the autonomous mode only knew its goal.
+`autonomy_status` now has a *Roadmap* section while it runs: the current step (number,
+title, why, the year it is due, late or not), its measures or that it is not measured,
+and the next step. The loop's rule on choosing an action says to prefer actions that
+also advance the current step, never one against a later step, and to mark done with
+`set_roadmap` a step no measure shows. The diary notes each new current step (kind
+`roadmap`), once.
+

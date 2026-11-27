@@ -225,6 +225,7 @@ def prepare(
     deal: Any = None,
     privilege: Any = None,
     mode: str | None = None,
+    privilege_allowed: bool | None = None,
 ) -> Prepared:
     """Check an action against the save and work out how to confirm it later.
 
@@ -255,6 +256,8 @@ def prepare(
         privilege: For ``grant_privilege`` and ``revoke_privilege``: the privilege from
             the game files (:class:`~chancellor.game.estates.Privilege`), for its estate.
         mode: For ``send_merchant``: ``collect`` or ``steer``.
+        privilege_allowed: For ``grant_privilege``: whether its conditions hold (D-098),
+            ``None`` when they could not be checked.
 
     Raises:
         ActionError: If the kind is not supported or a required target is missing.
@@ -407,6 +410,13 @@ def prepare(
                 what = demanded + extra if demanded else "war reparations"
                 title = f"Make peace with {campaign.name(enemy)}, demanding {what}"
             before["demands"] = [p.province for p in deal.provinces]
+            if deal.ae is not None:
+                checks.append(
+                    (True, f"aggressive expansion against you: {deal.describe_ae(campaign)}")
+                )
+            if deal.left_out:
+                names = ", ".join(p.name for p in deal.left_out)
+                checks.append((True, f"left out to keep within the mode's limits: {names}"))
             if deal.aggressive:
                 before["aggressive"] = [p.province for p in deal.aggressive]
     elif kind == "recruit_regiment":
@@ -557,6 +567,8 @@ def prepare(
         name = privilege_name(campaign, key, estate_key)
         if kind == "grant_privilege":
             checks.append((key not in granted, f"«{name}» is not granted yet"))
+            if privilege_allowed is not None:
+                checks.append((privilege_allowed, "its conditions hold (the game files)"))
             title = f"Grant «{name}» to the {estate_name}"
         else:
             checks.append((key in granted, f"«{name}» is granted"))

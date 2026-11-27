@@ -401,8 +401,10 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
   send_merchant (collect or steer), recall_merchant, mothball_fort, reactivate_fort;
   get_estates lists the estates and privileges, get_budget the forts (inland ones to
   mothball at peace)
-- [ ] Estates: filter the privileges by their conditions (can_select), estate influence,
-  the other estate interactions; check the steps in the game
+- [x] Estates (D-098): privileges filtered by their conditions (`is_valid`,
+  `can_select`) with the condition evaluator; grant_privilege checks them
+- [ ] Estates: estate influence, the other estate interactions; check the steps in the
+  game
 - [x] Resume in a fresh conversation (D-086): after 12 status checks or 6 game months
   in one conversation, autonomy_status asks Claude to pause, note its plan and have the
   player open a new conversation; there autonomy_resume gives the brief (goal, mode,
@@ -411,8 +413,11 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
   ones the war score covers, war goal and claims first, then war reparations, or the
   ones passed in `demands`), checks the deal fits the score and verifies which provinces
   changed hands
-- [ ] Peace demands: weigh the aggressive expansion of unclaimed provinces in the deal
-  (and the autonomous mode's AE limits), and releases and other treaties
+- [x] Peace demands (D-099): the deal's AE is estimated; the autonomous mode's guard
+  weighs it, and a deal the mode chose drops unclaimed provinces until the AE is within
+  its limits
+- [ ] Peace demands: releases and other treaties; check the deal's AE against the peace
+  screen
 - [x] First live autonomous run (2026-11-24, Austria 1540.7 to 1541.9, prudent, "save
   600 ducats"): goal reached, autonomy ended itself; it moved armies to beat a revolt
   in Poznan, answered events and kept a diary. Findings: move_army ids guessed wrong
@@ -471,7 +476,7 @@ would earn their place:
 - **Roadmap** (built: D-094, the panel's Roadmap tab): Claude draws up a roadmap for the
   campaign (`set_roadmap`, from the player's goals, the missions, the formables and the
   targets) and the tab shows how each step is being met, with the goals' progress.
-  Pending: the autonomous mode following the roadmap's current step.
+  The autonomous mode follows the roadmap's current step (D-100).
 
 Other ideas on the table: Windows notifications instead of a panel to look at (a watch
 fires, the autonomous mode stops, a truce ends, a coalition forms).

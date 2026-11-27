@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from chancellor.context.campaign import Campaign, as_list
+from chancellor.context.war_check import COALITION_AE, NEAR_COALITION_AE
 from chancellor.context.wars import WarReport, development
 
 PROVINCE_COST = 0.8  # war score per development, as the 1.37 peace screen shows it
@@ -99,11 +100,43 @@ class Deal:
         provinces: The provinces demanded, in the order to add them.
         reparations: Whether war reparations are added with what is left.
         budget: The war score a deal can spend (the score, 100 at most), if known.
+        ae: The aggressive expansion the provinces add (``context.ae.ConquestAe``), when
+            estimated (D-099).
+        left_out: Provinces dropped to keep the AE within the autonomous mode's limits.
     """
 
     provinces: list[ProvinceDemand]
     reparations: bool
     budget: float | None
+    ae: Any = None
+    left_out: list[ProvinceDemand] = field(default_factory=list)
+
+    @property
+    def ae_harm(self) -> str | None:
+        """``coalition`` if a country reaches 50 AE, ``ae_edge`` from 35, else ``None``."""
+        if self.ae is None:
+            return None
+        if self.ae.crossing(COALITION_AE):
+            return "coalition"
+        if self.ae.at_threshold(NEAR_COALITION_AE):
+            return "ae_edge"
+        return None
+
+    def describe_ae(self, campaign: Campaign, shown: int = 3) -> str:
+        """``Polonia 20 → 41, Bohemia 10 → 22`` for the countries that get the most."""
+        if self.ae is None or not self.ae.receivers:
+            return "none"
+        return ", ".join(
+            f"{campaign.name(r.tag)} {r.current:.0f} → {r.after:.0f}"
+            for r in self.ae.receivers[:shown]
+        )
+
+    def without(self, demand: ProvinceDemand) -> Deal:
+        """The same deal without one province (reparations recomputed; the AE dropped)."""
+        provinces = [p for p in self.provinces if p is not demand]
+        left = (self.budget or 0.0) - sum(p.cost for p in provinces)
+        reparations = self.budget is not None and left >= REPARATIONS
+        return Deal(provinces, reparations, self.budget, None, [*self.left_out, demand])
 
     @property
     def spent(self) -> float:

@@ -38,7 +38,7 @@ from chancellor.context.advice import (
     recommend,
     render_recommendations,
 )
-from chancellor.context.ae import render_ae_section
+from chancellor.context.ae import conquest_ae, render_ae_section
 from chancellor.context.alerts import ReadyNow, ready_now
 from chancellor.context.armies import armies_of, enemies_at_war, render_armies
 from chancellor.context.autonomy import (
@@ -48,8 +48,10 @@ from chancellor.context.autonomy import (
     check_setbacks,
     fresh_conversation_due,
     last_progress,
+    last_roadmap_step,
     render_resume,
 )
+from chancellor.context.autonomy import MODE_ALLOWS as AUTONOMY_ALLOWS
 from chancellor.context.autonomy import MODES as AUTONOMY_MODES
 from chancellor.context.autonomy import check_stop as check_autonomy_stop
 from chancellor.context.autonomy import finish as finish_autonomy
@@ -1232,8 +1234,13 @@ class Toolbox:
         options = [peace_options(self.campaign, w, live=live, wars=len(wars)) for w in wars]
         return render_peace(self.campaign, options)
 
-    def _peace_deal(self, enemy: str, demands: list[Any]) -> Any:
-        """The demands of a peace with ``enemy``: the ones asked for, or the best (D-093)."""
+    def _peace_deal(self, enemy: str, demands: list[Any], mode: str | None = None) -> Any:
+        """The demands of a peace with ``enemy``: the ones asked for, or the best (D-093).
+
+        With the game files the deal's AE is estimated (D-099); while the autonomous mode
+        runs, a deal it chose itself drops unclaimed provinces, largest first, until the
+        AE is within the mode's limits.
+        """
         wars = war_reports(self.campaign, self.campaign.player)
         war = next((w for w in wars if enemy in w.their_side), None)
         if war is None:
@@ -1242,9 +1249,26 @@ class Toolbox:
         options = peace_options(self.campaign, war, live=live, wars=len(wars))
         try:
             wanted = [self.campaign.resolve_province(str(d)) for d in demands]
-            return best_deal(options, wanted or None)
+            deal = best_deal(options, wanted or None)
         except (ProvinceLookupError, ValueError) as exc:
             raise ToolInputError(str(exc)) from exc
+        if deal is None or self.game_dir is None:
+            return deal
+        deal.ae = self._deal_ae(deal)
+        allowed = AUTONOMY_ALLOWS.get(mode or "", frozenset()) if mode else None
+        while allowed is not None and not wanted and deal.ae_harm not in (None, *allowed):
+            unclaimed = [p for p in deal.provinces if not p.claimant]
+            if not unclaimed:
+                break
+            deal = deal.without(max(unclaimed, key=lambda p: p.development))
+            deal.ae = self._deal_ae(deal)
+        return deal
+
+    def _deal_ae(self, deal: Any) -> Any:
+        """The AE of a deal's provinces; those a subject claims go to it and add none."""
+        player = self.campaign.player
+        taken = [p.province for p in deal.provinces if p.claimant in ("", player)]
+        return conquest_ae(self.campaign, self._ae_rules, self._rules, taken)
 
     def _get_budget(self, args: dict[str, Any]) -> str:
         tag = self._tag(args.get("country"))
@@ -1254,8 +1278,21 @@ class Toolbox:
 
     def _get_estates(self, args: dict[str, Any]) -> str:
         tag = self._tag(args.get("country"))
-        rules = self._estate_rules if self.game_dir is not None else None
-        return render_estates(self.campaign, tag, estates_of(self.campaign, tag, rules))
+        if self.game_dir is None:
+            return render_estates(self.campaign, tag, estates_of(self.campaign, tag))
+        possible = self._privilege_possible(tag)
+        estates = estates_of(self.campaign, tag, self._estate_rules, possible)
+        return render_estates(self.campaign, tag, estates)
+
+    def _privilege_possible(self, tag: str) -> Callable[[Any], bool | None]:
+        """Whether a privilege's conditions hold for ``tag`` (``None``: unknown; D-098)."""
+        evaluator = Evaluator(self.campaign, self._rules, tag, self._missions)
+
+        def possible(privilege: Any) -> bool | None:
+            found = [evaluator.country(block) for block in privilege.conditions]
+            return False if False in found else None if None in found else True
+
+        return possible
 
     def _trade_node(self, query: str) -> str:
         """A trade node's key from its key or its name in the game's language."""
@@ -1684,13 +1721,19 @@ class Toolbox:
                     f"No privilege '{target}' in the game files (get_estates lists them)."
                 )
             extra["privilege"] = privilege
+            if privilege is not None and kind == "grant_privilege":
+                extra["privilege_allowed"] = self._privilege_possible(self.campaign.player)(
+                    privilege
+                )
         if kind in ("send_merchant", "recall_merchant") and target:
             target = self._trade_node(str(target))
             extra["mode"] = args.get("mode")
         if kind == "make_peace":
             extra["terms"] = args.get("terms")
             if (args.get("terms") or "demand") == "demand" and target:
-                extra["deal"] = self._peace_deal(str(target), args.get("demands") or [])
+                running = load_autonomy(autonomy_path(self.context_file))
+                mode = running.mode if running is not None and running.running else None
+                extra["deal"] = self._peace_deal(str(target), args.get("demands") or [], mode)
         if kind == "recruit_regiment":
             extra["unit"] = args.get("unit")
         if kind == "move_army":
@@ -1737,6 +1780,8 @@ class Toolbox:
             facts = self._action_facts(kind, target)
             if kind == "make_peace":
                 facts["terms"] = args.get("terms") or "demand"
+                deal = extra.get("deal")
+                facts["ae"] = deal.ae_harm if deal is not None else None
             if kind == "move_army" and prepared.possible:
                 facts |= self._battle_facts(prepared.action.before)
             verdict = autonomy_guard(state.mode, kind, facts)
@@ -1952,6 +1997,7 @@ class Toolbox:
                 upcoming=self._pending(items, today, figures),
                 today=today,
             )
+            roadmap = self._roadmap_focus(state, path, today)
             return render_autonomy(
                 self.campaign,
                 state,
@@ -1961,8 +2007,37 @@ class Toolbox:
                 warnings,
                 pacing,
                 fresh_conversation_due(state, today),
+                roadmap,
             )
         return render_autonomy(self.campaign, state, progress, None, live_date)
+
+    def _roadmap_focus(self, state: Any, path: Path, today: str) -> list[str]:
+        """The roadmap's current step for the autonomous mode, noted when it changes (D-100)."""
+        roadmap, found = self._roadmap_status()
+        if roadmap is None:
+            return []
+        done = sum(1 for s in found if s.state == "done")
+        current = next((s for s in found if s.state == "current"), None)
+        if current is None:
+            return [f"- All {len(found)} steps are done: draw up the next ones with set_roadmap"]
+        step = current.step
+        number = found.index(current) + 1
+        if step.title != last_roadmap_step(state):
+            note_autonomy(
+                state, today, "roadmap", f"Current roadmap step: {step.title}", step=step.title
+            )
+            save_autonomy(path, state)
+        when = f" (by {step.by}{', late' if current.late else ''})" if step.by else ""
+        lines = [f"- Step {number} of {len(found)} ({done} done): **{step.title}**{when}"]
+        if step.why:
+            lines.append(f"- Why: {step.why}")
+        lines += [f"- {'✓ ' if p.done else ''}{p.text}" for p in current.progress]
+        if not current.progress:
+            lines.append("- Not measured: mark it done with set_roadmap once it is")
+        following = found[number] if number < len(found) else None
+        if following is not None:
+            lines.append(f"- Then: {following.step.title}")
+        return lines
 
     def _autonomy_resume(self, args: dict[str, Any]) -> str:
         """Carry a run on in a fresh conversation: the brief, then the status (D-086)."""

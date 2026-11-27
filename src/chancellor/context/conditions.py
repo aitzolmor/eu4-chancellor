@@ -36,6 +36,7 @@ from chancellor.save.parser import Repeated, get_all
 Truth = bool | None
 
 _TAG = re.compile(r"^[A-Z][A-Z0-9]{2}$")
+_UNHANDLED = object()  # a trigger a helper does not handle
 _ROOT_WORDS = {"ROOT", "root"}
 _THIS_WORDS = {"THIS", "this"}
 _COUNTRY_NUMBERS = {
@@ -149,6 +150,7 @@ class Evaluator:
         self._depth = 0
         self._advisor_cache: dict[str, tuple[list[tuple[str, Any]], bool]] = {}
         self._area_of: dict[int, str] | None = None
+        self._hre_size: int | None = None
 
     # --- public API ---------------------------------------------------------------------
 
@@ -414,6 +416,9 @@ class Evaluator:
         if key == "has_unlocked_estate_privilege" and isinstance(value, dict):
             # The save keeps an unlocked privilege as a flag (D-098).
             return f"unlocked_privilege_{value.get('estate_privilege')}" in (c.get("flags") or {})
+        found = self._casus_belli_entry(key, value, this, c)
+        if found is not _UNHANDLED:
+            return found
         if key == "is_or_was_tag":
             return value == this or value in as_list(c.get("previous_country_tags"))
         if key == "has_disaster":
@@ -550,12 +555,13 @@ class Evaluator:
         if key == "hre_size":
             if not self.campaign.emperor:
                 return _at_least(0, value)
-            members = sum(
-                1
-                for t in self.campaign.country_blocks
-                if self.campaign.exists(t) and self.campaign.in_hre(t)
-            )
-            return _at_least(members, value)
+            if self._hre_size is None:  # counted once: every country is checked
+                self._hre_size = sum(
+                    1
+                    for t in self.campaign.country_blocks
+                    if self.campaign.exists(t) and self.campaign.in_hre(t)
+                )
+            return _at_least(self._hre_size, value)
         if key == "hre_reform_passed":
             return value in as_list(self.campaign.empire.get("passed_reform"))
         if key == "is_elector":
@@ -620,6 +626,49 @@ class Evaluator:
             advisors = [(str(r.get("type")), r.get("skill")) for r in found.values()]
             self._advisor_cache[tag] = (advisors, len(found) == len(wanted))
         return self._advisor_cache[tag]
+
+    def _casus_belli_entry(  # noqa: C901, PLR0911 - one branch per trigger
+        self, key: str, value: Any, this: str, c: dict[str, Any]
+    ) -> Any:
+        """Triggers the casus belli types ask about (D-101); ``_UNHANDLED`` for others."""
+        reforms = ((c.get("government") or {}).get("reform_stack") or {}).get("reforms", [])
+        if key == "is_revolutionary":
+            return _is(any("revolutionary" in str(r) for r in as_list(reforms)), value)
+        if key == "is_native_tribe":
+            return _is(any("native" in str(r) for r in as_list(reforms)), value)
+        if key == "is_migratory_tribe":
+            return _is(any("migratory" in str(r) for r in as_list(reforms)), value)
+        if key == "is_emperor_of_china":
+            return _is(self.campaign.celestial_emperor == this, value)
+        if key == "is_excommunicated":
+            return _is(bool(c.get("excommunicated")), value)
+        if key == "is_in_coalition_war" and not self.campaign.wars_of(this):
+            return _is(False, value)
+        other = self._tag(value, this) if isinstance(value, str) else None
+        if other is None:
+            return _UNHANDLED
+        if key == "is_neighbor_of":
+            neighbours = c.get("neighbours")
+            return other in as_list(neighbours) if neighbours is not None else None
+        if key == "has_matching_religion":
+            return c.get("religion") == (self.campaign.country(other) or {}).get("religion")
+        if key == "truce_with":
+            return self.campaign.truce(this, other) is not None
+        if key == "is_rival":
+            rivals = [
+                r.get("country") if isinstance(r, dict) else r for r in as_list(c.get("rival"))
+            ]
+            return other in rivals
+        if key == "trade_embargo_by":
+            return other in as_list(c.get("trade_embargoed_by"))
+        if key in ("claim", "core_claim"):
+            field_name = "claims" if key == "claim" else "cores"
+            for province in as_list((self.campaign.country(other) or {}).get("owned_provinces")):
+                data = self.campaign.province(province) or {}
+                if this in as_list(data.get(field_name)):
+                    return True
+            return False
+        return _UNHANDLED
 
     def _tag(self, value: Any, this: str) -> str | None:
         text = str(value)

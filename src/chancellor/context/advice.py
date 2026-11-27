@@ -99,6 +99,7 @@ def recommend(
     goals: list[Goal] | None = None,
     wars: list[WarReport] | None = None,
     live: Any = None,
+    ideas: list[Any] | None = None,
 ) -> list[Recommendation]:
     """Recommendations for a country (the player's by default), most urgent first.
 
@@ -113,6 +114,22 @@ def recommend(
         found += _budget(campaign, tag, ledger)
     if power is not None:
         found += _power(power)
+        if ideas and len(power.idea_groups) < power.idea_slots:  # an empty slot (D-103)
+            best = ideas[0]
+            themes = ", ".join(n for n, _ in sorted(best.themes.items(), key=lambda x: -x[1])[:3])
+            found.append(
+                Recommendation(
+                    "choose_idea_group",
+                    "soon",
+                    f"Choose {best.name} for the empty idea group slot",
+                    [
+                        f"{len(power.idea_groups)} of {power.idea_slots} slots chosen",
+                        f"the best fit for what the save shows ({themes})",
+                    ],
+                    best.key,
+                    "get_idea_groups",
+                )
+            )
     if coring is not None:
         found += _coring(campaign, tag, coring, power)
     if targets is not None:

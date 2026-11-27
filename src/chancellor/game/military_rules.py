@@ -14,8 +14,15 @@ sources this reads, each as ``stat → value`` (``discipline = 0.05`` is +5%):
 * ``common/static_modifiers``: ``army_tradition`` (at 100 tradition, scaled down with
   it) and ``high_army_professionalism`` (scaled by professionalism).
 
-Event modifiers come from :class:`chancellor.game.modifiers.ModifierLibrary`. Government
-reforms, estate privileges, age abilities and religion are not read.
+Event modifiers come from :class:`chancellor.game.modifiers.ModifierLibrary`. Since D-104
+also:
+
+* ``common/government_reforms``: each reform's ``modifiers``;
+* ``common/estate_privileges``: each privilege's ``benefits``;
+* ``common/ages``: each age ability's ``modifier``;
+* ``common/religions``: each religion's ``country`` modifiers;
+* ``common/leader_personalities``: each general's trait;
+* ``common/units``: each unit type's pips (offensive and defensive morale, fire, shock).
 """
 
 from __future__ import annotations
@@ -44,7 +51,11 @@ MILITARY_STATS = (
     "leader_land_fire",
     "leader_land_shock",
     "leader_siege",
+    "morale_damage",
+    "morale_damage_received",
 )
+_PIPS = ("offensive_morale", "defensive_morale", "offensive_fire", "defensive_fire",
+         "offensive_shock", "defensive_shock")  # fmt: skip
 _IDEA_META = {"start", "bonus", "trigger", "free", "category", "ai_will_do", "important"}
 _POLICY_META = {"monarch_power", "potential", "allow", "effect", "removed_effect", "ai_will_do"}
 
@@ -72,6 +83,12 @@ class MilitaryRules:
         advisors: Advisor type → its flat effects.
         tradition: ``army_tradition`` static effects at 100 tradition.
         professionalism: ``high_army_professionalism`` effects at full professionalism.
+        reforms: Government reform → its modifiers (D-104).
+        privileges: Estate privilege → its benefits.
+        age_abilities: Age ability → its modifier.
+        religions: Religion → the modifiers it gives a country.
+        personalities: General's trait → its effects.
+        unit_pips: Unit type → its pips (offensive and defensive morale, fire, shock).
     """
 
     tech_morale: list[float] = field(default_factory=list)
@@ -81,6 +98,12 @@ class MilitaryRules:
     advisors: dict[str, Effects] = field(default_factory=dict)
     tradition: Effects = field(default_factory=dict)
     professionalism: Effects = field(default_factory=dict)
+    reforms: dict[str, Effects] = field(default_factory=dict)
+    privileges: dict[str, Effects] = field(default_factory=dict)
+    age_abilities: dict[str, Effects] = field(default_factory=dict)
+    religions: dict[str, Effects] = field(default_factory=dict)
+    personalities: dict[str, Effects] = field(default_factory=dict)
+    unit_pips: dict[str, int] = field(default_factory=dict)
 
     @classmethod
     def load(cls, game_dir: Path) -> MilitaryRules:
@@ -92,6 +115,12 @@ class MilitaryRules:
             common / "policies",
             common / "advisortypes",
             common / "static_modifiers",
+            common / "government_reforms",
+            common / "estate_privileges",
+            common / "ages",
+            common / "religions",
+            common / "leader_personalities",
+            common / "units",
         ]
         return cached("military_rules", sources, lambda: cls.parse_game(game_dir))
 
@@ -123,6 +152,34 @@ class MilitaryRules:
                 rules.tradition = _effects(document["army_tradition"], set())
             if isinstance(document.get("high_army_professionalism"), dict):
                 rules.professionalism = _effects(document["high_army_professionalism"], set())
+        for document in _documents(common / "government_reforms"):
+            for key, block in document.items():
+                if isinstance(block, dict) and isinstance(block.get("modifiers"), dict):
+                    rules.reforms[key] = _effects(block["modifiers"], set())
+        for document in _documents(common / "estate_privileges"):
+            for key, block in document.items():
+                if isinstance(block, dict) and isinstance(block.get("benefits"), dict):
+                    rules.privileges[key] = _effects(block["benefits"], set())
+        for document in _documents(common / "ages"):
+            for age in document.values():
+                abilities = age.get("abilities") if isinstance(age, dict) else None
+                for key, block in (abilities or {}).items() if isinstance(abilities, dict) else []:
+                    if isinstance(block, dict) and isinstance(block.get("modifier"), dict):
+                        rules.age_abilities[key] = _effects(block["modifier"], set())
+        for document in _documents(common / "religions"):
+            for group in document.values():
+                for key, block in group.items() if isinstance(group, dict) else []:
+                    if isinstance(block, dict) and isinstance(block.get("country"), dict):
+                        rules.religions[key] = _effects(block["country"], set())
+        for document in _documents(common / "leader_personalities"):
+            for key, block in document.items():
+                if isinstance(block, dict):
+                    rules.personalities[key] = _effects(block, set())
+        units = common / "units"
+        for path in sorted(units.glob("*.txt")) if units.is_dir() else []:
+            block = parse(_decode(path.read_bytes()))
+            if any(p in block for p in _PIPS):
+                rules.unit_pips[path.stem] = int(sum(_number(block.get(p)) for p in _PIPS))
         return rules
 
 

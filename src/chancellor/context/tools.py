@@ -69,6 +69,7 @@ from chancellor.context.campaign import (
     ProvinceLookupError,
     _date_key,
 )
+from chancellor.context.casus_belli import lookup_or_save
 from chancellor.context.conditions import Evaluator
 from chancellor.context.coring import coring_costs
 from chancellor.context.decisions import check_decisions, render_decisions
@@ -76,6 +77,7 @@ from chancellor.context.development import development_costs
 from chancellor.context.estates import estates_of, forts_of, render_estates, render_forts
 from chancellor.context.events import find_events, read_option, render_event
 from chancellor.context.guide import save_steps
+from chancellor.context.ideas import GroupFit, needs_of, rank_groups, render_ideas
 from chancellor.context.ledger import read_ledger, render_budget
 from chancellor.context.military import Quality, military_quality, side_strength
 from chancellor.context.missions import mission_tree, render_missions
@@ -93,11 +95,13 @@ from chancellor.context.wars import render_wars, war_reports
 from chancellor.context.world import render_world, world_overview
 from chancellor.game.ae_rules import AeRules
 from chancellor.game.buildings import building_costs
+from chancellor.game.cb_types import CbType, cb_types
 from chancellor.game.coring_rules import CoringRules
 from chancellor.game.decisions import DecisionLibrary
 from chancellor.game.development_rules import DevelopmentRules
 from chancellor.game.estates import EstateRules, estate_rules
 from chancellor.game.events import EventLibrary
+from chancellor.game.ideas import IdeaGroupInfo, idea_groups
 from chancellor.game.imperial_reforms import ImperialReformLibrary
 from chancellor.game.localisation import Localisation
 from chancellor.game.military_rules import MilitaryRules
@@ -110,7 +114,7 @@ from chancellor.game.rules import GameRules
 from chancellor.game.terrain import TerrainMap
 from chancellor.game.trade_nodes import TradeGraph
 from chancellor.game.units import unit_kinds
-from chancellor.live.casus_belli import load_casus_belli
+from chancellor.live.casus_belli import CasusBelliLookup, load_casus_belli
 from chancellor.live.figures import LiveFigures, load_figures
 from chancellor.live.gamelog import read_probe
 from chancellor.live.war_score import load_war_score
@@ -876,6 +880,22 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "get_idea_groups",
+        "description": (
+            "Which idea group to take next: the slots used, the groups taken, and the open "
+            "groups the country may pick ranked by how well their modifiers fit what the "
+            "save shows (war, aggressive expansion, overextension, debt, subjects, "
+            "religious unity), with what each gives. Use it before advising or choosing an "
+            "idea group (prepare_action choose_idea_group), and weigh it with the player's "
+            "goals and search_wiki. Omit `country` for the player."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {"country": _COUNTRY},
+            "additionalProperties": False,
+        },
+    },
+    {
         "name": "get_estates",
         "description": (
             "A country's estates: each one's loyalty and land, its granted privileges and "
@@ -977,6 +997,7 @@ _SCHEMAS: dict[str, dict[str, _Field]] = {
         "mode": _Field(str),
     },
     "get_estates": {"country": _Field(str)},
+    "get_idea_groups": {"country": _Field(str)},
     "verify_action": {"id": _Field(int)},
     "start_autonomy": {
         "goal": _Field(int, required=True),
@@ -1138,6 +1159,9 @@ class Toolbox:
             power_rules=self._power_rules,
             development=development,
             coring=self._coring_rules if self.game_dir else None,
+            live_war_score=load_war_score(self.campaign, self.game_log).data
+            if tag == self.campaign.player
+            else None,
         )
         if self.game_dir is not None:  # a pointer to the trade tool (D-046)
             line = trade_line(trade_report(self.campaign, self._trade_graph, tag))
@@ -1294,6 +1318,25 @@ class Toolbox:
 
         return possible
 
+    def idea_fits(self, tag: str) -> list[GroupFit]:
+        """The idea groups the country can take, best fit first (D-103)."""
+        evaluator = Evaluator(self.campaign, self._rules, tag, self._missions)
+
+        def allowed(group: Any) -> bool | None:
+            return evaluator.country(group.trigger) if group.trigger else True
+
+        return rank_groups(self.campaign, tag, self._idea_groups, allowed)
+
+    def _get_idea_groups(self, args: dict[str, Any]) -> str:
+        tag = self._tag(args.get("country"))
+        self._game_dir()  # the groups are in the game files
+        ranked = self.idea_fits(tag)
+        power = power_report(self.campaign, self._power_rules, tag) if self._power_rules else None
+        slots = (len(power.idea_groups), power.idea_slots) if power else None
+        points = dict(power.points) if power else None
+        needs = needs_of(self.campaign, tag)
+        return render_ideas(self.campaign, tag, ranked, needs, slots, points)
+
     def _trade_node(self, query: str) -> str:
         """A trade node's key from its key or its name in the game's language."""
         wanted = query.strip().lower()
@@ -1326,9 +1369,8 @@ class Toolbox:
             if self.game_dir is not None
             else None
         )
-        text = render_war_check(
-            self.campaign, report, load_casus_belli(self.campaign, self.game_log), qualities
-        )
+        live = load_war_score(self.campaign, self.game_log).data
+        text = render_war_check(self.campaign, report, self._casus_belli([target]), qualities, live)
         if self.game_dir is None:
             return text
         section = render_ae_section(self.campaign, self._ae_rules, self._rules, target, attacker)
@@ -2297,9 +2339,19 @@ class Toolbox:
         report = find_targets(
             self.campaign, self._rules, self._missions, self._decisions, tag, self._province_map
         )
-        return render_targets(
-            self.campaign, report, casus_belli=load_casus_belli(self.campaign, self.game_log)
-        )
+        owners = [t.owner for t in report.targets] if tag == self.campaign.player else []
+        return render_targets(self.campaign, report, casus_belli=self._casus_belli(owners))
+
+    def _casus_belli(self, targets: list[str]) -> CasusBelliLookup:
+        """The probe mod's casus belli, else those the save shows against ``targets`` (D-101)."""
+        probe = load_casus_belli(self.campaign, self.game_log)
+        if self.game_dir is None:
+            return probe
+
+        def evaluator_for(tag: str) -> Evaluator:
+            return Evaluator(self.campaign, self._rules, tag, self._missions)
+
+        return lookup_or_save(probe, self.campaign, self._cb_types, evaluator_for, targets)
 
     def _get_recommendations(self, args: dict[str, Any]) -> str:
         tag = self._tag(args.get("country"))
@@ -2348,6 +2400,7 @@ class Toolbox:
                     else None
                 ),
                 "coring": coring_costs(self.campaign, self._coring_rules, self._rules, tag),
+                "ideas": self.idea_fits(tag)[:1],
                 "targets": find_targets(
                     self.campaign,
                     self._rules,
@@ -2403,6 +2456,16 @@ class Toolbox:
     def _terrain(self) -> TerrainMap | None:
         """Each province's terrain, for marching days and supply limits (D-097)."""
         return TerrainMap.load(self.game_dir) if self.game_dir is not None else None
+
+    @cached_property
+    def _idea_groups(self) -> dict[str, IdeaGroupInfo]:
+        """The basic idea groups from the game files (D-103)."""
+        return idea_groups(self._game_dir())
+
+    @cached_property
+    def _cb_types(self) -> dict[str, CbType]:
+        """The casus belli types whose conditions decide them (D-101)."""
+        return cb_types(self._game_dir())
 
     @cached_property
     def _estate_rules(self) -> EstateRules:

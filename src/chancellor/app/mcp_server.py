@@ -50,7 +50,8 @@ For trade, get_trade; for a war in progress, get_wars, get_war_plan (what to \
 besiege, battle or not, when to ask for peace) and get_armies, and before advising a \
 peace, \
 get_peace_options (what each demand costs); for income and \
-expenses, get_budget; for estates and privileges, get_estates. For what to do next, \
+expenses, get_budget; for estates and privileges, get_estates; before choosing an idea \
+group, get_idea_groups. For what to do next, \
 get_recommendations, then weigh its options \
 with the player's goals. For a plan of the whole campaign, get_roadmap; when the player \
 asks for one, draw it up with set_roadmap from their goals, the missions, the formable \
@@ -71,10 +72,11 @@ Several independent lookups can be made in parallel.
 - Every call reads the newest save, so after the player saves, look things up again.
 - The war score is against the enemy war leader: get_wars gives it monthly when the \
 Chancellor probe mod runs, otherwise as the game's last quarterly check; a separate peace \
-with an ally has its own score, only on the game's peace screen. Casus belli are known \
-only when the Chancellor probe mod runs in the \
-game (check_war and get_expansion_targets then list them, the subjects' included); \
-otherwise those tools say so. Truces are known, but their end dates are estimates. \
+with an ally has its own score, only on the game's peace screen. Casus belli: \
+check_war and get_expansion_targets list them, the subjects' included, from the \
+Chancellor probe mod's check when it runs, otherwise read from the save (claims, cores, \
+rivals, religion...; types granted by events or missions, such as fabricated claims, \
+need the mod). Truces are known, but their end dates are estimates. \
 Requirements marked [?] could not be checked automatically.
 - Use the computed mechanics instead of rules of thumb: the country briefing says what \
 monarch power buys (technology, ideas, stability, generals, development) and the war check \
@@ -360,6 +362,10 @@ def build_server(provider: CampaignProvider) -> Any:
     @server.tool(description=_DESCRIPTIONS["get_wars"], annotations=read_only)
     def get_wars(country: str | None = None) -> str:
         return call("get_wars", country=country)
+
+    @server.tool(description=_DESCRIPTIONS["get_idea_groups"], annotations=read_only)
+    def get_idea_groups(country: str | None = None) -> str:
+        return call("get_idea_groups", country=country)
 
     @server.tool(description=_DESCRIPTIONS["get_estates"], annotations=read_only)
     def get_estates(country: str | None = None) -> str:

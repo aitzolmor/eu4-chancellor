@@ -275,8 +275,29 @@ def render_wars(
     return "\n".join(lines) + "\n"
 
 
-def war_line(campaign: Campaign, war: WarReport) -> str:
-    """One briefing line on a war's state."""
+def war_score(
+    campaign: Campaign, war: WarReport, live: Any = None, wars: int = 1
+) -> tuple[float | None, str]:
+    """Our side's war score against the enemy leader, and where it comes from (D-102).
+
+    The probe mod's monthly reading when it has one for this war (``live``, a
+    ``live.war_score.LiveWarScore``; exact only while the country fights one war), else
+    the save's last quarterly check, which the save keeps from the attacker's side (so it
+    is turned round for a defender).
+    """
+    leader = war.their_side[0] if war.their_side else None
+    reading = live.against(campaign, leader, wars) if live is not None and leader else None
+    if reading is not None:
+        score, how = reading
+        return score, f"the probe mod on {live.date}, {how}"
+    if war.quarterly_score is None:
+        return None, "unknown"
+    score = -war.quarterly_score if war.side == "defender" else war.quarterly_score
+    return score, "the game's last quarterly check"
+
+
+def war_line(campaign: Campaign, war: WarReport, live: Any = None, wars: int = 1) -> str:
+    """One briefing line on a war's state, with the war score (D-102)."""
     ours, theirs = side_losses(war, war.our_side), side_losses(war, war.their_side)
     parts = [
         f"began {war.started}",
@@ -285,8 +306,10 @@ def war_line(campaign: Campaign, war: WarReport) -> str:
         f"men lost: ours {ours.battle + ours.attrition:,}, theirs "
         f"{theirs.battle + theirs.attrition:,}",
     ]
-    if war.quarterly_score is not None:
-        parts.append(f"war score at the game's last quarterly check {war.quarterly_score:g}")
+    score, source = war_score(campaign, war, live, wars)
+    if score is not None:
+        leader = campaign.name(war.their_side[0]) if war.their_side else "the enemy"
+        parts.append(f"war score {score:+g} against {leader} ({source})")
     return "; ".join(parts) + " (details: get_wars)"
 
 

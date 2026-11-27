@@ -3,7 +3,15 @@
 from chancellor.context.campaign import Campaign
 from chancellor.context.summarizer import summarize
 from chancellor.context.tools import Toolbox
-from chancellor.context.wars import losses_from, render_wars, war_line, war_reports, war_start
+from chancellor.context.war_check import check_war, render_war_check
+from chancellor.context.wars import (
+    losses_from,
+    render_wars,
+    war_line,
+    war_reports,
+    war_score,
+    war_start,
+)
 from chancellor.game.localisation import Localisation
 from chancellor.save.parser import parse
 
@@ -100,3 +108,27 @@ def test_the_tool(tmp_path):
     assert toolbox.run("get_wars", {}).startswith("# Wars of Austria (HAB)")
     peace = Campaign({"player": "RAG"}, parse("countries={ RAG={ } }"), Localisation())
     assert "At peace." in render_wars(peace, war_reports(peace))
+
+
+def test_the_war_score_in_the_briefing_and_the_war_check():
+    campaign = _campaign()
+    (war,) = war_reports(campaign)
+    assert war_score(campaign, war) == (56, "the game's last quarterly check")
+    assert "war score +56 against Ragusa (the game's last quarterly check)" in war_line(
+        campaign, war
+    )
+    # The save keeps the score from the attacker's side: Ragusa, defending, is at -56.
+    ragusa = Campaign({"player": "RAG", "date": "1532.1.1"}, parse(WORLD), Localisation(NAMES))
+    assert war_score(ragusa, war_reports(ragusa)[0])[0] == -56
+
+    class Live:  # the probe mod's monthly reading
+        date = "1532.2.1"
+
+        def against(self, campaign, leader, wars):
+            return (61.0, "exact") if leader == "RAG" else None
+
+    assert war_score(campaign, war, Live()) == (61.0, "the probe mod on 1532.2.1, exact")
+    briefing = summarize(campaign, live_war_score=Live())
+    assert "war score +61 against Ragusa (the probe mod on 1532.2.1, exact)" in briefing
+    text = render_war_check(campaign, check_war(campaign, "RAG"), live=Live())
+    assert "**Already at war** with Ragusa in Conquista austríaco de Ragusa: war score +61" in text

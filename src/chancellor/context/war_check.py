@@ -16,6 +16,7 @@ from typing import Any, Literal
 
 from chancellor.context.campaign import Campaign, Grievance, Truce, as_list, count_regiments
 from chancellor.context.summarizer import _find_person
+from chancellor.context.wars import war_reports, war_score
 from chancellor.live.casus_belli import CasusBelliLookup, describe_against
 from chancellor.save.parser import get_all
 
@@ -409,6 +410,7 @@ def render_war_check(
     check: WarCheck,
     casus_belli: CasusBelliLookup | None = None,
     qualities: dict[str, Any] | None = None,
+    live: Any = None,
 ) -> str:
     """Render a :class:`WarCheck` as Markdown.
 
@@ -419,6 +421,7 @@ def render_war_check(
             the attacker. ``None`` leaves casus belli out, as before the mod.
         qualities: Each participant's military quality (D-092), to weigh the balance by
             what a regiment is worth; ``None`` without the game files.
+        live: The probe mod's war score, for a war already being fought (D-102).
     """
     lines = [
         f"# War check: {campaign.label(check.attacker)} vs {campaign.label(check.target)}, "
@@ -430,13 +433,23 @@ def render_war_check(
     ]
     if check.truce:
         lines += [f"**{_truce_warning(campaign, check)}**", ""]
+    for war in war_reports(campaign, check.attacker):  # already fighting it (D-102)
+        if check.target in war.their_side:
+            score, source = war_score(campaign, war, live)
+            scored = (
+                f"war score {score:+g} ({source})" if score is not None else "war score unknown"
+            )
+            lines += [
+                f"**Already at war** with {campaign.name(check.target)} in {war.name}: "
+                f"{scored}; get_war_plan says what to do in it.",
+                "",
+            ]
     lookup = casus_belli if check.attacker == campaign.player else None
     player_attacks = lookup is not None
     if lookup is not None and lookup.data is not None:
         lines += [
             f"**Casus belli:** {describe_against(campaign, lookup.data, check.target)} "
-            f"(the probe mod's check on {lookup.data.date}; a subject's casus belli can be "
-            "used by its overlord).",
+            f"({lookup.data.origin}; a subject's casus belli can be used by its overlord).",
             "",
         ]
     elif lookup is not None:

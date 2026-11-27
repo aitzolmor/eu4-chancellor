@@ -50,7 +50,8 @@ the chat agent as a tool (D-009).
 - [x] `chancellor war-check <name>`: who would defend the target (allies, guarantors,
   overlord, subjects, Emperor, coalitions), combined strength of each side, shared allies
 - [x] War check: truces, with an estimated end date (D-017)
-- [ ] War check: casus belli available
+- [x] War check: casus belli without the probe mod (D-101), from each type's conditions
+  in `common/cb_types` checked against the save
 - [x] War check: AI willingness to answer calls to arms (D-095), scored from the wiki's
   factors the save holds (trust, attitudes, defensive war, truces, other wars, war
   exhaustion, debt, the caller's ruler's diplomacy)
@@ -76,7 +77,8 @@ Goal: the assistant knows the game's content and can cross it with the campaign 
   (`decisions` 10.3 s → 6.2 s; other commands 4–5 s, now dominated by the save scan)
 - [x] Evaluate mission triggers to tell "available" from "completable now" (D-054)
 - [x] Index events from `events/` (D-072: `get_event`, options with hidden effects)
-- [ ] Index idea groups from `common/ideas` for idea-group advice
+- [x] Index idea groups from `common/ideas` for idea-group advice (D-103):
+  `get_idea_groups`, and a recommendation for an empty slot
 - [x] `chancellor missions [<country>]`: mission tree with completion status from the save
 - [x] Readable trigger/effect descriptions (`context.script`), localised names and tooltips
 - [x] Resolve modifier effects (`common/event_modifiers`, triggered modifiers) so rewards show
@@ -376,8 +378,9 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
   power and the best general, from the game files; the war check's balance, the
   autonomous mode's war and battle odds, the war plan's battle advice and the war room
   weigh regiments by it
-- [ ] Military quality: government reforms, estate privileges, age abilities, religion,
-  unit pips and generals' traits; check discipline and morale against the game's screen
+- [x] Military quality (D-104): government reforms, estate privileges, age abilities,
+  religion, the best general's trait, unit pips and damage taken
+- [ ] Military quality: check discipline and morale against the game's screen
 - [x] War plan (D-097): marching days (map positions and terrain), fort levels against
   the closest army's artillery with the siege's length simulated from the game's dice,
   and supply limits against the army's size
@@ -455,7 +458,8 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
 - [x] The live war score in get_wars and the recommendations (D-063): monthly from the
   probe mod, the quarterly score otherwise; a peace to ask for or to seek
 - [x] Casus belli in the war check and the targets (D-051), from the probe mod's log
-- [ ] War score in the war check and the briefing, once a session at war confirms it
+- [x] War score in the war check and the briefing (D-102): the probe mod's monthly
+  reading or the quarterly check, turned round for a defender
 
 - [x] Start the panel like any game (D-089): `chancellor shortcut` puts «EU4 Chancellor»
   on the Desktop and in Start, opening the panel without a console

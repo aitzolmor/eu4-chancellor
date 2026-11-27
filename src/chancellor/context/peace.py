@@ -24,7 +24,7 @@ from typing import Any
 
 from chancellor.context.campaign import Campaign, as_list
 from chancellor.context.war_check import COALITION_AE, NEAR_COALITION_AE
-from chancellor.context.wars import WarReport, development
+from chancellor.context.wars import WarReport, development, war_score
 
 PROVINCE_COST = 0.8  # war score per development, as the 1.37 peace screen shows it
 RELEASE_SUBJECT = 0.4  # share of the subject's province costs
@@ -220,16 +220,7 @@ def peace_options(
         wars: How many wars the country is in (the exact live score needs one).
     """
     tag = tag or campaign.player
-    score, source = None, "unknown"
-    leader = war.their_side[0] if war.their_side else None
-    reading = live.against(campaign, leader, wars) if live is not None and leader else None
-    if reading is not None:
-        score, how = reading
-        source = f"the probe mod on {live.date}, {how}"
-    elif war.quarterly_score is not None:
-        score, source = war.quarterly_score, "the game's last quarterly check"
-    if score is not None and war.side == "defender":
-        score = -score  # the save keeps it from the attacker's side (an assumption)
+    score, source = war_score(campaign, war, live, wars)
     controllers = campaign.province_controllers
     ours = set(war.our_side)
     # Claims and cores of the country and its subjects count: the peace screen showed no

@@ -55,6 +55,7 @@ class _Context:
     power_rules: PowerRules | None = None
     development: tuple[DevelopmentRules, GameRules] | None = None
     coring: CoringRules | None = None
+    live_war_score: Any = None
 
     @property
     def date(self) -> str:
@@ -99,6 +100,7 @@ def summarize(
     power_rules: PowerRules | None = None,
     development: tuple[DevelopmentRules, GameRules] | None = None,
     coring: CoringRules | None = None,
+    live_war_score: Any = None,
 ) -> str:
     """Produce a briefing of a country and its surroundings.
 
@@ -113,6 +115,8 @@ def summarize(
             monarch power section also says what developing its provinces costs (D-031).
         coring: Core creation rules; with ``development``, the monarch power section
             also says what coring the country's uncored provinces costs (D-033).
+        live_war_score: The probe mod's war score (``live.war_score.LiveWarScore``), for
+            the player's wars (D-102).
 
     Returns:
         Markdown briefing.
@@ -132,6 +136,7 @@ def summarize(
         power_rules=power_rules,
         development=development,
         coring=coring,
+        live_war_score=live_war_score if tag == campaign.player else None,
     )
 
     sections = [
@@ -568,7 +573,8 @@ def _elector_preferences(ctx: _Context, electors: list[str]) -> str | None:
 
 def _wars(ctx: _Context) -> str:
     lines = []
-    states = {report.name: report for report in war_reports(ctx.campaign, ctx.tag)}
+    reports = war_reports(ctx.campaign, ctx.tag)
+    states = {report.name: report for report in reports}
     for war in ctx.campaign.wars_of(ctx.tag):
         attackers = as_list(war.get("attackers"))
         defenders = as_list(war.get("defenders"))
@@ -588,7 +594,8 @@ def _wars(ctx: _Context) -> str:
             f"  - Defenders: {_tags(ctx, defenders)}"
         )
         if name in states:
-            lines.append(f"  - State: {war_line(ctx.campaign, states[name])}")
+            state = war_line(ctx.campaign, states[name], ctx.live_war_score, len(reports))
+            lines.append(f"  - State: {state}")
     body = "\n".join(lines) if lines else "At peace."
     return f"## Wars\n\n{body}"
 

@@ -130,3 +130,37 @@ def test_the_rules_are_read_from_the_game_files(tmp_path: Path):
         {"land_morale": 0.25},
         {"siege_ability": 0.2},
     )
+
+
+def test_reforms_privileges_ages_religion_traits_and_unit_pips_count():
+    world = WORLD.replace(
+        "army_tradition=40.0",
+        'army_tradition=40.0 religion=catholic active_age_ability="ab_drill" '
+        'government={ reform_stack={ reforms={ "drill_reform" } } } '
+        'estate={ type="estate_nobles" granted_privileges={ { estate_nobles_officers 1440.1.1 } } } '
+        'sub_unit={ infantry="musket" cavalry="knight" artillery="cannon" }',
+    ).replace(
+        "fire=2 shock=3 maneuver=1 siege=0 id={ id=7",
+        "fire=2 shock=3 maneuver=1 siege=0 personality=frontline id={ id=7",
+    )
+    c = Campaign({"player": "POR", "date": "1450.1.1"}, parse(world), Localisation())
+    rules = MilitaryRules(
+        tech_morale=[2.0],
+        reforms={"drill_reform": {"discipline": 0.05}},
+        privileges={"estate_nobles_officers": {"land_morale": 0.1}},
+        age_abilities={"ab_drill": {"siege_ability": 0.1}},
+        religions={"catholic": {"infantry_power": 0.05}},
+        personalities={"frontline": {"morale_damage_received": -0.1}},
+        unit_pips={"musket": 10, "knight": 8, "cannon": 4},
+    )
+    q = military_quality(c, "POR", rules)
+    assert q.discipline == pytest.approx(1.05) and q.morale == pytest.approx(2.0 * 1.1)
+    assert q.siege_ability == pytest.approx(0.1) and q.stats["infantry_power"] == pytest.approx(
+        0.05
+    )
+    assert ("Duarte's trait", -0.1) in q.sources["morale_damage_received"]
+    assert q.unit_pips == {"infantry": 10, "cavalry": 8, "artillery": 4}
+    assert "unit pips 10/8/4 (inf/cav/art)" in describe(q)
+    plain = military_quality(c, "POR", MilitaryRules(tech_morale=[2.0]))
+    # Pips (+17%), discipline, morale, infantry power and less morale damage taken.
+    assert q.strength > plain.strength * 1.3

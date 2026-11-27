@@ -2653,3 +2653,82 @@ also advance the current step, never one against a later step, and to mark done 
 `set_roadmap` a step no measure shows. The diary notes each new current step (kind
 `roadmap`), once.
 
+## D-101 — Casus belli read from the save without the probe mod
+
+**Date:** 2026-11-27 · **Status:** Accepted (complete only with the probe mod)
+
+The save does not list casus belli, so without the probe mod (D-051) `check_war` and the
+expansion targets said "unknown". But most types say in `common/cb_types` when they
+apply: `prerequisites_self` about the attacker and `prerequisites` about it against
+`FROM`, the target. `game.cb_types` reads them (types only events, missions or
+diplomatic actions grant, `is_triggered_only`, are left out: fabricated claims among
+them), and `context.casus_belli` checks them with the condition evaluator, `FROM`
+replaced by the target's tag, for the player and for each subject (types valid for
+subjects). A type counts only when every condition holds; one with a condition the
+evaluator cannot read is not listed, so the probe mod's check stays the complete one and
+is used whenever it speaks for the save.
+
+The evaluator learned the triggers the types ask most: `claim` and `core_claim` (a claim
+or core on any of the target's provinces), `is_neighbor_of` (the save's `neighbours`),
+`truce_with`, `is_rival`, `has_matching_religion`, `trade_embargo_by`,
+`is_revolutionary`, `is_native_tribe`, `is_migratory_tribe`, `is_emperor_of_china`,
+`is_excommunicated`; and `hre_size` is counted once per evaluator (asked of every
+country, it took the targets table from 2 to 34 seconds).
+
+On the 1535 save: Humiliate rival against Poland and Hungary's Conquest; Conquest and
+Humiliate against France; Conquest against the Ottomans, with Albania's Reconquest and
+Hungary's Conquest; nothing against Venice.
+
+## D-102 — The war score in the briefing and the war check
+
+**Date:** 2026-11-27 · **Status:** Accepted
+
+`wars.war_score` gives our side's score against the enemy leader: the probe mod's
+monthly reading when it has one (D-063), else the save's quarterly check, turned round
+for a defender (the save keeps it from the attacker's side). The peace options use it,
+the briefing's war lines show it ("war score +61 against Ragusa (the probe mod...)"), and
+`check_war` against a country already at war with the player says so with the score and
+points to `get_war_plan`.
+
+## D-103 — Which idea group to take next
+
+**Date:** 2026-11-27 · **Status:** Accepted (a heuristic, weighed by the model with the
+player's goals)
+
+`game.ideas` indexes the 25 basic groups of `common/ideas` (`category` ADM, DIP or MIL):
+trigger, seven ideas and bonus. `context.ideas` sorts every modifier into a theme
+(army, expansion, administration, economy, trade, diplomacy, espionage, navy,
+colonisation, religion) and weighs the themes by what the save shows: at war, the army;
+countries at 35+ AE or overextension, expansion; overextension, administration; loans,
+the economy; two or more subjects, diplomacy; religious unity below 90%, religion. A
+group's fit sums its modifiers' theme weights. Groups taken, or whose trigger fails, are
+left out.
+
+`get_idea_groups` lists the slots, the groups taken, the power at hand and the six best
+fits with what each gives (the modifiers' names in the game's language); a recommendation
+names the best fit when a slot is empty. The tool says it does not know the player's
+plans: the model weighs it with their goals and the wiki.
+
+On the 1535 save (both slots taken), Austria's best fits are aristocratic, espionage,
+influence, innovative and administrative ideas, from overextension, 47 countries at 35+
+AE and six subjects.
+
+## D-104 — Military quality from reforms, privileges, ages, religion, traits and pips
+
+**Date:** 2026-11-27 · **Status:** Accepted (estimates; not yet checked against the game's
+military screen)
+
+D-092 left these out. `game.military_rules` now also reads government reforms
+(`modifiers`), estate privileges (`benefits`), age abilities (`modifier`), religions (the
+`country` block), generals' traits (`common/leader_personalities`) and each unit type's
+pips (offensive and defensive morale, fire and shock). `context.military` adds the
+country's reforms, granted privileges, active age abilities (`active_age_ability`),
+religion and its best general's trait (`personality`) to the sums, and the strength per
+regiment now multiplies by 2% per pip of the country's current unit types (`sub_unit`,
+weighted 60/25/15) and by the damage its regiments take (fire, shock and morale damage
+received). Morale damage is a stat now too. The cache format is 11.
+
+On the 1559 save Austria's units have 10/8/4 pips against Poland's 11/9/4; none of the
+two countries' reforms, privileges or age abilities touch discipline, morale or unit
+power. Not counted: terrain, rivers, and the enemy's units (pips matter against them).
+

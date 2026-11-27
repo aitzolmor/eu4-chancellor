@@ -94,6 +94,10 @@ flowchart LR
 | `context.military` | Military quality per country: discipline, morale, tactics, siege ability, damage, unit power and the best general, summed from ideas, policies, advisors, modifiers, army tradition, professionalism and technology; one strength factor per regiment (D-092) | 6 |
 | `game.military_rules` | What raises an army's quality, from `technologies/mil.txt`, `ideas`, `policies`, `advisortypes` and `static_modifiers` (cached; D-092) | 6 |
 | `context.war_room` | The panel's War tab: each side's forces (regiments by category, men, ships by kind), the score, the peace the score covers, the plan's advice and the sieges with the closest army (D-091) | 6 |
+| `context.casus_belli` | Casus belli read from the save when the probe mod is not running: each type's conditions checked with `FROM` the target (D-101) | 6 |
+| `game.cb_types` | Casus belli types and their conditions from `common/cb_types` (cached; D-101) | 6 |
+| `context.ideas` | Which idea group to take: the groups' modifiers by theme, weighed by what the save shows (war, AE, overextension, debt, subjects, religious unity) (D-103) | 6 |
+| `game.ideas` | The basic idea groups from `common/ideas`: category, trigger, ideas and bonus (cached; D-103) | 6 |
 | `context.estates` | A country's estates (loyalty, land, privileges granted and grantable) and its forts (mothballed, inland), for `get_estates` and `get_budget` (D-096) | 6 |
 | `game.estates` | Each estate's privileges and what they give, from `common/estates` and `common/estate_privileges` (cached; D-096) | 6 |
 | `game.positions` | Each province's city on the map, from `map/positions.txt`, for marching days (cached; D-097) | 6 |

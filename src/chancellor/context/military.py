@@ -14,8 +14,10 @@ military technology level; the rest is summed here from the game files
 * **the best general**: the leader with the most pips.
 
 :attr:`Quality.strength` folds them into one factor per regiment, so two sides compare
-as ``regiments × strength``. It is an estimate: government reforms, estate privileges,
-age abilities, religion, terrain, unit pips and generals' traits are not counted.
+as ``regiments × strength``. Since D-104 the sums include the country's government
+reforms, its estates' privileges, its age abilities and its religion, the best general's
+trait, and the strength weighs the pips of the country's current unit types and the
+damage its regiments take. Terrain, rivers and the enemy's units are not counted.
 """
 
 from __future__ import annotations
@@ -32,6 +34,9 @@ from chancellor.save.parser import get_all
 # A regiment's weight in an army by kind, for the unit power bonuses.
 UNIT_SHARES = {"infantry_power": 0.6, "cavalry_power": 0.25, "artillery_power": 0.15}
 GENERAL_PIP = 0.03  # strength per fire or shock pip of the best general (an estimate)
+UNIT_PIP = 0.02  # strength per pip of the country's unit types (an estimate; D-104)
+_UNIT_KINDS = {"infantry": "infantry_power", "cavalry": "cavalry_power",
+               "artillery": "artillery_power"}  # fmt: skip
 
 
 @dataclass
@@ -43,6 +48,7 @@ class General:
     shock: int = 0
     maneuver: int = 0
     siege: int = 0
+    trait: str = ""
 
     @property
     def pips(self) -> int:
@@ -79,6 +85,7 @@ class Quality:
     mil_tech: int = 0
     general: General | None = None
     sources: dict[str, list[tuple[str, float]]] = field(default_factory=dict)
+    unit_pips: dict[str, int] = field(default_factory=dict)
 
     @property
     def strength(self) -> float:
@@ -92,7 +99,18 @@ class Quality:
         general = 1 + GENERAL_PIP * (
             (self.general.fire + self.general.shock) if self.general else 0
         )
-        return self.discipline * max(self.morale, 0.1) * damage * units * general
+        pips = 1 + UNIT_PIP * sum(
+            self.unit_pips.get(kind, 0) * UNIT_SHARES[stat] for kind, stat in _UNIT_KINDS.items()
+        )
+        taken = (
+            self.stats.get("fire_damage_received", 0)
+            + self.stats.get("shock_damage_received", 0)
+            + self.stats.get("morale_damage_received", 0)
+        )
+        resilience = 1 - taken / 4  # less damage taken is worth more (received is negative)
+        return (
+            self.discipline * max(self.morale, 0.1) * damage * units * general * pips * resilience
+        )
 
 
 def military_quality(
@@ -155,6 +173,35 @@ def military_quality(
                     add(campaign.text(name), dict(effects))
     add(f"army tradition {tradition:.0f}", rules.tradition, tradition / 100)
     add(f"professionalism {professionalism:.0%}", rules.professionalism, professionalism)
+    # Reforms, privileges, age abilities and religion (D-104).
+    reforms = ((country.get("government") or {}).get("reform_stack") or {}).get("reforms")
+    for reform in as_list(reforms):
+        if str(reform) in rules.reforms:
+            add(f"reform {campaign.loc.get(str(reform), '') or reform}", rules.reforms[str(reform)])
+    for estate in get_all(country, "estate"):
+        for item in as_list(estate.get("granted_privileges") if isinstance(estate, dict) else None):
+            key = str(item[0]) if isinstance(item, list) and item else str(item)
+            if key in rules.privileges:
+                add(f"privilege {key}", rules.privileges[key])
+    for ability in get_all(country, "active_age_ability"):
+        if isinstance(ability, str) and ability in rules.age_abilities:
+            add(
+                f"age ability {campaign.loc.get(ability, '') or ability}",
+                rules.age_abilities[ability],
+            )
+    religion = country.get("religion")
+    if isinstance(religion, str) and religion in rules.religions:
+        add(f"religion {campaign.loc.get(religion, '') or religion}", rules.religions[religion])
+    general = best_general(country)
+    if general is not None and general.trait in rules.personalities:
+        add(f"{general.name}'s trait", rules.personalities[general.trait])
+    units = country.get("sub_unit") or {}
+    if isinstance(units, dict):
+        quality.unit_pips = {
+            kind: rules.unit_pips[str(units[kind])]
+            for kind in _UNIT_KINDS
+            if str(units.get(kind)) in rules.unit_pips
+        }
 
     base_morale = sum(rules.tech_morale[: level + 1])
     base_tactics = sum(rules.tech_tactics[: level + 1])
@@ -163,7 +210,7 @@ def military_quality(
     quality.tactics = (base_tactics + totals.get("military_tactics", 0.0)) * quality.discipline
     quality.siege_ability = totals.get("siege_ability", 0.0)
     quality.stats = totals
-    quality.general = best_general(country)
+    quality.general = general
     return quality
 
 
@@ -177,6 +224,7 @@ def best_general(country: dict[str, Any]) -> General | None:
         general = General(
             str(record.get("name", "?")),
             *(int(record.get(k, 0) or 0) for k in ("fire", "shock", "maneuver", "siege")),
+            trait=str(record.get("personality") or ""),
         )
         if best is None or general.pips > best.pips:
             best = general
@@ -208,6 +256,9 @@ def describe(quality: Quality) -> str:
     ):
         if quality.stats.get(stat):
             parts.append(f"{label} {quality.stats[stat]:+.0%}")
+    if quality.unit_pips:
+        pips = "/".join(str(quality.unit_pips.get(k, 0)) for k in _UNIT_KINDS)
+        parts.append(f"unit pips {pips} (inf/cav/art)")
     if quality.general:
         g = quality.general
         parts.append(f"best general {g.name} ({g.fire}/{g.shock}/{g.maneuver}/{g.siege})")

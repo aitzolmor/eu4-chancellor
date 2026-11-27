@@ -530,8 +530,8 @@ def render_targets(
     if cb:
         lines += [
             "",
-            f"Casus belli are the probe mod's check on {cb.date}: yours and your subjects' "
-            "(an overlord can use a subject's); ? means the mod did not check that country.",
+            f"Casus belli are {cb.origin}: yours and your subjects' (an overlord can use a "
+            "subject's); ? means that country was not checked.",
         ]
     elif lookup is not None:
         lines += ["", f"Casus belli unknown: {lookup.reason}"]

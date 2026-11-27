@@ -10,7 +10,7 @@ prompt (a few thousand tokens), never raw save data.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from chancellor.context.campaign import Campaign, as_list, count_regiments, land_armies
@@ -56,6 +56,8 @@ class _Context:
     development: tuple[DevelopmentRules, GameRules] | None = None
     coring: CoringRules | None = None
     live_war_score: Any = None
+    power_effects: list[tuple[str, dict[str, float]]] | None = None
+    coring_options: dict[str, Any] = field(default_factory=dict)
 
     @property
     def date(self) -> str:
@@ -93,7 +95,45 @@ def summarize_save(raw: RawSave, loc: Localisation | None = None, tag: str | Non
     return summarize(Campaign.from_raw(raw, loc), tag)
 
 
-def summarize(
+@dataclass
+class BriefingSection:
+    """One section of a briefing: a stable key and its Markdown."""
+
+    key: str
+    markdown: str
+
+
+@dataclass
+class Briefing:
+    """A country's briefing as sections (D-107), rendered to Markdown by :meth:`render`.
+
+    Attributes:
+        tag: The country.
+        name: Its name.
+        date: The save's date.
+        sections: The sections with something to say, in order.
+    """
+
+    tag: str
+    name: str
+    date: str
+    sections: list[BriefingSection]
+
+    def render(self) -> str:
+        """The whole briefing in Markdown."""
+        return "\n\n".join(s.markdown for s in self.sections) + "\n"
+
+    def section(self, key: str) -> str | None:
+        """One section's Markdown, or ``None`` when the briefing has none of that key."""
+        return next((s.markdown for s in self.sections if s.key == key), None)
+
+
+def summarize(*args: Any, **kwargs: Any) -> str:
+    """The briefing in Markdown: :func:`briefing` rendered (same arguments)."""
+    return briefing(*args, **kwargs).render()
+
+
+def briefing(
     campaign: Campaign,
     tag: str | None = None,
     reforms: ImperialReformLibrary | None = None,
@@ -101,6 +141,8 @@ def summarize(
     development: tuple[DevelopmentRules, GameRules] | None = None,
     coring: CoringRules | None = None,
     live_war_score: Any = None,
+    power_effects: list[tuple[str, dict[str, float]]] | None = None,
+    coring_options: dict[str, Any] | None = None,
 ) -> str:
     """Produce a briefing of a country and its surroundings.
 
@@ -117,9 +159,11 @@ def summarize(
             also says what coring the country's uncored provinces costs (D-033).
         live_war_score: The probe mod's war score (``live.war_score.LiveWarScore``), for
             the player's wars (D-102).
+        power_effects: The country's modifiers by source, for technology costs (D-105).
+        coring_options: What else coring costs depend on (``coring_costs``' keywords).
 
     Returns:
-        Markdown briefing.
+        The briefing, section by section.
 
     Raises:
         KeyError: If the country is not in the save.
@@ -137,27 +181,34 @@ def summarize(
         development=development,
         coring=coring,
         live_war_score=live_war_score if tag == campaign.player else None,
+        power_effects=power_effects,
+        coring_options=coring_options or {},
     )
 
     sections = [
-        _header(ctx),
-        _relation_to_player(ctx),
-        _government(ctx),
-        _economy(ctx),
-        _military(ctx),
-        _territory(ctx),
-        _progress(ctx),
-        _power(ctx),
-        _estates(ctx),
-        _diplomacy(ctx),
-        _aggressive_expansion(ctx),
-        _empire(ctx),
-        _celestial(ctx),
-        _japan(ctx),
-        _wars(ctx),
-        _key_countries(ctx),
+        ("header", _header(ctx)),
+        ("relation_to_player", _relation_to_player(ctx)),
+        ("government", _government(ctx)),
+        ("economy", _economy(ctx)),
+        ("military", _military(ctx)),
+        ("territory", _territory(ctx)),
+        ("progress", _progress(ctx)),
+        ("monarch_power", _power(ctx)),
+        ("estates", _estates(ctx)),
+        ("diplomacy", _diplomacy(ctx)),
+        ("aggressive_expansion", _aggressive_expansion(ctx)),
+        ("empire", _empire(ctx)),
+        ("celestial_empire", _celestial(ctx)),
+        ("japan", _japan(ctx)),
+        ("wars", _wars(ctx)),
+        ("key_countries", _key_countries(ctx)),
     ]
-    return "\n\n".join(s for s in sections if s) + "\n"
+    return Briefing(
+        tag,
+        campaign.name(tag),
+        campaign.date,
+        [BriefingSection(key, text) for key, text in sections if text],
+    )
 
 
 # --- sections --------------------------------------------------------------------------
@@ -315,13 +366,17 @@ def _power(ctx: _Context) -> str | None:
     """What the country's monarch points buy, when the game's cost rules are known."""
     if ctx.power_rules is None:
         return None
-    text = render_power(power_report(ctx.campaign, ctx.power_rules, ctx.tag))
+    text = render_power(power_report(ctx.campaign, ctx.power_rules, ctx.tag, ctx.power_effects))
     if ctx.development is not None:
         rules, geography = ctx.development
         costs = development_costs(ctx.campaign, rules, geography, ctx.tag)
         lines = [render_development(costs, ctx.country.get("capital"))]
         if ctx.coring is not None:
-            lines.append(render_coring(coring_costs(ctx.campaign, ctx.coring, geography, ctx.tag)))
+            lines.append(
+                render_coring(
+                    coring_costs(ctx.campaign, ctx.coring, geography, ctx.tag, **ctx.coring_options)
+                )
+            )
         line = "\n".join(item for item in lines if item)
         if line:
             # Before the closing note in italics.

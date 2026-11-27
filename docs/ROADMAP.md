@@ -18,7 +18,8 @@ Goal: know exactly where every piece of data we need lives in a `.eu4` file.
 - [ ] Map advisors and province internals (ledger category indices: done, D-052)
 - [x] Document findings in [SAVE_FORMAT.md](SAVE_FORMAT.md)
 - [x] Decide parsing strategy (own parser vs. existing library) — D-003, D-008
-- [ ] Trim small fixtures from a real save into `tests/fixtures/`
+- [x] Trim small fixtures from a real save into `tests/fixtures/` (D-107):
+  `chancellor trim-save`; `austria_1535_trimmed.txt` (Austria and Poland, 132 KB)
 
 ## Phase 1 — Summary to clipboard (MVP) ✅
 
@@ -58,8 +59,9 @@ the chat agent as a tool (D-009).
 - [ ] Calls to arms: diplomatic reputation, the AI's view of the war's odds and distance;
   check the scores against the declare-war window's answers
 - [x] `chancellor world`: great powers, rankings, alliance networks, major wars, unions, HRE
-- [ ] Structured return types (dataclasses) shared by CLI rendering and agent tools
-  (done for `war-check` and `world`; briefings still render directly to Markdown)
+- [x] Structured return types (dataclasses) shared by CLI rendering and agent tools
+  (D-107): briefings are a `Briefing` of keyed sections; `--json` prints the structured
+  result of `summary`, `country`, `war-check` and `world`
 - [x] Run from any folder: `chancellor setup` finds the game and the player's folder
   and writes `~/.eu4-chancellor/config.env` (D-047)
 
@@ -121,7 +123,8 @@ own context with the Phase 2–3 tools. See [VISION.md](VISION.md) for the comfo
 - [x] Docking: follow a screen appearing or dropping while the app runs, remember the
   icon's place, let the player choose the overlay side, and move the rarely used
   actions into a menu (D-027; docking over Miracast verified 2026-11-14)
-- [ ] Docking: dock automatically at start
+- [x] Docking: dock automatically at start (D-106), once Claude Desktop is open;
+  `CHANCELLOR_AUTO_DOCK=0` turns it off
 - [x] Quick questions (copy the prompt and bring Claude Desktop forward) and a
   system-wide hotkey, `Ctrl+Shift+Space` by default (D-026); verified live on two
   screens with EU4 running as administrator. Sending them to the API tab comes with
@@ -152,11 +155,11 @@ own context with the Phase 2–3 tools. See [VISION.md](VISION.md) for the comfo
   - [x] Coring cost per uncored province (D-033), in the briefing; matches the game's
     tooltips (Friaul 61 in 37 months, Treviso 102); administrative efficiency now
     multiplies after the sum (D-035)
-  - [ ] Coring: permanent claims (-25%; the save lists only `claims`, so every claim
-    counts as temporary, -10%) and the higher cost of provinces whose core belongs to a
-    country with `enemy_core_creation` ideas
-  - [ ] Technology cost changes from idea bonuses, policies, reforms and estate
-    privileges
+  - [x] Coring (D-105): permanent claims (-25%) from the completed missions'
+    `add_permanent_claim`, and the higher cost of provinces whose core belongs to a
+    country with `enemy_core_creation`
+  - [x] Technology cost changes from ideas, policies, reforms and estate privileges
+    (D-105)
   - [x] The player's context kept per campaign (D-039): goals, wants and limits,
     decisions and notes, and what the player says about themselves, read at the start of
     a chat (`get_player_context`) and recorded as the player states them
@@ -182,8 +185,9 @@ own context with the Phase 2–3 tools. See [VISION.md](VISION.md) for the comfo
     save* in the panel; verified in Claude Desktop (2026-11-17)
   - [x] A fired watch is noticed outside the page (D-042): a red dot on the floating
     icon (one screen) and a flashing taskbar button for the docked panel (two screens)
-  - [ ] Watches (the dot and the flash were verified live on 2026-11-16): a Windows
-    notification only if those prove not enough; more metrics as requests show (an ally declaring war, a ruler or heir
+  - [x] Watches: a Windows notification when one fires, and when the autonomous mode
+    stops (D-106); `CHANCELLOR_NOTIFICATIONS=0` turns them off
+  - [ ] Watches: more metrics as requests show (an ally declaring war, a ruler or heir
     dying); "or" between conditions if a request needs it
   - [x] Strategy knowledge: the wiki as a searchable source (`search_wiki`, D-032), from
     the player's own `Special:Export` files. Retrieval checked on 2026-11-16 with 12
@@ -198,8 +202,8 @@ own context with the Phase 2–3 tools. See [VISION.md](VISION.md) for the comfo
   - [x] Briefing: idea slots chosen and free, and the administrative technology that
     unlocks the next with the year its penalty ends (D-037); the model had to recall the
     thresholds or search the wiki for them
-  - [ ] Administrative efficiency from absolutism (+0.3% a point, up to 30%) and from
-    government reforms, for AE and coring; only technology is counted
+  - [x] Administrative efficiency from absolutism (30% at 100), reforms, ideas and
+    policies, for AE and coring (D-105)
 
 ### Play-test findings (2026-11-13, Austria 1475 save, through the MCP tools)
 
@@ -463,9 +467,9 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
 
 - [x] Start the panel like any game (D-089): `chancellor shortcut` puts «EU4 Chancellor»
   on the Desktop and in Start, opening the panel without a console
-- [ ] The shortcut's icon shows blank on the user's Desktop, although Windows loads the
-  `.ico` at every size and large sizes are PNG; try the icon in another folder, or an
-  `.exe` launcher carrying the icon (set aside on 2026-11-27)
+- [ ] The shortcut's icon shows blank on the user's Desktop (D-106: PNG only at 256 now,
+  and a new file name when the icon changes, so Explorer's cache cannot keep the blank
+  one); check on the Desktop
 
 ## Ideas / later
 

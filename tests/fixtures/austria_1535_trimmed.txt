@@ -1,0 +1,8823 @@
+EU4txt
+date=1535.8.2
+save_game="Austria1535_05_04.eu4"
+player="HAB"
+displayed_country_name="Austria"
+savegame_version={
+	first=1
+	second=37
+	third=0
+	forth=0
+	name="Inca"
+}
+savegame_versions={
+	"1.37.0.0"
+}
+dlc_enabled={
+	"Conquest of Paradise"
+	"Wealth of Nations"
+	"Res Publica"
+	"Art of War"
+	"El Dorado"
+	"Common Sense"
+	"The Cossacks"
+	"Mare Nostrum"
+	"Rights of Man"
+	"Mandate of Heaven"
+	"Third Rome"
+	"Cradle of Civilization"
+	"Rule Britannia"
+	"Dharma"
+	"Golden Century"
+	"Emperor"
+	"Leviathan"
+	"Origins"
+	"Lions of the North"
+	"Domination"
+	"King of Kings"
+	"Winds of Change"
+}
+mods_enabled_names={
+	{
+		filename="mod/chancellor_probe.mod"
+		name="Chancellor probe"
+	}
+ 
+}
+multi_player=no
+not_observer=yes
+campaign_id="0e7b66ce-84cd-4f51-8f0d-f881c7b61578"
+campaign_length=6545
+campaign_stats={
+{
+		id=0
+		comparison=1
+		key="game_country"
+		selector="HAB"
+		localization="Austria"
+	}
+{
+		id=1
+		comparison=2
+		key="longest_reign"
+		localization="Ladislaus Postumus"
+		value=54.000
+	}
+{
+		id=2
+		comparison=2
+		key="wars_won"
+		value=32.000
+	}
+{
+		id=3
+		comparison=2
+		key="wars_lost"
+	}
+{
+		id=4
+		comparison=2
+		key="army_kills"
+		value=236553.000
+		sample_count=91
+	}
+{
+		id=5
+		comparison=2
+		key="army_losses"
+		value=269843.000
+		sample_value=112.000
+		sample_count=91
+	}
+{
+		id=6
+		comparison=2
+		key="navy_kills"
+		value=1.000
+		sample_count=91
+	}
+{
+		id=7
+		comparison=2
+		key="navy_losses"
+		sample_count=91
+	}
+{
+		id=8
+		comparison=2
+		key="countries_removed"
+		value=7.000
+	}
+{
+		id=9
+		comparison=2
+		key="provs_taken"
+		value=44.000
+	}
+{
+		id=10
+		comparison=2
+		key="provs_lost"
+		value=5.000
+	}
+{
+		id=11
+		comparison=0
+		key="leader_count"
+		value=16.000
+	}
+{
+		id=12
+		comparison=0
+		key="best_leader"
+		localization="§GClemens Buseck§! ( 3£military_view_icon_fire£ / 5£military_view_icon_shock£ / 3£military_view_icon_maneuver£ / 2£military_view_icon_siege£)"
+		value=21.000
+	}
+{
+		id=13
+		comparison=1
+		key="religion"
+		selector="catholic"
+		localization="católico"
+	}
+{
+		id=14
+		comparison=2
+		key="best_prov"
+		localization="Viena"
+		value=32.000
+	}
+{
+		id=15
+		comparison=2
+		key="disasters"
+	}
+}
+checksum="88b956fa6d8cb7d9ca80e43ce2494b80"
+players_countries={
+
+	"Player"
+	"HAB"
+
+}
+speed=4
+multiplayer_random_seed=80191569
+multiplayer_random_count=654977
+current_age=age_of_reformation
+start_date=1444.11.11
+total_military_power=21160.45828
+average_military_power=56.42789
+hre_leagues_status=0
+hre_religion_status=0
+last_pending_event_id=60320
+achievement_ok=no
+checksum=b5a42d57c53711c9346d1c2af3a0b854
+countries={
+HAB={
+human=yes
+pillaged_capital_state={
+			TUR=1
+			AAC=1
+			BAD=1
+			FER=1
+		}
+was_player=yes
+has_set_government_name=yes
+government_rank=3
+government_name="austrian_monarchy"
+trade_mission=1.461
+continent={
+			1 0 0 0 0 0 0 
+		}
+institutions={
+			1 1 1 0 0 0 0 0 
+		}
+first_province_with_institutions={
+			72 134 94 0 0 0 0 0 
+		}
+last_focus_move=1528.5.5
+last_sent_alliance_offer=1525.10.8
+last_sent_peace_offer_date=1533.7.2
+history={
+			government=monarchy
+			add_government_reform="austrian_archduchy_reform"
+			government_rank=1
+			primary_culture=austrian
+			religion=catholic
+			technology_group=western
+			capital=134
+			historical_friend="HUN"
+			historical_rival="TUR"
+			historical_rival="FRA"
+			national_focus=ADM
+			set_estate_privilege="estate_nobles_habsburg_disunity"
+			add_accepted_culture=slovene
+			1395.8.29={
+				monarch={
+					id={
+						id=3662
+						type=48
+					}
+
+					name="Albrecht IV"
+					country="HAB"
+					DIP=1
+					ADM=1
+					MIL=3
+					culture=austrian
+					religion=catholic
+					dynasty="von Habsburg"
+					birth_date=1.1.1
+				}
+			}
+			1397.8.10={
+				heir={
+					id={
+						id=3663
+						type=48
+					}
+
+					name="Albrecht"
+					country="HAB"
+					DIP=1
+					ADM=1
+					MIL=3
+					culture=austrian
+					religion=catholic
+					dynasty="von Habsburg"
+					birth_date=1397.8.10
+					death_date=1439.10.27
+					monarch_name="Albrecht V"
+					claim=95.000
+				}
+			}
+			1404.9.14={
+				monarch={
+					id={
+						id=3664
+						type=48
+					}
+
+					name="Albrecht V"
+					country="HAB"
+					DIP=1
+					ADM=1
+					MIL=3
+					culture=austrian
+					religion=catholic
+					dynasty="von Habsburg"
+					birth_date=1397.8.10
+				}
+			}
+			1439.10.27={
+				monarch={
+					id={
+						id=3665
+						type=48
+					}
+
+					name="Friedrich III"
+					country="HAB"
+					DIP=5
+					ADM=2
+					MIL=1
+					culture=austrian
+					religion=catholic
+					personalities={
+						careful_personality=yes
+						zealot_personality=yes
+					}
+					has_declared_war={
+						date=1447.1.3
+						war="Guerra de unificación austríaco-bohemio"
+					}
+					ruler_flags={
+						widow_widower=1456.11.18
+					}
+					dynasty="von Habsburg"
+					birth_date=1415.9.21
+				}
+			}
+			1440.2.22={
+				heir={
+					id={
+						id=3666
+						type=48
+					}
+
+					name="Ladislaus Postumus"
+					country="HAB"
+					DIP=3
+					ADM=3
+					MIL=2
+					culture=austrian
+					religion=catholic
+					personalities={
+						industrious_personality=yes
+						secretive_personality=yes
+						architectural_visionary_personality=yes
+					}
+					has_declared_war={
+						date=1511.4.4
+						war=" Conquista austríaco de Istria"
+					}
+					ruler_flags={
+						widow_widower=1511.6.23
+						culture_question=1498.9.3
+						asked_foreign_in_laws_for_help=1498.12.12
+					}
+					dynasty="von Habsburg"
+					birth_date=1440.2.22
+					succeeded=yes
+					death_date=1457.11.24
+					monarch_name="Ladislaus Postumus"
+					claim=100.000
+				}
+				set_country_flag="hab_ladislaus_postumus_heir"
+			}
+			1444.11.12={
+				capital=134
+				changed_country_name_from="Austria"
+				changed_country_adjective_from="austríaco"
+				changed_country_mapcolor_from={
+					220 220 220 
+				}
+			}
+			1445.1.1={
+				queen={
+					id={
+						id=12868
+						type=48
+					}
+
+					name="Eleonora"
+					country="HAB"
+					DIP=4
+					ADM=5
+					MIL=2
+					female=yes
+					culture=saxon
+					religion=catholic
+					personalities={
+						silver_tongue_personality=yes
+					}
+					ruler_flags={
+						consort_has_impressed_with_dip_personality=1456.8.24
+					}
+					dynasty="von Wettin"
+					birth_date=1416.10.29
+					monarch_name="Eleonora"
+					country_of_origin=SAX
+				}
+			}
+			1445.5.2={
+				leader={
+					name="Franz Stefan von Kapfenberg"
+					type=general
+					fire=1
+					shock=1
+					personality=frontline_holder_personality
+					activation=1445.5.2
+					birth_date=1425.10.25
+					id={
+						id=4317
+						type=49
+					}
+
+				}
+			}
+			1446.7.15={
+				leader={
+					name="Leopold Johann Casper"
+					type=general
+					fire=2
+					shock=4
+					personality=cruel_tactician_personality
+					activation=1446.7.15
+					birth_date=1407.3.22
+					id={
+						id=4476
+						type=49
+					}
+
+				}
+			}
+			1449.12.6={
+				national_focus=none
+			}
+			1454.3.18={
+				leader={
+					name="Franz Stefan von Ihering"
+					type=general
+					siege=1
+					maneuver=2
+					fire=2
+					personality=master_of_arms_personality
+					activation=1454.3.18
+					birth_date=1432.8.23
+					id={
+						id=5731
+						type=49
+					}
+
+				}
+			}
+			1456.11.18={
+				monarch_heir={
+					id={
+						id=3666
+						type=48
+					}
+
+					name="Ladislaus Postumus"
+					country="HAB"
+					DIP=3
+					ADM=3
+					MIL=2
+					culture=austrian
+					religion=catholic
+					personalities={
+						industrious_personality=yes
+						secretive_personality=yes
+						architectural_visionary_personality=yes
+					}
+					has_declared_war={
+						date=1511.4.4
+						war=" Conquista austríaco de Istria"
+					}
+					ruler_flags={
+						widow_widower=1511.6.23
+						culture_question=1498.9.3
+						asked_foreign_in_laws_for_help=1498.12.12
+					}
+					dynasty="von Habsburg"
+					birth_date=1440.2.22
+					succeeded=yes
+					death_date=1457.11.24
+					monarch_name="Ladislaus Postumus"
+					claim=100.000
+				}
+			}
+			1458.11.29={
+				leader={
+					name="Georg von Schönbrunn"
+					type=general
+					siege=2
+					maneuver=1
+					fire=2
+					shock=1
+					personality=strict_drillmaster_personality
+					activation=1458.11.29
+					birth_date=1428.8.22
+					id={
+						id=6467
+						type=49
+					}
+
+				}
+			}
+			1463.5.18={
+				heir={
+					id={
+						id=13823
+						type=48
+					}
+
+					name="Maximilian I"
+					country="HAB"
+					DIP=4
+					ADM=3
+					MIL=5
+					culture=austrian
+					religion=catholic
+					personalities={
+						kind_hearted_personality=yes
+						infertile_personality=yes
+					}
+					has_declared_war={
+						date=1520.10.15
+						war=" Conquista austríaco de Alto Güeldres"
+					}
+					ruler_flags={
+						helped_spouses_family=1522.6.15
+					}
+					dynasty="von Habsburg"
+					birth_date=1463.5.18
+					succeeded=yes
+					monarch_name="Maximilian I"
+					claim=100.000
+				}
+				queen={
+					id={
+						id=13824
+						type=48
+					}
+
+					name="Walburga"
+					country="HAB"
+					DIP=1
+					ADM=2
+					MIL=0
+					female=yes
+					culture=austrian
+					religion=catholic
+					personalities={
+						infertile_personality=yes
+					}
+					dynasty="von Rohr"
+					birth_date=1431.9.30
+					monarch_name="Walburga"
+					country_of_origin=HAB
+				}
+			}
+			1467.10.18={
+				grand_banquets=yes
+			}
+			1469.1.2={
+				decision="de_heretico_comburendo_act"
+			}
+			1469.6.8={
+				national_focus=MIL
+			}
+			1472.1.10={
+				leader={
+					name="Ladislav Erlmayr"
+					type=general
+					fire=2
+					shock=2
+					personality=battlefield_medic_personality
+					activation=1472.1.10
+					birth_date=1435.11.28
+					id={
+						id=8569
+						type=49
+					}
+
+				}
+			}
+			1480.3.1={
+				leader={
+					name="Ernst Mittelbach"
+					type=general
+					siege=1
+					maneuver=1
+					shock=4
+					activation=1480.3.1
+					birth_date=1453.4.13
+					id={
+						id=10106
+						type=49
+					}
+
+				}
+			}
+			1482.7.12={
+				foreign_embassies=yes
+			}
+			1486.10.29={
+				leader={
+					name="Franz Stefan von Kapfenberg"
+					type=general
+					maneuver=1
+					fire=2
+					shock=4
+					personality=battlefield_medic_personality
+					activation=1486.10.29
+					birth_date=1460.12.15
+					id={
+						id=11310
+						type=49
+					}
+
+				}
+			}
+			1491.2.1={
+				leader={
+					name="Johann Frantsits"
+					type=general
+					maneuver=1
+					shock=4
+					activation=1491.2.1
+					birth_date=1468.1.18
+					id={
+						id=11997
+						type=49
+					}
+
+				}
+			}
+			1494.1.6={
+				leader={
+					name="Michael von Neippberg"
+					type=general
+					siege=1
+					fire=2
+					shock=2
+					personality=cruel_tactician_personality
+					activation=1494.1.6
+					birth_date=1472.8.6
+					id={
+						id=12495
+						type=49
+					}
+
+				}
+			}
+			1496.1.1={
+				cabinet=yes
+			}
+			1503.10.1={
+				leader={
+					name="Alfred von Habsburg"
+					type=general
+					siege=2
+					fire=2
+					shock=1
+					activation=1503.10.1
+					birth_date=1482.9.3
+					id={
+						id=14284
+						type=49
+					}
+
+				}
+			}
+			1505.2.6={
+				bayonet_leaders=yes
+			}
+			1509.12.1={
+				trade_port=108
+			}
+			1511.6.23={
+				monarch_heir={
+					id={
+						id=13823
+						type=48
+					}
+
+					name="Maximilian I"
+					country="HAB"
+					DIP=4
+					ADM=3
+					MIL=5
+					culture=austrian
+					religion=catholic
+					personalities={
+						kind_hearted_personality=yes
+						infertile_personality=yes
+					}
+					has_declared_war={
+						date=1520.10.15
+						war=" Conquista austríaco de Alto Güeldres"
+					}
+					ruler_flags={
+						helped_spouses_family=1522.6.15
+					}
+					dynasty="von Habsburg"
+					birth_date=1463.5.18
+					succeeded=yes
+					monarch_name="Maximilian I"
+					claim=100.000
+				}
+				heir={
+					id={
+						id=15517
+						type=48
+					}
+
+					name="Ferdinand I"
+					country="HAB"
+					DIP=3
+					ADM=0
+					MIL=1
+					culture=austrian
+					religion=catholic
+					personalities={
+						industrious_personality=yes
+					}
+					has_declared_war={
+						date=1532.10.5
+						war=" Conquista austríaco de 's-Hertogenbosch"
+					}
+					dynasty="von Habsburg"
+					birth_date=1511.6.23
+					succeeded=yes
+					monarch_name="Ferdinand I"
+					claim=100.000
+				}
+				queen={
+					id={
+						id=15518
+						type=48
+					}
+
+					name="Maria Theresia"
+					country="HAB"
+					DIP=3
+					ADM=0
+					MIL=1
+					female=yes
+					regency={
+					}
+					culture=austrian
+					religion=catholic
+					personalities={
+						secretive_personality=yes
+						scholar_personality=yes
+					}
+					has_declared_war={
+						date=1524.3.12
+						war="Reconquista austríaco de La Haya"
+					}
+					ruler_flags={
+						consort_has_impressed_with_dip_personality=1519.12.7
+					}
+					dynasty="von Eggendorf"
+					birth_date=1485.10.20
+					succeeded=yes
+					monarch_name="Maria Theresia"
+					country_of_origin=HAB
+				}
+			}
+			1514.11.17={
+				leader={
+					name="Leopold Wilhelm Stichsenstein"
+					type=general
+					siege=1
+					maneuver=2
+					fire=1
+					shock=2
+					activation=1514.11.17
+					birth_date=1497.8.28
+					id={
+						id=16450
+						type=49
+					}
+
+				}
+			}
+			1517.9.1={
+				national_conscripts=yes
+			}
+			1520.9.15={
+				superior_firepower=yes
+			}
+			1522.10.7={
+				monarch_consort={
+					id={
+						id=15518
+						type=48
+					}
+
+					name="Maria Theresia"
+					country="HAB"
+					DIP=3
+					ADM=0
+					MIL=1
+					female=yes
+					regency={
+					}
+					culture=austrian
+					religion=catholic
+					personalities={
+						secretive_personality=yes
+						scholar_personality=yes
+					}
+					has_declared_war={
+						date=1524.3.12
+						war="Reconquista austríaco de La Haya"
+					}
+					ruler_flags={
+						consort_has_impressed_with_dip_personality=1519.12.7
+					}
+					dynasty="von Eggendorf"
+					birth_date=1485.10.20
+					succeeded=yes
+					monarch_name="Maria Theresia"
+					country_of_origin=HAB
+				}
+			}
+			1523.9.2={
+				leader={
+					name="Franz Steiger"
+					type=general
+					siege=1
+					maneuver=1
+					fire=6
+					shock=2
+					country="HAB"
+					activation=1523.9.2
+					birth_date=1490.10.23
+					id={
+						id=18358
+						type=49
+					}
+
+				}
+				leader={
+					name="Benno Freystadt"
+					type=general
+					maneuver=3
+					fire=4
+					shock=4
+					activation=1523.9.2
+					birth_date=1492.1.8
+					id={
+						id=18359
+						type=49
+					}
+
+				}
+			}
+			1525.3.1={
+				glorious_arms=yes
+			}
+			1526.6.23={
+				monarch_heir={
+					id={
+						id=15517
+						type=48
+					}
+
+					name="Ferdinand I"
+					country="HAB"
+					DIP=3
+					ADM=0
+					MIL=1
+					culture=austrian
+					religion=catholic
+					personalities={
+						industrious_personality=yes
+					}
+					has_declared_war={
+						date=1532.10.5
+						war=" Conquista austríaco de 's-Hertogenbosch"
+					}
+					dynasty="von Habsburg"
+					birth_date=1511.6.23
+					succeeded=yes
+					monarch_name="Ferdinand I"
+					claim=100.000
+				}
+			}
+			1526.7.12={
+				queen={
+					id={
+						id=15993
+						type=48
+					}
+
+					name="Jakoba"
+					country="HAB"
+					DIP=1
+					ADM=3
+					MIL=0
+					female=yes
+					culture=dutch
+					religion=catholic
+					personalities={
+						babbling_buffoon_personality=yes
+					}
+					dynasty="van Oranje"
+					birth_date=1509.11.3
+					monarch_name="Jakoba"
+					country_of_origin=HOL
+				}
+			}
+			1526.7.16={
+				heir={
+					id={
+						id=15994
+						type=48
+					}
+
+					name="Ferdinand"
+					country="HAB"
+					DIP=3
+					ADM=3
+					MIL=4
+					culture=austrian
+					religion=catholic
+					dynasty="von Habsburg"
+					birth_date=1526.7.16
+					monarch_name="Ferdinand II"
+					claim=86.577
+				}
+			}
+			1526.12.1={
+				benign_diplomats=yes
+			}
+			1527.1.12={
+				leader={
+					name="Franz Karl Seyssel"
+					type=general
+					siege=1
+					fire=3
+					shock=4
+					country="HAB"
+					activation=1527.1.12
+					birth_date=1494.9.3
+					id={
+						id=19065
+						type=49
+					}
+
+				}
+			}
+			1528.5.5={
+				national_focus=none
+			}
+			1528.9.17={
+				leader={
+					name="Clemens Buseck"
+					type=general
+					siege=2
+					maneuver=3
+					fire=3
+					shock=5
+					country="HAB"
+					activation=1528.9.17
+					birth_date=1501.4.11
+					id={
+						id=19558
+						type=49
+					}
+
+				}
+			}
+			1528.12.18={
+				leader={
+					name="Maximilian Ketterer"
+					type=general
+					maneuver=3
+					fire=6
+					shock=1
+					country="HAB"
+					activation=1528.12.18
+					birth_date=1490.12.14
+					id={
+						id=19606
+						type=49
+					}
+
+				}
+			}
+			1531.3.1={
+				engineer_corps=yes
+			}
+		}
+flags={
+			hab_ladislaus_postumus_heir=1444.11.11
+			recent_estate_agenda=1524.6.1
+			generate_grand_captain=1444.12.1
+			epic_to_monarch=1454.12.12
+			hab_hre_branch=1445.1.1
+			had_living_of_the_land=1521.9.8
+			generate_army_reformer=1449.12.21
+			hab_diplomat_grants_ae_impact=1479.8.12
+			HAB_had_event_6=1459.3.2
+			became_great_power_flag=1460.8.1
+			no_integrate_penalty=1508.5.9
+			has_competent_doctors=1514.4.1
+			recent_land_seizure=1519.4.2
+			feudal_de_jure_law=1520.12.2
+			received_byzantines=1521.10.18
+			bible_translated=1528.9.22
+		}
+hidden_flags={
+			installed_union=1460.7.18
+			has_won_war=1533.7.2
+			killed_tenkey=1521.3.24
+			conquered_province=1532.1.14
+			has_stolen_map=1520.9.15
+			have_diploannexed=1524.6.1
+		}
+ignore_decision="usurp_the_electorate"
+ignore_decision="state_firearm_regiments"
+ignore_decision="act_of_uniformity"
+capital=134
+original_capital=134
+trade_port=108
+base_tax=311.000
+development=566.900
+raw_development=651.000
+capped_development=649.000
+realm_development=866.281
+used_governing_capacity=555.540
+isolationism=2
+initialized_rivals=yes
+recalculate_strategy=no
+colors={
+			revolutionary_colors={
+				5 0 5 
+			}
+			color={
+				220 220 220 
+			}
+			map_color={
+				220 220 220 
+			}
+			country_color={
+				220 220 220 
+			}
+		}
+dirty_colony=yes
+primary_culture=austrian
+dominant_culture=austrian
+accepted_culture=slovene
+graphical_culture="westerngfx"
+religion=catholic
+dominant_religion=catholic
+technology_group=western
+unit_type=western
+army_templates={
+{
+				name="Nombre del Modelo"
+				spread=3
+				infantry=2
+				cavalry=1
+			}
+{
+				name="norm"
+				spread=13
+				infantry=6
+				cavalry=3
+				artillery=4
+			}
+		}
+technology={
+			adm_tech=9
+			dip_tech=8
+			mil_tech=10
+		}
+estate={
+			type="estate_church"
+			loyalty=56.300
+			territory=12.365
+			influence_modifier={
+				value=5.000
+				desc="EST_VAL_DIET_SUMMONED"
+				date=1539.4.2
+			}
+			influence_modifier={
+				value=5.000
+				desc="EST_VAL_DIET_SUMMONED"
+				date=1544.6.1
+			}
+			influence_modifier={
+				value=-10.000
+				desc="EST_VAL_CHURCH_DECLINE"
+				date=1540.2.12
+			}
+			granted_privileges={
+				{
+estate_church_religious_diplomats 1479.8.12				}
+ {
+estate_church_development_of_temples 1492.2.2				}
+ 
+			}
+			num_of_estate_agendas_completed=7
+		}
+estate={
+			type="estate_nobles"
+			loyalty=61.304
+			territory=19.115
+			influence_modifier={
+				value=5.000
+				desc="EST_VAL_DIET_SUMMONED"
+				date=1539.4.2
+			}
+			influence_modifier={
+				value=5.000
+				desc="EST_VAL_DIET_SUMMONED"
+				date=1544.6.1
+			}
+			influence_modifier={
+				value=-10.000
+				desc="EST_VAL_BURGHERS_NO_SUMPTUARY_RESTRICTIONS"
+				date=1545.2.20
+			}
+			granted_privileges={
+				{
+estate_nobles_advisors 1455.3.14				}
+ {
+estate_nobles_strong_duchies 1460.7.18				}
+ {
+estate_nobles_better_integration 1518.5.9				}
+ {
+estate_nobles_habsburg_disunity 1444.11.11				}
+ 
+			}
+			num_of_estate_agendas_completed=1
+		}
+estate={
+			type="estate_burghers"
+			loyalty=64.184
+			territory=18.553
+			influence_modifier={
+				value=5.000
+				desc="EST_VAL_DIET_SUMMONED"
+				date=1539.4.2
+			}
+			influence_modifier={
+				value=5.000
+				desc="EST_VAL_DIET_SUMMONED"
+				date=1544.6.1
+			}
+			influence_modifier={
+				value=10.000
+				desc="EST_VAL_NOBILITY_NO_SUMPTUARY_RESTRICTIONS"
+				date=1545.2.20
+			}
+			active_influences={
+				0 1 4 
+			}
+			granted_privileges={
+				{
+estate_burghers_commercial_board_of_advice 1479.8.12				}
+ {
+estate_burghers_land_trade_rights 1512.9.3				}
+ {
+estate_burghers_control_over_monetary_policy 1533.10.20				}
+ {
+estate_burghers_economical_boost 1533.10.20				}
+ 
+			}
+			num_of_estate_agendas_completed=4
+		}
+active_agenda={
+			agenda="estate_burghers_increase_trade_power_in_X"
+			estate="estate_burghers"
+			scope={
+				country="HAB"
+				scope_is_valid=yes
+				seed=303142000
+				random=303142000
+				saved_event_target={
+					province=1308
+					name="agenda_trade_node"
+				}
+			}
+			expiry_date=1544.6.1
+		}
+interactions_last_used={
+{
+1 1524.6.1			}
+{
+2 1519.4.2			}
+		}
+rival={
+			country="TUR"
+			date=1444.12.1
+		}
+rival={
+			country="FRA"
+			date=1460.7.18
+		}
+rival={
+			country="POL"
+			date=1524.3.12
+		}
+highest_possible_fort=2
+highest_possible_fort_building="fort_15th"
+transfer_home_bonus=0.100
+enemy="TUR"
+enemy="FRA"
+enemy="GBR"
+enemy="POL"
+goldtype=2
+num_of_war_reparations=3
+their_spy_network="TUR"
+their_spy_network="GBR"
+their_spy_network="LIT"
+their_spy_network="POL"
+their_spy_network="FRA"
+their_spy_network="LOR"
+their_spy_network="SLZ"
+their_spy_network="LBV"
+effective_score_impact={
+			name=" Conquista austríaco de Ragusa"
+			value=1.000
+			date=1532.1.14
+		}
+force_converted="---"
+new_monarch=yes
+last_election=1444.11.11
+delayed_treasure=0.372
+current_power_projection=72.000
+great_power_score=1014.500
+power_projection={
+			target="FRA"
+			modifier="embargoing_rival"
+			current=1.713
+		}
+power_projection={
+			target="HAB"
+			modifier="has_rival"
+			current=15.000
+		}
+power_projection={
+			target="HUN"
+			modifier="forced_rival_into_union"
+			current=25.217
+		}
+power_projection={
+			target="HAB"
+			modifier="last_age_power_projection"
+			current=1.281
+		}
+power_projection={
+			target="TUR"
+			modifier="took_province_from_rival"
+			current=4.431
+		}
+power_projection={
+			target="HAB"
+			modifier="great_power_1"
+			current=25.000
+		}
+num_of_trade_embargos=1
+navy_strength=4.97998
+num_of_cities=56
+num_of_provinces_in_states=55
+num_of_provinces_in_territories=1
+num_of_allies=5
+num_of_royal_marriages=9
+num_of_subjects=6
+num_of_cardinals=3
+num_owned_home_cores=55
+num_of_heretic_provs=2
+total_war_worth=336
+non_overseas_development=643.000
+num_ships_protecting_trade=19
+num_of_controlled_cities=56
+num_of_ports=5
+num_of_non_cores=1
+num_of_core_ports=7
+num_of_total_ports=7
+num_subunits={
+			normal=118
+		}
+forts=12
+inland_sea_ratio=1.000
+average_unrest=-34.142
+average_effective_unrest=0.855
+average_autonomy=14.131
+average_autonomy_above_min=12.523
+average_home_autonomy=12.751
+friend_tags={
+			ALB HUN HAB MLO LAN HOL OPL GLG 
+		}
+num_of_leaders={
+			4 0 0 0 
+		}
+num_of_leaders_with_traits={
+			0 0 0 0 
+		}
+num_of_free_leaders={
+			0 0 0 0 
+		}
+border_provinces={
+			72 73 129 132 133 134 1768 1770 1863 1880 4738 4758 4759 4761 4754 94 192 4764 4766 189 111 1774 110 4751 108 4729 130 60 265 267 1763 1771 2967 2968 2970 4237 4724 4726 4778 263 264 4723 262 4533 2960 4527 258 1939 106 2746 137 
+		}
+neighbours={
+			MLO SWI KNZ MLH BAD WUR TTL MBZ LBV AUG UBV HUN SLZ FRA ALB RAG LOR TRI LIE BRG SAV ALS PAP MAN SAX PAL GLG BRA ANS THU POL LAN TUR 
+		}
+home_neighbours={
+			MLO SWI KNZ MLH BAD WUR TTL MBZ LBV AUG UBV HUN SLZ FRA ALB RAG LOR TRI LIE BRG SAV ALS PAP MAN SAX PAL GLG BRA ANS THU POL LAN 
+		}
+core_neighbours={
+			MLO SWI KNZ MLH BAD WUR TTL MBZ LBV AUG UBV HUN SLZ FRA ALB RAG LOR TRI LIE BRG SAV ALS PAP MAN SAX PAL GLG BRA ANS THU POL LAN 
+		}
+call_to_arms_friends={
+			ALB HUN BRA PAL SAX SPA MLO LAN HOL MAM GLG 
+		}
+subjects={
+			ALB HUN MLO LAN HOL GLG 
+		}
+allies={
+			BRA PAL SAX SPA MAM 
+		}
+extended_allies={
+			BRA PAL SAX SPA MAM 
+		}
+trade_embargoed_by={
+			FRA C02 
+		}
+trade_embargoes={
+			FRA 
+		}
+score_rating={
+			21.283 16.813 20.612 
+		}
+score_rank={
+			1 2 0 
+		}
+age_score={
+			685.106 122.376 0.000 0.000 
+		}
+vc_age_score={
+			0.000 0.000 0.000 0.000 
+		}
+score_place=5
+prestige=80.373
+stability=1.000
+treasury=128.974
+estimated_monthly_income=81.979
+inflation=4.931
+under_construction={
+			0 0 0 0 0 0 0 
+		}
+under_construction_queued={
+			0 0 0 0 0 0 0 
+		}
+total_count={
+			55 20 15 0 19 3 6 
+		}
+owned_provinces={
+			72 73 128 129 132 133 134 1768 1769 1770 1863 1880 4738 4758 4759 4761 4762 4754 94 192 4764 4766 189 111 1774 110 4751 108 4729 130 60 265 267 1763 1771 2967 2968 2970 4237 4724 4725 4726 4778 263 264 4723 262 4533 2960 4527 258 1939 266 106 2746 137 
+		}
+controlled_provinces={
+			72 73 128 129 132 133 134 1768 1769 1863 1880 4738 4758 4759 4761 4762 4754 94 4764 4766 189 111 1774 110 4751 1770 108 192 130 60 265 267 1763 1771 2967 2968 2970 4237 4724 4725 4726 4778 263 264 4723 262 4533 2960 4527 258 1939 106 266 4729 2746 137 
+		}
+core_provinces={
+			72 73 128 129 132 133 134 1768 1769 1770 1863 1880 4738 4758 4759 4761 4762 4754 94 189 4764 4766 192 4751 110 111 1774 108 4729 130 60 265 267 1763 1771 2967 2968 2970 4237 4724 4725 4726 4778 263 264 4723 262 4533 2960 4527 258 1939 266 106 137 
+		}
+claim_provinces={
+			4751 110 263 264 2966 4238 4723 131 1826 1828 4752 136 4753 139 140 1831 3002 4755 141 3000 4176 4239 4757 138 1766 1827 150 1765 2746 2750 4703 148 1853 3001 4702 4780 142 144 147 4699 4698 145 146 163 1773 4701 149 151 1764 4779 4705 143 4704 4706 159 152 4756 1767 4173 91 93 1866 90 1865 4769 96 97 98 4383 99 100 1931 4381 4382 92 1744 2974 95 4770 1742 186 
+		}
+update_opinion_cache=no
+needs_refresh=no
+cb={
+		}
+needs_rebel_unit_refresh=no
+land_maintenance=1.000
+naval_maintenance=1.000
+colonial_maintenance=1.000
+missionary_maintenance=1.000
+army_tradition=46.542
+navy_tradition=14.821
+last_war_ended=1533.7.2
+loan_size=6
+estimated_loan=56.420
+religious_unity=0.982
+devotion=0.000
+meritocracy=0.000
+papal_influence=98.278
+root_out_corruption_slider=0.100
+legitimacy=90.239
+mercantilism=17.000
+splendor=93.000
+army_professionalism=0.36743
+max_historic_army_professionalism=0.36743
+active_idea_groups={
+			HAB_ideas=3
+			diplomatic_ideas=4
+			offensive_ideas=5
+		}
+advisor={
+			id=38598
+			type=51
+		}
+advisor={
+			id=29886
+			type=51
+		}
+advisor={
+			id=38916
+			type=51
+		}
+government={
+			government="monarchy"
+			reform_stack={
+				reforms={
+					"monarchy_mechanic"
+					"austrian_archduchy_reform"
+					"grant_military_command_reform"
+					"representation_of_the_crown_reform"
+					"maintain_clergy_balance_of_power_reform"
+					"sustained_discipline_reform"
+				}
+				history={
+					"austrian_archduchy_reform"
+					"grant_military_command_reform"
+					"representation_of_the_crown_reform"
+					"maintain_clergy_balance_of_power_reform"
+					"sustained_discipline_reform"
+				}
+			}
+		}
+merchants={
+			envoy={
+				action=2
+				name="Rudolf Hagedorn"
+				type=1
+				id=0
+			}
+			envoy={
+				action=2
+				name="Bruno von Stauffenberg"
+				type=1
+				id=1
+			}
+		}
+missionaries={
+			envoy={
+				name="Karl Joseph Zakrzewsky"
+				type=2
+				id=0
+			}
+		}
+diplomats={
+			envoy={
+				action=2
+				name="Joachim von Laudon"
+				type=3
+				id=0
+			}
+			envoy={
+				action=2
+				name="Leopold Meinl"
+				type=3
+				id=1
+			}
+			envoy={
+				action=2
+				name="Jörg Arenberg"
+				type=3
+				id=2
+			}
+			envoy={
+				name="Ladislav Casper"
+				type=3
+				id=3
+			}
+			envoy={
+				name="Siegfried Stichsenstein"
+				type=3
+				id=4
+			}
+			envoy={
+				name="Franz Stefan Frantsits"
+				type=3
+				id=5
+			}
+			envoy={
+				name="Johann Leopold Sauerzapff"
+				type=3
+				id=6
+			}
+		}
+modifier={
+			modifier="de_heretico_comburendo"
+			date=-1.1.1
+		}
+modifier={
+			modifier="pap_higher_curia_contribution_hidden_modifier"
+			date=1540.5.12
+			hidden=yes
+		}
+modifier={
+			modifier="byzantine_influx"
+			date=1551.10.18
+		}
+modifier={
+			modifier="recent_exiled_advisor_timer"
+			date=1538.12.7
+			hidden=yes
+		}
+manpower=78.113
+max_manpower=77.658
+sailors=3282.144
+max_sailors=3756.000
+sub_unit={
+			infantry="italian_condotta"
+			cavalry="schwarze_reiter"
+			artillery="culverin"
+			heavy_ship="early_carrack"
+			light_ship="barque"
+			galley="galley"
+			transport="cog"
+		}
+overextension_percentage=0.064
+mercenary_company={
+			id={
+				id=443
+				type=59
+			}
+
+			tag="merc_schwarze_garde"
+			modifier=1.000
+			leader={
+				name="HermannLukas von Nostitz"
+				type=general
+				mercenary=yes
+				siege=2
+				maneuver=1
+				fire=2
+				shock=1
+				activation=1498.5.3
+				birth_date=1482.5.3
+				id={
+					id=13230
+					type=49
+				}
+
+			}
+		}
+mercenary_company={
+			id={
+				id=444
+				type=59
+			}
+
+			tag="merc_doppelsoeldner"
+			modifier=1.000
+			leader={
+				name="Gunther von Katzenelnbogen"
+				type=general
+				mercenary=yes
+				maneuver=2
+				fire=2
+				activation=1524.9.4
+				birth_date=1508.9.4
+				id={
+					id=18519
+					type=49
+				}
+
+			}
+		}
+mercenary_company={
+			id={
+				id=445
+				type=59
+			}
+
+			tag="merc_reislaufer"
+			modifier=1.000
+			leader={
+				name="Otto von der Marck"
+				type=general
+				mercenary=yes
+				siege=1
+				maneuver=6
+				fire=2
+				shock=3
+				activation=1506.2.26
+				birth_date=1490.2.26
+				id={
+					id=14735
+					type=49
+				}
+
+			}
+		}
+mercenary_company={
+			id={
+				id=446
+				type=59
+			}
+
+			tag="merc_flemish_company"
+			modifier=1.000
+			leader={
+				name="Balthasar van Oranje"
+				type=general
+				mercenary=yes
+				maneuver=3
+				shock=1
+				activation=1499.8.6
+				birth_date=1483.8.6
+				id={
+					id=13459
+					type=49
+				}
+
+			}
+		}
+mercenary_company={
+			id={
+				id=447
+				type=59
+			}
+
+			tag="merc_crabats"
+			modifier=1.000
+			leader={
+				name="Márton Kemény"
+				type=general
+				mercenary=yes
+				siege=1
+				fire=3
+				shock=3
+				activation=1522.11.9
+				birth_date=1506.11.9
+				id={
+					id=18192
+					type=49
+				}
+
+			}
+		}
+mercenary_company={
+			id={
+				id=448
+				type=59
+			}
+
+			tag="merc_free_swiss_guard"
+			modifier=1.000
+			leader={
+				name="Engelbert von Meissen"
+				type=general
+				mercenary=yes
+				siege=1
+				maneuver=1
+				fire=4
+				activation=1534.4.30
+				birth_date=1518.4.30
+				id={
+					id=20636
+					type=49
+				}
+
+			}
+		}
+mercenary_company={
+			id={
+				id=449
+				type=59
+			}
+
+			tag="merc__local_free_company"
+			modifier=1.000
+		}
+mercenary_company={
+			id={
+				id=450
+				type=59
+			}
+
+			tag="merc__local_grand_company"
+			modifier=1.000
+		}
+mercenary_company={
+			id={
+				id=451
+				type=59
+			}
+
+			tag="merc__local_independent_army"
+			modifier=1.000
+		}
+mercenary_company={
+			id={
+				id=3158
+				type=59
+			}
+
+			tag="merc_levends"
+			modifier=1.000
+			leader={
+				name="Zoran Branovic"
+				type=general
+				mercenary=yes
+				siege=4
+				maneuver=1
+				fire=2
+				shock=3
+				activation=1525.2.9
+				birth_date=1509.2.9
+				id={
+					id=18601
+					type=49
+				}
+
+			}
+		}
+mercenary_company={
+			id={
+				id=3159
+				type=59
+			}
+
+			tag="merc_stratioti"
+			modifier=1.000
+			leader={
+				name="Gjon Trpimirovic"
+				type=general
+				mercenary=yes
+				maneuver=2
+				fire=4
+				activation=1533.9.28
+				birth_date=1517.9.28
+				id={
+					id=20504
+					type=49
+				}
+
+			}
+		}
+mercenary_company={
+			id={
+				id=3160
+				type=59
+			}
+
+			tag="merc_morlachs"
+			modifier=1.000
+			leader={
+				name="Karlo Frankopan"
+				type=general
+				mercenary=yes
+				siege=1
+				maneuver=2
+				shock=1
+				activation=1533.2.26
+				birth_date=1517.2.26
+				id={
+					id=20370
+					type=49
+				}
+
+			}
+		}
+mercenary_company={
+			id={
+				id=3373
+				type=59
+			}
+
+			tag="wandering_knights_of_rhodes"
+			modifier=1.000
+			leader={
+				name="Eudoxios Manikophagos"
+				type=general
+				mercenary=yes
+				siege=2
+				maneuver=1
+				fire=2
+				shock=5
+				activation=1500.8.1
+				birth_date=1484.8.1
+				id={
+					id=13659
+					type=49
+				}
+
+			}
+		}
+mercenary_company={
+			id={
+				id=3648
+				type=59
+			}
+
+			tag="merc_lithuanian_company"
+			modifier=1.000
+			leader={
+				name="Gintaras Tyzenhaus"
+				type=general
+				mercenary=yes
+				maneuver=3
+				shock=1
+				activation=1523.9.1
+				birth_date=1507.9.1
+				id={
+					id=18353
+					type=49
+				}
+
+			}
+		}
+mercenary_company={
+			id={
+				id=3649
+				type=59
+			}
+
+			tag="merc_independent_cossack_host"
+			modifier=1.000
+			leader={
+				name="Bretislaus Lukisky"
+				type=general
+				mercenary=yes
+				maneuver=2
+				fire=2
+				shock=2
+				activation=1523.9.1
+				birth_date=1507.9.1
+				id={
+					id=18354
+					type=49
+				}
+
+			}
+		}
+mercenary_company={
+			id={
+				id=3702
+				type=59
+			}
+
+			tag="merc_gascon_musket_company"
+			modifier=1.000
+			leader={
+				name="Bérenger de La Croix"
+				type=general
+				mercenary=yes
+				maneuver=1
+				fire=2
+				shock=2
+				activation=1527.12.1
+				birth_date=1511.12.1
+				id={
+					id=19277
+					type=49
+				}
+
+			}
+		}
+mercenary_company={
+			id={
+				id=3703
+				type=59
+			}
+
+			tag="merc_tyrolean_guard"
+			modifier=1.000
+			leader={
+				name="Gunther von Thurn und Taxis"
+				type=general
+				mercenary=yes
+				siege=1
+				maneuver=2
+				fire=4
+				shock=4
+				activation=1527.12.1
+				birth_date=1511.12.1
+				id={
+					id=19278
+					type=49
+				}
+
+			}
+		}
+navy={
+			id={
+				id=154
+				type=54
+			}
+
+			name="Adriatik Flotte"
+			previous=1308
+			previous_war=1308
+			location=130
+			ship={
+				id={
+					id=988
+					type=55
+				}
+
+				name="Plus Ultra"
+				home=134
+				type="galley"
+				morale=3.091
+			}
+			ship={
+				id={
+					id=989
+					type=55
+				}
+
+				name="Emenentius"
+				home=134
+				type="galley"
+				morale=3.091
+			}
+			ship={
+				id={
+					id=990
+					type=55
+				}
+
+				name="Trabant"
+				home=134
+				type="galley"
+				morale=3.091
+			}
+			ship={
+				id={
+					id=992
+					type=55
+				}
+
+				name="Tiger"
+				home=134
+				type="cog"
+				morale=3.091
+			}
+			ship={
+				id={
+					id=993
+					type=55
+				}
+
+				name="Kaiserin Maria Theresia"
+				home=134
+				type="cog"
+				morale=3.091
+			}
+			ship={
+				id={
+					id=994
+					type=55
+				}
+
+				name="Lacroma"
+				home=134
+				type="cog"
+				morale=3.091
+			}
+			ship={
+				id={
+					id=995
+					type=55
+				}
+
+				name="Novara"
+				home=134
+				type="cog"
+				morale=3.091
+			}
+			ship={
+				id={
+					id=996
+					type=55
+				}
+
+				name="Traisen"
+				home=134
+				type="cog"
+				morale=3.091
+			}
+			ship={
+				id={
+					id=997
+					type=55
+				}
+
+				name="Fortitas"
+				home=134
+				type="cog"
+				morale=3.091
+			}
+			movement_progress_last_updated=1535.8.2
+			graphical_culture="westerngfx"
+			last_at_sea=1535.8.2
+			active_fraction_last_month=0.000
+		}
+army={
+			id={
+				id=10466
+				type=54
+			}
+
+			name="K.u.K Armee"
+			leader={
+				id=19606
+				type=49
+			}
+
+			previous=129
+			previous_war=129
+			location=130
+			regiment={
+				id={
+					id=13083
+					type=55
+				}
+
+				name="2 º Regimiento de Ob der Enns"
+				home=133
+				type="italian_condotta"
+				morale=4.107
+				drill=32.751
+			}
+			regiment={
+				id={
+					id=6939
+					type=55
+				}
+
+				name="2 º Regimiento de Steiamoak"
+				home=132
+				type="italian_condotta"
+				morale=4.107
+				drill=30.789
+			}
+			regiment={
+				id={
+					id=16169
+					type=55
+				}
+
+				name="4 º Regimiento de Weanawoid"
+				home=4762
+				type="schwarze_reiter"
+				morale=4.107
+				drill=36.800
+			}
+			regiment={
+				id={
+					id=15183
+					type=55
+				}
+
+				name="2 º Regimiento de Ostmark"
+				home=1770
+				type="italian_condotta"
+				morale=4.107
+				drill=35.906
+			}
+			regiment={
+				id={
+					id=975
+					type=55
+				}
+
+				name="1 º Regimiento de Viena"
+				home=134
+				type="italian_condotta"
+				morale=4.107
+				drill=34.507
+			}
+			regiment={
+				id={
+					id=976
+					type=55
+				}
+
+				name="1 º Regimiento de Ostmark"
+				home=1770
+				type="italian_condotta"
+				morale=4.107
+				drill=34.187
+			}
+			regiment={
+				id={
+					id=977
+					type=55
+				}
+
+				name="1 º Regimiento de Graz"
+				home=1863
+				type="italian_condotta"
+				morale=4.107
+				drill=29.467
+			}
+			regiment={
+				id={
+					id=970
+					type=55
+				}
+
+				name="1 º Regimiento de Carintia"
+				home=128
+				type="schwarze_reiter"
+				morale=4.107
+				drill=37.004
+			}
+			regiment={
+				id={
+					id=971
+					type=55
+				}
+
+				name="1 º Regimiento de Carniola"
+				home=129
+				type="schwarze_reiter"
+				morale=4.107
+				drill=37.616
+			}
+			regiment={
+				id={
+					id=17991
+					type=55
+				}
+
+				name="3 º Regimiento de Gorizia"
+				home=1769
+				type="culverin"
+				morale=4.107
+				drill=39.049
+				last_target={
+					id=37121
+					type=55
+				}
+
+			}
+			regiment={
+				id={
+					id=21197
+					type=55
+				}
+
+				name="1 º Regimiento de Salzbad"
+				home=4764
+				type="italian_condotta"
+				morale=4.107
+				drill=33.078
+			}
+			regiment={
+				id={
+					id=21230
+					type=55
+				}
+
+				name="2 º Regimiento de Salzbad"
+				home=4764
+				type="italian_condotta"
+				morale=4.107
+				drill=29.609
+				last_target={
+					id=37119
+					type=55
+				}
+
+			}
+			regiment={
+				id={
+					id=8827
+					type=55
+				}
+
+				name="5 º Regimiento de Graz"
+				home=1863
+				type="schwarze_reiter"
+				morale=4.107
+				drill=31.703
+			}
+			regiment={
+				id={
+					id=985
+					type=55
+				}
+
+				name="1 º Regimiento de Carintia"
+				home=128
+				type="italian_condotta"
+				morale=4.107
+				drill=29.129
+			}
+			regiment={
+				id={
+					id=978
+					type=55
+				}
+
+				name="1 º Regimiento de Triest"
+				home=4738
+				type="italian_condotta"
+				morale=4.107
+				drill=31.427
+				last_target={
+					id=37119
+					type=55
+				}
+
+			}
+			regiment={
+				id={
+					id=979
+					type=55
+				}
+
+				name="1 º Regimiento de Lianz"
+				home=1768
+				type="italian_condotta"
+				morale=4.107
+				drill=29.836
+				last_target={
+					id=37121
+					type=55
+				}
+
+			}
+			regiment={
+				id={
+					id=8828
+					type=55
+				}
+
+				name="2 º Regimiento de Tirol"
+				home=73
+				type="schwarze_reiter"
+				morale=4.107
+				drill=32.970
+			}
+			regiment={
+				id={
+					id=974
+					type=55
+				}
+
+				name="1 º Regimiento de Ob der Enns"
+				home=133
+				type="schwarze_reiter"
+				morale=4.107
+				drill=32.970
+			}
+			regiment={
+				id={
+					id=8803
+					type=55
+				}
+
+				name="2 º Regimiento de Lianz"
+				home=1768
+				type="italian_condotta"
+				morale=4.107
+				drill=26.492
+				last_target={
+					id=37121
+					type=55
+				}
+
+			}
+			regiment={
+				id={
+					id=17994
+					type=55
+				}
+
+				name="3 º Regimiento de Etschtal"
+				home=4758
+				type="culverin"
+				morale=4.107
+				drill=39.634
+				last_target={
+					id=37121
+					type=55
+				}
+
+			}
+			movement_progress_last_updated=1535.8.2
+			graphical_culture="westerngfx"
+			visible_to_ai=yes
+		}
+army={
+			id={
+				id=1027
+				type=54
+			}
+
+			name="1º  Ejército"
+			leader={
+				id=18358
+				type=49
+			}
+
+			previous=2970
+			previous_war=2970
+			location=4778
+			regiment={
+				id={
+					id=907
+					type=55
+				}
+
+				name="1 º Regimiento de Cheb"
+				home=2967
+				type="italian_condotta"
+				morale=4.107
+				drill=3.764
+				last_target={
+					id=36474
+					type=55
+				}
+
+			}
+			regiment={
+				id={
+					id=20164
+					type=55
+				}
+
+				name="2 º Regimiento de Jindrichuv Hradec"
+				home=4725
+				type="schwarze_reiter"
+				morale=4.107
+				drill=3.757
+				last_target={
+					id=36470
+					type=55
+				}
+
+			}
+			regiment={
+				id={
+					id=22782
+					type=55
+				}
+
+				name="2 º Regimiento de Budejovice"
+				home=2968
+				type="schwarze_reiter"
+				morale=4.107
+				drill=3.883
+				last_target={
+					id=36474
+					type=55
+				}
+
+			}
+			regiment={
+				id={
+					id=23344
+					type=55
+				}
+
+				name="1 º Regimiento de Jindrichuv Hradec"
+				home=4725
+				type="schwarze_reiter"
+				morale=4.107
+				drill=3.858
+				last_target={
+					id=36470
+					type=55
+				}
+
+			}
+			regiment={
+				id={
+					id=24055
+					type=55
+				}
+
+				name="1 º Regimiento de Hradiste"
+				home=4726
+				type="italian_condotta"
+				morale=4.107
+				drill=3.904
+			}
+			regiment={
+				id={
+					id=26395
+					type=55
+				}
+
+				name="2 º Regimiento de Pilsen"
+				home=267
+				type="italian_condotta"
+				morale=4.107
+				drill=3.656
+			}
+			regiment={
+				id={
+					id=26398
+					type=55
+				}
+
+				name="2 º Regimiento de Hradecko"
+				home=2970
+				type="italian_condotta"
+				morale=4.107
+				drill=3.626
+			}
+			regiment={
+				id={
+					id=26396
+					type=55
+				}
+
+				name="2 º Regimiento de Brno"
+				home=265
+				type="italian_condotta"
+				morale=4.107
+				drill=3.355
+			}
+			regiment={
+				id={
+					id=26401
+					type=55
+				}
+
+				name="2 º Regimiento de Hradiste"
+				home=4726
+				type="italian_condotta"
+				morale=4.107
+				drill=3.550
+			}
+			regiment={
+				id={
+					id=26471
+					type=55
+				}
+
+				name="3 º Regimiento de Brno"
+				home=265
+				type="italian_condotta"
+				morale=4.107
+				drill=2.037
+			}
+			regiment={
+				id={
+					id=26473
+					type=55
+				}
+
+				name="2 º Regimiento de Olomouc"
+				home=4237
+				type="italian_condotta"
+				morale=4.107
+				drill=2.379
+			}
+			regiment={
+				id={
+					id=26475
+					type=55
+				}
+
+				name="3 º Regimiento de Hradiste"
+				home=4726
+				type="italian_condotta"
+				morale=4.107
+				drill=1.308
+			}
+			regiment={
+				id={
+					id=26563
+					type=55
+				}
+
+				name="1 º Regimiento de Budejovice"
+				home=2968
+				type="italian_condotta"
+				morale=4.107
+				drill=1.177
+			}
+			regiment={
+				id={
+					id=27291
+					type=55
+				}
+
+				name="3 º Regimiento de Jindrichuv Hradec"
+				home=4725
+				type="italian_condotta"
+				morale=4.107
+				drill=1.000
+			}
+			regiment={
+				id={
+					id=27289
+					type=55
+				}
+
+				name="1 º Regimiento de Hradecko"
+				home=2970
+				type="italian_condotta"
+				morale=4.107
+			}
+			regiment={
+				id={
+					id=27319
+					type=55
+				}
+
+				name="1 º Regimiento de Rudohori"
+				home=1771
+				type="italian_condotta"
+				morale=4.107
+				drill=0.654
+			}
+			regiment={
+				id={
+					id=27312
+					type=55
+				}
+
+				name="1 º Regimiento de Brno"
+				home=265
+				type="italian_condotta"
+				morale=4.107
+			}
+			regiment={
+				id={
+					id=27341
+					type=55
+				}
+
+				name="3 º Regimiento de Budejovice"
+				home=2968
+				type="culverin"
+				morale=4.107
+				drill=3.599
+				last_target={
+					id=36474
+					type=55
+				}
+
+			}
+			regiment={
+				id={
+					id=27349
+					type=55
+				}
+
+				name="1 º Regimiento de Praha"
+				home=266
+				type="schwarze_reiter"
+				morale=4.107
+				drill=3.907
+			}
+			regiment={
+				id={
+					id=27343
+					type=55
+				}
+
+				name="1 º Regimiento de Olomouc"
+				home=4237
+				type="culverin"
+				morale=4.107
+				drill=4.025
+				last_target={
+					id=36470
+					type=55
+				}
+
+			}
+			movement_progress_last_updated=1535.8.2
+			graphical_culture="westerngfx"
+		}
+army={
+			id={
+				id=13094
+				type=54
+			}
+
+			name="2º  Ejército"
+			previous=4126
+			previous_war=4126
+			location=1954
+			regiment={
+				id={
+					id=27387
+					type=55
+				}
+
+				name="3 º Regimiento de Hradecko"
+				home=2970
+				type="schwarze_reiter"
+				morale=4.107
+			}
+			regiment={
+				id={
+					id=27475
+					type=55
+				}
+
+				name="4 º Regimiento de Budejovice"
+				home=2968
+				type="culverin"
+				morale=4.107
+			}
+			regiment={
+				id={
+					id=27504
+					type=55
+				}
+
+				name="4 º Regimiento de Hradecko"
+				home=2970
+				type="italian_condotta"
+				morale=4.107
+			}
+			regiment={
+				id={
+					id=27503
+					type=55
+				}
+
+				name="5 º Regimiento de Budejovice"
+				home=2968
+				type="italian_condotta"
+				morale=4.107
+			}
+			regiment={
+				id={
+					id=27523
+					type=55
+				}
+
+				name="4 º Regimiento de Jindrichuv Hradec"
+				home=4725
+				type="italian_condotta"
+				morale=4.107
+			}
+			regiment={
+				id={
+					id=27560
+					type=55
+				}
+
+				name="6 º Regimiento de Budejovice"
+				home=2968
+				type="italian_condotta"
+				morale=4.107
+			}
+			regiment={
+				id={
+					id=27808
+					type=55
+				}
+
+				name="8 º Regimiento de Budejovice"
+				home=2968
+				type="culverin"
+				morale=4.107
+			}
+			regiment={
+				id={
+					id=28933
+					type=55
+				}
+
+				name="3 º Regimiento de Olomouc"
+				home=4237
+				type="italian_condotta"
+				morale=4.107
+			}
+			regiment={
+				id={
+					id=28943
+					type=55
+				}
+
+				name="5 º Regimiento de Hradecko"
+				home=2970
+				type="italian_condotta"
+				morale=4.107
+			}
+			regiment={
+				id={
+					id=28987
+					type=55
+				}
+
+				name="6 º Regimiento de Hradecko"
+				home=2970
+				type="italian_condotta"
+				morale=4.107
+			}
+			movement_progress_last_updated=1535.8.2
+			graphical_culture="westerngfx"
+		}
+army={
+			id={
+				id=16908
+				type=54
+			}
+
+			name="Armee von Böhmen"
+			leader={
+				id=19065
+				type=49
+			}
+
+			previous=4723
+			previous_war=4723
+			location=262
+			regiment={
+				id={
+					id=33988
+					type=55
+				}
+
+				name="3 º Regimiento de Viena"
+				home=134
+				type="italian_condotta"
+				morale=4.107
+			}
+			regiment={
+				id={
+					id=33996
+					type=55
+				}
+
+				name="3 º Regimiento de Ostmark"
+				home=1770
+				type="italian_condotta"
+				morale=4.107
+			}
+			regiment={
+				id={
+					id=33993
+					type=55
+				}
+
+				name="6 º Regimiento de Graz"
+				home=1863
+				type="italian_condotta"
+				morale=4.107
+			}
+			regiment={
+				id={
+					id=34002
+					type=55
+				}
+
+				name="2 º Regimiento de Weanawoid"
+				home=4762
+				type="italian_condotta"
+				morale=4.107
+			}
+			regiment={
+				id={
+					id=34027
+					type=55
+				}
+
+				name="1 º Regimiento de Pozsony"
+				home=1772
+				type="italian_condotta"
+				morale=4.107
+			}
+			regiment={
+				id={
+					id=34029
+					type=55
+				}
+
+				name="1 º Regimiento de Sopron"
+				home=135
+				type="italian_condotta"
+				morale=4.107
+			}
+			regiment={
+				id={
+					id=34036
+					type=55
+				}
+
+				name="4 º Regimiento de Carintia"
+				home=128
+				type="schwarze_reiter"
+				morale=4.107
+			}
+			regiment={
+				id={
+					id=34078
+					type=55
+				}
+
+				name="1 º Regimiento de Cilli"
+				home=4751
+				type="schwarze_reiter"
+				morale=4.107
+			}
+			regiment={
+				id={
+					id=34105
+					type=55
+				}
+
+				name="2 º Regimiento de Varasd"
+				home=152
+				type="schwarze_reiter"
+				morale=4.107
+			}
+			regiment={
+				id={
+					id=34106
+					type=55
+				}
+
+				name="4 º Regimiento de Steiamoak"
+				home=132
+				type="culverin"
+				morale=4.107
+			}
+			regiment={
+				id={
+					id=34136
+					type=55
+				}
+
+				name="2 º Regimiento de Traungau"
+				home=4761
+				type="culverin"
+				morale=4.107
+			}
+			regiment={
+				id={
+					id=34185
+					type=55
+				}
+
+				name="1 º Regimiento de Székesfehérvár"
+				home=4240
+				type="culverin"
+				morale=4.107
+			}
+			regiment={
+				id={
+					id=34184
+					type=55
+				}
+
+				name="1 º Regimiento de Somogy"
+				home=1864
+				type="culverin"
+				morale=4.107
+			}
+			regiment={
+				id={
+					id=27266
+					type=55
+				}
+
+				name="2 º Regimiento de Módena"
+				home=106
+				type="italian_condotta"
+				morale=4.107
+			}
+			regiment={
+				id={
+					id=27330
+					type=55
+				}
+
+				name="3 º Regimiento de Módena"
+				home=106
+				type="italian_condotta"
+				morale=4.107
+			}
+			regiment={
+				id={
+					id=32002
+					type=55
+				}
+
+				name="4 º Regimiento de Módena"
+				home=106
+				type="schwarze_reiter"
+				morale=4.107
+			}
+			movement_progress_last_updated=1535.8.2
+			graphical_culture="westerngfx"
+			visible_to_ai=yes
+		}
+navy={
+			id={
+				id=17321
+				type=54
+			}
+
+			name="Habsburgische Flotte"
+			previous=1309
+			previous_war=1309
+			movement_progress=14.757
+			path={
+				1309 1310 1309 
+			}
+			location=1308
+			ship={
+				id={
+					id=34683
+					type=55
+				}
+
+				name="Möwe"
+				home=1774
+				type="barque"
+				morale=3.091
+				last_target={
+					id=28482
+					type=55
+				}
+
+			}
+			ship={
+				id={
+					id=34691
+					type=55
+				}
+
+				name="Pannonia"
+				home=111
+				type="barque"
+				morale=3.091
+				last_target={
+					id=28482
+					type=55
+				}
+
+			}
+			ship={
+				id={
+					id=33900
+					type=55
+				}
+
+				name="Fides et Spes"
+				home=1774
+				type="barque"
+				morale=3.091
+				last_target={
+					id=27385
+					type=55
+				}
+
+			}
+			ship={
+				id={
+					id=33919
+					type=55
+				}
+
+				name="Imperator"
+				home=111
+				type="barque"
+				morale=3.091
+				last_target={
+					id=26308
+					type=55
+				}
+
+			}
+			ship={
+				id={
+					id=33930
+					type=55
+				}
+
+				name="Sankt Wolfgang"
+				home=4729
+				type="barque"
+				morale=3.091
+				last_target={
+					id=26612
+					type=55
+				}
+
+			}
+			ship={
+				id={
+					id=34088
+					type=55
+				}
+
+				name="Trinitas"
+				home=130
+				type="barque"
+				morale=3.091
+				last_target={
+					id=26639
+					type=55
+				}
+
+			}
+			ship={
+				id={
+					id=34089
+					type=55
+				}
+
+				name="Erzherzog Ferdinand"
+				home=4738
+				type="barque"
+				morale=3.091
+				last_target={
+					id=26612
+					type=55
+				}
+
+			}
+			ship={
+				id={
+					id=27834
+					type=55
+				}
+
+				name="Belvedre"
+				home=1774
+				type="barque"
+				morale=3.091
+				last_target={
+					id=26066
+					type=55
+				}
+
+				has_disengaged=yes
+			}
+			ship={
+				id={
+					id=27859
+					type=55
+				}
+
+				name="Triest"
+				home=111
+				type="barque"
+				morale=3.091
+				last_target={
+					id=26308
+					type=55
+				}
+
+			}
+			ship={
+				id={
+					id=28656
+					type=55
+				}
+
+				name="Pola"
+				home=1774
+				type="barque"
+				morale=3.091
+				last_target={
+					id=26612
+					type=55
+				}
+
+				has_disengaged=yes
+			}
+			ship={
+				id={
+					id=28662
+					type=55
+				}
+
+				name="Nymphe"
+				home=111
+				type="barque"
+				morale=3.091
+				last_target={
+					id=26639
+					type=55
+				}
+
+			}
+			ship={
+				id={
+					id=28678
+					type=55
+				}
+
+				name="Albatros"
+				home=4729
+				type="barque"
+				morale=3.091
+				last_target={
+					id=27385
+					type=55
+				}
+
+			}
+			ship={
+				id={
+					id=28779
+					type=55
+				}
+
+				name="Zenta"
+				home=4738
+				type="barque"
+				morale=3.091
+				last_target={
+					id=26308
+					type=55
+				}
+
+			}
+			ship={
+				id={
+					id=33375
+					type=55
+				}
+
+				name="Panther"
+				home=1774
+				type="barque"
+				morale=3.091
+			}
+			ship={
+				id={
+					id=33385
+					type=55
+				}
+
+				name="Baron Bruck"
+				home=111
+				type="barque"
+				morale=3.091
+			}
+			ship={
+				id={
+					id=33388
+					type=55
+				}
+
+				name="Austria Imperare"
+				home=4729
+				type="barque"
+				morale=3.091
+			}
+			ship={
+				id={
+					id=33526
+					type=55
+				}
+
+				name="Leopard"
+				home=130
+				type="barque"
+				morale=3.091
+			}
+			ship={
+				id={
+					id=33527
+					type=55
+				}
+
+				name="Zara"
+				home=4738
+				type="barque"
+				morale=3.091
+			}
+			ship={
+				id={
+					id=34921
+					type=55
+				}
+
+				name="Lachs"
+				home=4729
+				type="barque"
+				morale=3.091
+			}
+			movement_progress_last_updated=1535.8.2
+			graphical_culture="westerngfx"
+			go_home_at_war=yes
+			visible_to_ai=yes
+			mission={
+				protect_mission={
+					retreat_port=130
+					was_safe_retreat_port=yes
+					node=79
+					trade=1309
+					trade=1310
+					trade=1309
+					trade=1308
+					current_route_target=3
+					current_cycle_begin=0
+					on_my_way=no
+				}
+			}
+			movement_locked=yes
+			last_at_sea=1535.8.2
+			active_fraction_last_month=0.000
+		}
+army={
+			id={
+				id=17339
+				type=54
+			}
+
+			name="Armee von Ungarn"
+			leader={
+				id=19558
+				type=49
+			}
+
+			previous=4766
+			previous_war=4766
+			location=94
+			regiment={
+				id={
+					id=987
+					type=55
+				}
+
+				name="1 º Regimiento de Steiamoak"
+				home=132
+				type="italian_condotta"
+				morale=4.107
+			}
+			regiment={
+				id={
+					id=6938
+					type=55
+				}
+
+				name="2 º Regimiento de Carintia"
+				home=128
+				type="italian_condotta"
+				morale=4.107
+			}
+			regiment={
+				id={
+					id=6965
+					type=55
+				}
+
+				name="2 º Regimiento de Graz"
+				home=1863
+				type="schwarze_reiter"
+				morale=4.107
+				drill=0.248
+			}
+			regiment={
+				id={
+					id=983
+					type=55
+				}
+
+				name="1 º Regimiento de Traungau"
+				home=4761
+				type="italian_condotta"
+				morale=4.107
+			}
+			regiment={
+				id={
+					id=986
+					type=55
+				}
+
+				name="1 º Regimiento de Carniola"
+				home=129
+				type="italian_condotta"
+				morale=4.107
+			}
+			regiment={
+				id={
+					id=17989
+					type=55
+				}
+
+				name="3 º Regimiento de Tirol"
+				home=73
+				type="culverin"
+				morale=4.107
+				drill=17.424
+			}
+			regiment={
+				id={
+					id=973
+					type=55
+				}
+
+				name="1 º Regimiento de Gorizia"
+				home=1769
+				type="schwarze_reiter"
+				morale=4.107
+				drill=1.192
+			}
+			regiment={
+				id={
+					id=8802
+					type=55
+				}
+
+				name="5 º Regimiento de Steiamoak"
+				home=132
+				type="italian_condotta"
+				morale=4.107
+			}
+			regiment={
+				id={
+					id=17990
+					type=55
+				}
+
+				name="3 º Regimiento de Lianz"
+				home=1768
+				type="culverin"
+				morale=4.107
+				drill=11.772
+			}
+			regiment={
+				id={
+					id=984
+					type=55
+				}
+
+				name="1 º Regimiento de Weanawoid"
+				home=4762
+				type="italian_condotta"
+				morale=4.107
+			}
+			regiment={
+				id={
+					id=8798
+					type=55
+				}
+
+				name="5 º Regimiento de Carintia"
+				home=128
+				type="italian_condotta"
+				morale=4.107
+			}
+			regiment={
+				id={
+					id=8807
+					type=55
+				}
+
+				name="2 º Regimiento de Etschtal"
+				home=4758
+				type="italian_condotta"
+				morale=4.107
+			}
+			regiment={
+				id={
+					id=7716
+					type=55
+				}
+
+				name="4 º Regimiento de Graz"
+				home=1863
+				type="schwarze_reiter"
+				morale=4.107
+				drill=1.534
+			}
+			regiment={
+				id={
+					id=17992
+					type=55
+				}
+
+				name="3 º Regimiento de Alta Carintia"
+				home=4759
+				type="culverin"
+				morale=4.107
+				drill=16.799
+			}
+			movement_progress_last_updated=1535.8.2
+			graphical_culture="westerngfx"
+			visible_to_ai=yes
+		}
+army={
+			id={
+				id=17597
+				type=54
+			}
+
+			name="Armee von Italien"
+			previous=1774
+			previous_war=1774
+			location=108
+			regiment={
+				id={
+					id=980
+					type=55
+				}
+
+				name="1 º Regimiento de Tirol"
+				home=73
+				type="italian_condotta"
+				morale=4.107
+				drill=33.855
+			}
+			regiment={
+				id={
+					id=981
+					type=55
+				}
+
+				name="1 º Regimiento de Etschtal"
+				home=4758
+				type="italian_condotta"
+				morale=4.107
+				drill=35.848
+			}
+			regiment={
+				id={
+					id=7129
+					type=55
+				}
+
+				name="3 º Regimiento de Steiamoak"
+				home=132
+				type="italian_condotta"
+				morale=4.107
+				drill=33.666
+			}
+			regiment={
+				id={
+					id=7126
+					type=55
+				}
+
+				name="3 º Regimiento de Carintia"
+				home=128
+				type="italian_condotta"
+				morale=4.107
+				drill=33.682
+				last_target={
+					id=37108
+					type=55
+				}
+
+			}
+			regiment={
+				id={
+					id=16157
+					type=55
+				}
+
+				name="3 º Regimiento de Traungau"
+				home=4761
+				type="italian_condotta"
+				morale=4.107
+				drill=35.415
+				last_target={
+					id=37108
+					type=55
+				}
+
+			}
+			regiment={
+				id={
+					id=15262
+					type=55
+				}
+
+				name="1 º Regimiento de Varasd"
+				home=152
+				type="italian_condotta"
+				morale=4.107
+				drill=31.351
+				last_target={
+					id=37108
+					type=55
+				}
+
+			}
+			regiment={
+				id={
+					id=7149
+					type=55
+				}
+
+				name="3 º Regimiento de Graz"
+				home=1863
+				type="schwarze_reiter"
+				morale=4.107
+				drill=35.324
+			}
+			regiment={
+				id={
+					id=19862
+					type=55
+				}
+
+				name="2 º Regimiento de Viena"
+				home=134
+				type="culverin"
+				morale=4.107
+				drill=55.801
+				last_target={
+					id=37108
+					type=55
+				}
+
+			}
+			regiment={
+				id={
+					id=15242
+					type=55
+				}
+
+				name="3 º Regimiento de Ob der Enns"
+				home=133
+				type="schwarze_reiter"
+				morale=4.107
+				drill=31.194
+			}
+			regiment={
+				id={
+					id=19870
+					type=55
+				}
+
+				name="6 º Regimiento de Weanawoid"
+				home=4762
+				type="culverin"
+				morale=4.107
+				drill=57.845
+				last_target={
+					id=37108
+					type=55
+				}
+
+			}
+			movement_progress_last_updated=1535.8.2
+			graphical_culture="westerngfx"
+			visible_to_ai=yes
+		}
+active_relations={
+POL={
+				opinion={
+					modifier="improved_relation"
+					date=1518.1.8
+					current_opinion=52.000
+					expiry_date=yes
+				}
+				cached_sum=52
+				trust_value=39
+				last_send_diplomat=1487.3.22
+				last_war=1487.2.22
+				last_warscore=76
+				attitude="attitude_rivalry"
+			}
+HAB={
+				attitude="attitude_neutral"
+			}
+}
+leader={
+			id=18358
+			type=49
+		}
+leader={
+			id=19065
+			type=49
+		}
+leader={
+			id=19558
+			type=49
+		}
+leader={
+			id=19606
+			type=49
+		}
+decision_seed=547292231
+monarch={
+			id=15517
+			type=48
+		}
+heir={
+			id=15994
+			type=48
+		}
+queen={
+			id=15993
+			type=48
+		}
+original_dynasty="von Habsburg"
+num_of_consorts=1
+is_great_power=yes
+inauguration=1526.6.23
+previous_monarch={
+			id=3662
+			type=48
+		}
+previous_monarch={
+			id=3664
+			type=48
+		}
+previous_monarch={
+			id=3665
+			type=48
+		}
+previous_monarch={
+			id=3666
+			type=48
+		}
+previous_monarch={
+			id=13823
+			type=48
+		}
+previous_monarch={
+			id=15518
+			type=48
+		}
+historical_rivals={
+			"TUR"
+			"FRA"
+		}
+powers={
+			111 336 381 
+		}
+spy_propensity=15.941
+stability_reasons={
+{
+10005 2.000			}
+{
+12250 -3.000			}
+{
+13432 2.000			}
+{
+15310 0.000			}
+		}
+innovativeness=23.760
+completed_missions={
+			"hab_balance_estates"
+			"hab_balance_of_power"
+			"hab_burgundy"
+			"hab_crown_of_bohemia"
+			"hab_crusade_ottomans"
+			"hab_decline_of_hungary"
+			"hab_hungary"
+			"hab_imperial_ascendancy"
+			"hab_italian_ambition"
+			"hab_secure_electors"
+			"hab_tirol_silver_mine"
+			"hab_venetian_ports"
+			"hab_vienna_university"
+		}
+naval_doctrine="merchant_navy"
+country_missions={
+mission_slot={
+WoC_austria_1_holy_roman_empire WoC_austria_1_1 			}
+mission_slot={
+WoC_austria_2 WoC_austria_2_holy_roman_empire WoC_austria_2_1 			}
+mission_slot={
+WoC_austria_3_holy_roman_empire WoC_austria_3_1 			}
+mission_slot={
+WoC_austria_4 			}
+mission_slot={
+WoC_austria_5 			}
+		}
+government_reform_progress=217.025
+}
+POL={
+has_set_government_name=yes
+government_rank=2
+government_name="default_monarchy"
+continent={
+			1 0 0 0 0 0 0 
+		}
+national_focus=DIP
+institutions={
+			1 1 1 0 0 0 0 0 
+		}
+first_province_with_institutions={
+			254 254 257 0 0 0 0 0 
+		}
+last_focus_move=1527.11.11
+last_sent_alliance_offer=1496.2.26
+last_sent_peace_offer_date=1449.1.15
+cooldowns={
+			trade_favors_for_gold=1539.4.14
+		}
+history={
+			government=monarchy
+			add_government_reform="polish_great_sejm"
+			primary_culture=polish
+			religion=catholic
+			technology_group=eastern
+			historical_friend="LIT"
+			historical_rival="TEU"
+			capital=262
+			add_accepted_culture=ruthenian
+			1444.10.1={
+				set_estate_privilege="estate_nobles_golden_liberty"
+			}
+			1444.11.11={
+				monarch={
+					id={
+						id=8947
+						type=48
+					}
+
+					name=""
+					country="POL"
+					DIP=0
+					ADM=0
+					MIL=0
+					regency={
+					}
+					culture=polish
+					religion=catholic
+					dynasty="Chodkiewicz"
+					birth_date=1383.11.11
+					nonhistoricaldynastyforhistoricalmonarch=yes
+				}
+			}
+			1444.11.12={
+				capital=262
+				changed_country_name_from="Polonia"
+				changed_country_adjective_from="polaco"
+				changed_country_mapcolor_from={
+					197 92 106 
+				}
+			}
+			1444.12.8={
+				national_focus=ADM
+			}
+			1446.7.31={
+				monarch={
+					id={
+						id=6159
+						type=48
+					}
+
+					name="Kazimierz"
+					country="LIT"
+					DIP=4
+					ADM=4
+					MIL=1
+					culture=lithuanian
+					religion=catholic
+					personalities={
+						scholar_personality=yes
+						incorruptible_personality=yes
+					}
+					has_declared_war={
+						date=1447.6.1
+						war=" Conquista polaco de Buzau"
+					}
+					leader_id={
+						id=4621
+						type=49
+					}
+
+					leader={
+						name="Kazimierz Jagiellon"
+						type=general
+						maneuver=3
+						shock=2
+						monarch_id={
+							id=6159
+							type=48
+						}
+
+						activation=1447.6.2
+						birth_date=1417.6.2
+						id={
+							id=4621
+							type=49
+						}
+
+					}
+					ruler_flags={
+						widow_widower=1446.5.2
+					}
+					dynasty="Jagiellon"
+					birth_date=1427.11.30
+				}
+			}
+			1446.8.2={
+				foreign_heir={
+					id={
+						id=13160
+						type=48
+					}
+
+					name="Henryk I"
+					country="POL"
+					DIP=3
+					ADM=2
+					MIL=6
+					culture=polish
+					religion=catholic
+					personalities={
+						embezzler_personality=yes
+					}
+					leader_id={
+						id=7283
+						type=49
+					}
+
+					leader={
+						name="Henryk I Jagiellon"
+						type=general
+						siege=3
+						maneuver=3
+						fire=1
+						shock=4
+						monarch_id={
+							id=13160
+							type=48
+						}
+
+						activation=1465.1.8
+						birth_date=1429.8.8
+						id={
+							id=7283
+							type=49
+						}
+
+					}
+					dynasty="Jagiellon"
+					birth_date=1408.8.2
+					succeeded=yes
+					monarch_name="Henryk I"
+					claim=80.000
+					who="POL"
+					amount=32.100
+					history=yes
+				}
+			}
+			1447.4.2={
+				queen={
+					id={
+						id=13223
+						type=48
+					}
+
+					name="Doina"
+					country="POL"
+					DIP=6
+					ADM=5
+					MIL=5
+					female=yes
+					culture=romanian
+					religion=orthodox
+					personalities={
+						naive_personality=yes
+					}
+					ruler_flags={
+						consort_influenced_change_of_religion=1451.5.6
+						the_people_dislike_infidel_consort=1451.10.13
+					}
+					dynasty="Musat"
+					birth_date=1423.8.28
+					monarch_name="Doina"
+					country_of_origin=MOL
+				}
+			}
+			1447.6.4={
+				leader={
+					name="Oskar Weyher"
+					type=general
+					maneuver=1
+					shock=1
+					activation=1447.6.4
+					birth_date=1407.11.1
+					id={
+						id=4628
+						type=49
+					}
+
+				}
+			}
+			1453.8.22={
+				leader={
+					name="Igor Skarbek"
+					type=general
+					maneuver=1
+					fire=2
+					shock=4
+					personality=ruthless_personality
+					activation=1453.8.22
+					birth_date=1435.5.10
+					id={
+						id=5665
+						type=49
+					}
+
+				}
+			}
+			1457.9.2={
+				foreign_heir={
+					id={
+						id=13304
+						type=48
+					}
+
+					name="August"
+					country="POL"
+					DIP=2
+					ADM=3
+					MIL=3
+					culture=saxon
+					religion=catholic
+					personalities={
+						lawgiver_personality=yes
+					}
+					dynasty="von Hohenzollern"
+					birth_date=1423.5.1
+					monarch_name="August II"
+					claim=80.000
+					who="BRA"
+					amount=30.000
+					history=yes
+				}
+			}
+			1458.5.1={
+				foreign_heir={
+					id={
+						id=13160
+						type=48
+					}
+
+					name="Henryk I"
+					country="POL"
+					DIP=3
+					ADM=2
+					MIL=6
+					culture=polish
+					religion=catholic
+					personalities={
+						embezzler_personality=yes
+					}
+					leader_id={
+						id=7283
+						type=49
+					}
+
+					leader={
+						name="Henryk I Jagiellon"
+						type=general
+						siege=3
+						maneuver=3
+						fire=1
+						shock=4
+						monarch_id={
+							id=13160
+							type=48
+						}
+
+						activation=1465.1.8
+						birth_date=1429.8.8
+						id={
+							id=7283
+							type=49
+						}
+
+					}
+					dynasty="Jagiellon"
+					birth_date=1408.8.2
+					succeeded=yes
+					monarch_name="Henryk I"
+					claim=80.000
+					who="POL"
+					amount=32.100
+					history=yes
+				}
+			}
+			1458.5.2={
+				foreign_heir={
+					id={
+						id=13304
+						type=48
+					}
+
+					name="August"
+					country="POL"
+					DIP=2
+					ADM=3
+					MIL=3
+					culture=saxon
+					religion=catholic
+					personalities={
+						lawgiver_personality=yes
+					}
+					dynasty="von Hohenzollern"
+					birth_date=1423.5.1
+					monarch_name="August II"
+					claim=80.000
+					who="BRA"
+					amount=30.000
+					history=yes
+				}
+			}
+			1459.7.8={
+				capital=257
+				decision="move_capital_to_warsawa"
+			}
+			1460.8.20={
+				foreign_heir={
+					id={
+						id=13160
+						type=48
+					}
+
+					name="Henryk I"
+					country="POL"
+					DIP=3
+					ADM=2
+					MIL=6
+					culture=polish
+					religion=catholic
+					personalities={
+						embezzler_personality=yes
+					}
+					leader_id={
+						id=7283
+						type=49
+					}
+
+					leader={
+						name="Henryk I Jagiellon"
+						type=general
+						siege=3
+						maneuver=3
+						fire=1
+						shock=4
+						monarch_id={
+							id=13160
+							type=48
+						}
+
+						activation=1465.1.8
+						birth_date=1429.8.8
+						id={
+							id=7283
+							type=49
+						}
+
+					}
+					dynasty="Jagiellon"
+					birth_date=1408.8.2
+					succeeded=yes
+					monarch_name="Henryk I"
+					claim=80.000
+					who="POL"
+					amount=32.100
+					history=yes
+				}
+			}
+			1462.1.11={
+				administrative_council=yes
+			}
+			1465.1.6={
+				monarch_foreign_heir={
+					id={
+						id=13160
+						type=48
+					}
+
+					name="Henryk I"
+					country="POL"
+					DIP=3
+					ADM=2
+					MIL=6
+					culture=polish
+					religion=catholic
+					personalities={
+						embezzler_personality=yes
+					}
+					leader_id={
+						id=7283
+						type=49
+					}
+
+					leader={
+						name="Henryk I Jagiellon"
+						type=general
+						siege=3
+						maneuver=3
+						fire=1
+						shock=4
+						monarch_id={
+							id=13160
+							type=48
+						}
+
+						activation=1465.1.8
+						birth_date=1429.8.8
+						id={
+							id=7283
+							type=49
+						}
+
+					}
+					dynasty="Jagiellon"
+					birth_date=1408.8.2
+					succeeded=yes
+					monarch_name="Henryk I"
+					claim=80.000
+					who="POL"
+					amount=32.100
+					history=yes
+				}
+				foreign_heir={
+					id={
+						id=13895
+						type=48
+					}
+
+					name="Wladyslaw IV"
+					country="POL"
+					DIP=5
+					ADM=0
+					MIL=3
+					culture=polish
+					religion=catholic
+					personalities={
+						secretive_personality=yes
+						just_personality=yes
+					}
+					leader_id={
+						id=8273
+						type=49
+					}
+
+					leader={
+						name="Wladyslaw IV Jagiellon"
+						type=general
+						fire=2
+						shock=1
+						monarch_id={
+							id=13895
+							type=48
+						}
+
+						activation=1470.7.26
+						birth_date=1431.1.21
+						id={
+							id=8273
+							type=49
+						}
+
+					}
+					ruler_flags={
+						widow_widower=1482.7.9
+					}
+					dynasty="Jagiellon"
+					birth_date=1439.1.6
+					succeeded=yes
+					monarch_name="Wladyslaw IV"
+					claim=80.000
+					who="POL"
+					amount=14.950
+					history=yes
+				}
+			}
+			1465.12.11={
+				local_rule=yes
+			}
+			1468.8.15={
+				leader={
+					name="Sylwester Sobieski"
+					type=general
+					siege=1
+					maneuver=2
+					fire=3
+					shock=1
+					personality=frontline_holder_personality
+					activation=1468.8.15
+					birth_date=1430.10.16
+					id={
+						id=7890
+						type=49
+					}
+
+				}
+			}
+			1470.7.11={
+				adaptability=yes
+			}
+			1470.7.26={
+				monarch_foreign_heir={
+					id={
+						id=13895
+						type=48
+					}
+
+					name="Wladyslaw IV"
+					country="POL"
+					DIP=5
+					ADM=0
+					MIL=3
+					culture=polish
+					religion=catholic
+					personalities={
+						secretive_personality=yes
+						just_personality=yes
+					}
+					leader_id={
+						id=8273
+						type=49
+					}
+
+					leader={
+						name="Wladyslaw IV Jagiellon"
+						type=general
+						fire=2
+						shock=1
+						monarch_id={
+							id=13895
+							type=48
+						}
+
+						activation=1470.7.26
+						birth_date=1431.1.21
+						id={
+							id=8273
+							type=49
+						}
+
+					}
+					ruler_flags={
+						widow_widower=1482.7.9
+					}
+					dynasty="Jagiellon"
+					birth_date=1439.1.6
+					succeeded=yes
+					monarch_name="Wladyslaw IV"
+					claim=80.000
+					who="POL"
+					amount=14.950
+					history=yes
+				}
+				foreign_heir={
+					id={
+						id=14063
+						type=48
+					}
+
+					name="August"
+					country="POL"
+					DIP=5
+					ADM=2
+					MIL=3
+					culture=polish
+					religion=catholic
+					personalities={
+						industrious_personality=yes
+					}
+					dynasty="Jagiellon"
+					birth_date=1443.7.26
+					monarch_name="August II"
+					claim=80.000
+					who="POL"
+					amount=14.975
+					history=yes
+				}
+			}
+			1472.3.12={
+				queen={
+					id={
+						id=14126
+						type=48
+					}
+
+					name="Doina"
+					country="POL"
+					DIP=5
+					ADM=4
+					MIL=6
+					female=yes
+					culture=romanian
+					religion=orthodox
+					personalities={
+						inspiring_leader_personality=yes
+					}
+					ruler_flags={
+						consort_has_impressed_with_mil_personality=1473.3.17
+					}
+					dynasty="Musat"
+					birth_date=1441.7.26
+					monarch_name="Doina"
+					country_of_origin=MOL
+				}
+			}
+			1474.4.11={
+				add_accepted_culture=romanian
+			}
+			1477.4.11={
+				cultural_regulations=yes
+			}
+			1477.6.3={
+				leader={
+					name="Miroslaw Boner"
+					type=general
+					fire=1
+					shock=2
+					activation=1477.6.3
+					birth_date=1453.12.8
+					id={
+						id=9649
+						type=49
+					}
+
+				}
+			}
+			1477.8.2={
+				foreign_heir={
+					id={
+						id=14113
+						type=48
+					}
+
+					name="August II"
+					country="POL"
+					DIP=5
+					ADM=4
+					MIL=5
+					culture=saxon
+					religion=catholic
+					personalities={
+						righteous_personality=yes
+						greedy_personality=yes
+					}
+					leader_id={
+						id=10572
+						type=49
+					}
+
+					leader={
+						name="August II von Hohenzollern"
+						type=general
+						maneuver=1
+						fire=3
+						monarch_id={
+							id=14113
+							type=48
+						}
+
+						activation=1482.7.9
+						birth_date=1447.10.23
+						id={
+							id=10572
+							type=49
+						}
+
+					}
+					ruler_flags={
+						considered_golden_liberty=1500.9.28
+						widow_widower=1507.3.29
+					}
+					dynasty="von Hohenzollern"
+					birth_date=1444.11.13
+					succeeded=yes
+					monarch_name="August II"
+					claim=80.000
+					who="BRA"
+					amount=17.000
+					history=yes
+				}
+			}
+			1482.7.9={
+				monarch_foreign_heir={
+					id={
+						id=14113
+						type=48
+					}
+
+					name="August II"
+					country="POL"
+					DIP=5
+					ADM=4
+					MIL=5
+					culture=saxon
+					religion=catholic
+					personalities={
+						righteous_personality=yes
+						greedy_personality=yes
+					}
+					leader_id={
+						id=10572
+						type=49
+					}
+
+					leader={
+						name="August II von Hohenzollern"
+						type=general
+						maneuver=1
+						fire=3
+						monarch_id={
+							id=14113
+							type=48
+						}
+
+						activation=1482.7.9
+						birth_date=1447.10.23
+						id={
+							id=10572
+							type=49
+						}
+
+					}
+					ruler_flags={
+						considered_golden_liberty=1500.9.28
+						widow_widower=1507.3.29
+					}
+					dynasty="von Hohenzollern"
+					birth_date=1444.11.13
+					succeeded=yes
+					monarch_name="August II"
+					claim=80.000
+					who="BRA"
+					amount=17.000
+					history=yes
+				}
+				foreign_heir={
+					id={
+						id=14487
+						type=48
+					}
+
+					name="Jan Olbracht"
+					country="POL"
+					DIP=4
+					ADM=3
+					MIL=5
+					culture=polish
+					religion=catholic
+					personalities={
+						embezzler_personality=yes
+					}
+					dynasty="Piast"
+					birth_date=1447.7.9
+					monarch_name="Jan I Olbracht"
+					claim=80.000
+					who="POL"
+					amount=10.000
+					history=yes
+				}
+			}
+			1483.7.8={
+				decision="de_heretico_comburendo_act"
+			}
+			1484.5.5={
+				foreign_heir={
+					id={
+						id=14556
+						type=48
+					}
+
+					name="Olbracht"
+					country="POL"
+					DIP=2
+					ADM=5
+					MIL=3
+					culture=polish
+					religion=catholic
+					personalities={
+						righteous_personality=yes
+					}
+					dynasty="Ostroróg"
+					birth_date=1452.5.5
+					monarch_name="Olbracht I"
+					claim=80.000
+					who="POL"
+					amount=12.475
+					history=yes
+				}
+			}
+			1485.12.4={
+				leader={
+					name="August Jaroslawski"
+					type=general
+					maneuver=1
+					fire=1
+					shock=5
+					personality=ruthless_personality
+					activation=1485.12.4
+					birth_date=1461.11.2
+					id={
+						id=11154
+						type=49
+					}
+
+				}
+			}
+			1486.3.11={
+				stable_government=yes
+			}
+			1488.12.11={
+				centralization=yes
+			}
+			1491.12.2={
+				foreign_heir={
+					id={
+						id=14678
+						type=48
+					}
+
+					name="August"
+					country="POL"
+					DIP=1
+					ADM=5
+					MIL=3
+					culture=pommeranian
+					religion=catholic
+					personalities={
+						greedy_personality=yes
+					}
+					dynasty="Gryf"
+					birth_date=1451.4.11
+					monarch_name="August III"
+					claim=80.000
+					who="STE"
+					amount=23.000
+					history=yes
+				}
+			}
+			1492.1.11={
+				civil_servants=yes
+			}
+			1496.7.26={
+				queen={
+					id={
+						id=14997
+						type=48
+					}
+
+					name="Julia"
+					country="POL"
+					DIP=3
+					ADM=5
+					MIL=3
+					female=yes
+					culture=neapolitan
+					religion=catholic
+					personalities={
+						navigator_personality=yes
+					}
+					ruler_flags={
+						just_suggested_new_adm_advisor=1504.12.27
+					}
+					dynasty="de Trastámara"
+					birth_date=1474.2.26
+					monarch_name="Julia"
+					country_of_origin=NAP
+				}
+			}
+			1498.9.27={
+				foreign_heir={
+					id={
+						id=15089
+						type=48
+					}
+
+					name="Zygmunt"
+					country="POL"
+					DIP=4
+					ADM=2
+					MIL=2
+					culture=polish
+					religion=catholic
+					personalities={
+						benevolent_personality=yes
+					}
+					dynasty="Podebrad"
+					birth_date=1463.9.27
+					monarch_name="Zygmunt I"
+					claim=80.000
+					who="POL"
+					amount=12.550
+					history=yes
+				}
+			}
+			1499.6.11={
+				private_to_marshal=yes
+			}
+			1504.5.2={
+				foreign_heir={
+					id={
+						id=15113
+						type=48
+					}
+
+					name="August"
+					country="POL"
+					DIP=4
+					ADM=3
+					MIL=1
+					culture=neapolitan
+					religion=catholic
+					personalities={
+						righteous_personality=yes
+					}
+					dynasty="de Trastámara"
+					birth_date=1462.6.3
+					monarch_name="August III"
+					claim=80.000
+					who="NAP"
+					amount=6.000
+					history=yes
+				}
+			}
+			1504.6.11={
+				quality_education=yes
+			}
+			1504.10.3={
+				foreign_heir={
+					id={
+						id=15089
+						type=48
+					}
+
+					name="Zygmunt"
+					country="POL"
+					DIP=4
+					ADM=2
+					MIL=2
+					culture=polish
+					religion=catholic
+					personalities={
+						benevolent_personality=yes
+					}
+					dynasty="Podebrad"
+					birth_date=1463.9.27
+					monarch_name="Zygmunt I"
+					claim=80.000
+					who="POL"
+					amount=12.550
+					history=yes
+				}
+			}
+			1504.11.11={
+				national_focus=MIL
+			}
+			1505.5.2={
+				foreign_heir={
+					id={
+						id=15146
+						type=48
+					}
+
+					name="August III"
+					country="POL"
+					DIP=4
+					ADM=6
+					MIL=3
+					culture=pommeranian
+					religion=catholic
+					personalities={
+						tactical_genius_personality=yes
+						embezzler_personality=yes
+						navigator_personality=yes
+					}
+					leader_id={
+						id=16685
+						type=49
+					}
+
+					leader={
+						name="August III Gryf"
+						type=general
+						siege=1
+						maneuver=4
+						fire=1
+						country="POL"
+						monarch_id={
+							id=15146
+							type=48
+						}
+
+						activation=1516.1.3
+						birth_date=1479.8.9
+						id={
+							id=16685
+							type=49
+						}
+
+					}
+					dynasty="Gryf"
+					birth_date=1473.5.4
+					succeeded=yes
+					monarch_name="August III"
+					claim=80.000
+					who="WOL"
+					amount=19.000
+					history=yes
+				}
+			}
+			1507.3.29={
+				monarch_foreign_heir={
+					id={
+						id=15146
+						type=48
+					}
+
+					name="August III"
+					country="POL"
+					DIP=4
+					ADM=6
+					MIL=3
+					culture=pommeranian
+					religion=catholic
+					personalities={
+						tactical_genius_personality=yes
+						embezzler_personality=yes
+						navigator_personality=yes
+					}
+					leader_id={
+						id=16685
+						type=49
+					}
+
+					leader={
+						name="August III Gryf"
+						type=general
+						siege=1
+						maneuver=4
+						fire=1
+						country="POL"
+						monarch_id={
+							id=15146
+							type=48
+						}
+
+						activation=1516.1.3
+						birth_date=1479.8.9
+						id={
+							id=16685
+							type=49
+						}
+
+					}
+					dynasty="Gryf"
+					birth_date=1473.5.4
+					succeeded=yes
+					monarch_name="August III"
+					claim=80.000
+					who="WOL"
+					amount=19.000
+					history=yes
+				}
+				foreign_heir={
+					id={
+						id=15381
+						type=48
+					}
+
+					name="August"
+					country="POL"
+					DIP=3
+					ADM=4
+					MIL=3
+					culture=polish
+					religion=catholic
+					personalities={
+						greedy_personality=yes
+					}
+					dynasty="Lubomirski"
+					birth_date=1472.3.29
+					monarch_name="August IV"
+					claim=80.000
+					who="POL"
+					amount=10.900
+					history=yes
+				}
+			}
+			1507.5.11={
+				queen={
+					id={
+						id=15386
+						type=48
+					}
+
+					name="Giovanna"
+					country="POL"
+					DIP=3
+					ADM=5
+					MIL=1
+					female=yes
+					culture=neapolitan
+					religion=catholic
+					personalities={
+						naive_personality=yes
+					}
+					ruler_flags={
+						just_suggested_new_adm_advisor=1516.4.11
+					}
+					dynasty="de Trastámara"
+					birth_date=1480.8.14
+					monarch_name="Giovanna"
+					country_of_origin=NAP
+				}
+			}
+			1507.12.11={
+				finest_of_horses=yes
+			}
+			1512.3.2={
+				foreign_heir={
+					id={
+						id=15411
+						type=48
+					}
+
+					name="August"
+					country="POL"
+					DIP=1
+					ADM=4
+					MIL=1
+					culture=pommeranian
+					religion=catholic
+					personalities={
+						righteous_personality=yes
+					}
+					dynasty="Gryf"
+					birth_date=1463.12.24
+					monarch_name="August IV"
+					claim=80.000
+					who="WOL"
+					amount=46.000
+					history=yes
+				}
+			}
+			1512.3.11={
+				escort_ships=yes
+			}
+			1515.1.2={
+				foreign_heir={
+					id={
+						id=15425
+						type=48
+					}
+
+					name="Michal"
+					country="POL"
+					DIP=2
+					ADM=4
+					MIL=4
+					culture=saxon
+					religion=catholic
+					personalities={
+						cruel_personality=yes
+					}
+					dynasty="von Wettin"
+					birth_date=1465.9.18
+					monarch_name="Michal I"
+					claim=80.000
+					who="SAX"
+					amount=45.000
+					history=yes
+				}
+			}
+			1515.11.2={
+				foreign_heir={
+					id={
+						id=15411
+						type=48
+					}
+
+					name="August"
+					country="POL"
+					DIP=1
+					ADM=4
+					MIL=1
+					culture=pommeranian
+					religion=catholic
+					personalities={
+						righteous_personality=yes
+					}
+					dynasty="Gryf"
+					birth_date=1463.12.24
+					monarch_name="August IV"
+					claim=80.000
+					who="WOL"
+					amount=46.000
+					history=yes
+				}
+			}
+			1516.1.4={
+				leader={
+					name="Dominik Przyjemski"
+					type=general
+					siege=2
+					maneuver=1
+					fire=3
+					shock=2
+					activation=1516.1.4
+					birth_date=1479.6.24
+					id={
+						id=16690
+						type=49
+					}
+
+				}
+			}
+			1516.7.11={
+				naval_drill=yes
+			}
+			1517.8.8={
+				decision="statue_in_restraint_of_appeals"
+			}
+			1517.9.2={
+				foreign_heir={
+					id={
+						id=15425
+						type=48
+					}
+
+					name="Michal"
+					country="POL"
+					DIP=2
+					ADM=4
+					MIL=4
+					culture=saxon
+					religion=catholic
+					personalities={
+						cruel_personality=yes
+					}
+					dynasty="von Wettin"
+					birth_date=1465.9.18
+					monarch_name="Michal I"
+					claim=80.000
+					who="SAX"
+					amount=45.000
+					history=yes
+				}
+			}
+			1517.9.11={
+				decision="dissolution_of_the_monasteries"
+			}
+			1518.5.26={
+				claim_fabrication=yes
+			}
+			1518.6.11={
+				decision="conventicle_act"
+			}
+			1518.10.11={
+				state_propaganda=yes
+			}
+			1520.7.11={
+				copper_bottoms=yes
+			}
+			1522.2.11={
+				efficient_spies=yes
+			}
+			1523.9.11={
+				massed_battery=yes
+			}
+			1525.3.11={
+				agent_training=yes
+			}
+			1525.11.2={
+				foreign_heir={
+					id={
+						id=15411
+						type=48
+					}
+
+					name="August"
+					country="POL"
+					DIP=1
+					ADM=4
+					MIL=1
+					culture=pommeranian
+					religion=catholic
+					personalities={
+						righteous_personality=yes
+					}
+					dynasty="Gryf"
+					birth_date=1463.12.24
+					monarch_name="August IV"
+					claim=80.000
+					who="WOL"
+					amount=46.000
+					history=yes
+				}
+			}
+			1526.7.2={
+				foreign_heir={
+					id={
+						id=15425
+						type=48
+					}
+
+					name="Michal"
+					country="POL"
+					DIP=2
+					ADM=4
+					MIL=4
+					culture=saxon
+					religion=catholic
+					personalities={
+						cruel_personality=yes
+					}
+					dynasty="von Wettin"
+					birth_date=1465.9.18
+					monarch_name="Michal I"
+					claim=80.000
+					who="SAX"
+					amount=45.000
+					history=yes
+				}
+			}
+			1527.11.11={
+				vetting=yes
+				national_focus=DIP
+			}
+			1527.12.8={
+				decision="blasphemy_act"
+			}
+			1528.4.2={
+				foreign_heir={
+					id={
+						id=15411
+						type=48
+					}
+
+					name="August"
+					country="POL"
+					DIP=1
+					ADM=4
+					MIL=1
+					culture=pommeranian
+					religion=catholic
+					personalities={
+						righteous_personality=yes
+					}
+					dynasty="Gryf"
+					birth_date=1463.12.24
+					monarch_name="August IV"
+					claim=80.000
+					who="WOL"
+					amount=46.000
+					history=yes
+				}
+			}
+			1530.8.11={
+				privateers=yes
+			}
+			1532.5.20={
+				foreign_heir={
+					id={
+						id=16164
+						type=48
+					}
+
+					name="August"
+					country="POL"
+					DIP=4
+					ADM=2
+					MIL=2
+					culture=polish
+					religion=catholic
+					personalities={
+						scholar_personality=yes
+					}
+					dynasty="Taczanowski"
+					birth_date=1495.5.20
+					monarch_name="August IV"
+					claim=80.000
+					who="POL"
+					amount=10.000
+					history=yes
+				}
+			}
+			1533.8.11={
+				blackmailing=yes
+			}
+			1535.4.11={
+				decision="declaration_of_indulgence"
+			}
+		}
+flags={
+			burghers_tolerates_orthodoxy=1444.11.12
+			recent_estate_agenda=1472.4.11
+			became_great_power_flag=1446.8.1
+			pol_chose_pu_flag=1446.7.30
+			relocated_capital_warsawa=1459.7.8
+			pol_had_nieszawa_privileges_country_flag=1456.5.21
+			generate_army_organiser=1472.4.11
+			last_jousting_tournament_held=1465.11.12
+			pol_pact_conventa_flag=1470.7.26
+			pol_pact_conventa_flag_had_before=1470.7.26
+			normal_court_life=1485.11.19
+			bible_translated=1522.11.1
+			commedia_dellarte=1530.2.20
+			recent_land_seizure=1533.5.2
+		}
+hidden_flags={
+			has_won_war=1449.1.16
+		}
+capital=257
+original_capital=257
+trade_port=257
+base_tax=149.000
+development=301.314
+raw_development=303.000
+capped_development=303.000
+realm_development=301.314
+used_governing_capacity=254.490
+isolationism=2
+initialized_rivals=yes
+recalculate_strategy=no
+colors={
+			revolutionary_colors={
+				5 0 5 
+			}
+			color={
+				197 92 106 
+			}
+			map_color={
+				197 92 106 
+			}
+			country_color={
+				197 92 106 
+			}
+		}
+dirty_colony=yes
+primary_culture=polish
+dominant_culture=polish
+accepted_culture=ruthenian
+accepted_culture=romanian
+graphical_culture="easterngfx"
+religion=catholic
+dominant_religion=catholic
+technology_group=eastern
+unit_type=eastern
+technology={
+			adm_tech=11
+			dip_tech=9
+			mil_tech=10
+		}
+estate={
+			type="estate_church"
+			loyalty=22.378
+			influence_modifier={
+				value=5.000
+				desc="EST_VAL_CARDINAL_IN_ADMINISTRATION"
+				date=1546.7.30
+			}
+			granted_privileges={
+				{
+estate_church_religious_state 1455.2.3				}
+ {
+estate_church_papal_emissary 1456.2.22				}
+ {
+estate_church_clerical_oversight 1444.11.13				}
+ {
+estate_church_influence_temples 1444.11.16				}
+ 
+			}
+			num_of_estate_agendas_completed=1
+		}
+estate={
+			type="estate_nobles"
+			loyalty=57.000
+			territory=44.957
+			influence_modifier={
+				value=-10.000
+				desc="EST_VAL_NOBLES_DENIED_ACCESS_TO_ROYAL_BEDROOM"
+				date=1540.12.19
+			}
+			active_influences={
+				0 
+			}
+			granted_privileges={
+				{
+estate_nobles_nobility_primacy 1492.9.3				}
+ {
+estate_nobles_right_of_counsel 1444.11.14				}
+ {
+estate_nobles_golden_liberty 1444.11.11				}
+ {
+estate_nobles_pacta_conventa 1470.7.26				}
+ 
+			}
+			num_of_estate_agendas_completed=1
+		}
+estate={
+			type="estate_burghers"
+			loyalty=32.613
+			active_influences={
+				1 4 
+			}
+			granted_privileges={
+				{
+estate_burghers_land_of_commerce 1472.4.13				}
+ {
+estate_burghers_free_enterprise 1444.11.15				}
+ {
+estate_burghers_orthodox_tolerance 1444.11.12				}
+ 
+			}
+		}
+estate={
+			type="estate_cossacks"
+			loyalty=32.416
+			active_influences={
+				0 
+			}
+			granted_privileges={
+				{
+estate_cossacks_cossack_self_governance 1474.5.19				}
+ 
+			}
+		}
+interactions_last_used={
+{
+1 1472.4.11			}
+{
+2 1533.5.2			}
+		}
+rival={
+			country="TEU"
+			date=1462.5.24
+		}
+rival={
+			country="RUS"
+			date=1518.3.20
+		}
+rival={
+			country="HAB"
+			date=1534.1.29
+		}
+highest_possible_fort=2
+highest_possible_fort_building="fort_15th"
+transfer_home_bonus=0.100
+enemy="TEU"
+enemy="HAB"
+gave_access="DAN"
+gave_access="WOL"
+gave_access="VER"
+gave_access="RUS"
+our_spy_network="TUR"
+our_spy_network="TEU"
+our_spy_network="HAB"
+our_spy_network="RUS"
+their_spy_network="ALB"
+their_spy_network="HUN"
+their_spy_network="TEU"
+their_spy_network="LAN"
+their_spy_network="SRV"
+force_converted="---"
+last_election=1444.11.11
+active_policy={
+			policy="the_royal_commission_act"
+			date=1533.8.26
+		}
+active_policy={
+			policy="the_liquor_act"
+			date=1523.9.26
+		}
+current_power_projection=25.000
+great_power_score=499.000
+power_projection={
+			target="POL"
+			modifier="has_rival"
+			current=15.000
+		}
+power_projection={
+			target="POL"
+			modifier="great_power_8"
+			current=10.000
+		}
+navy_strength=2.07999
+parliament={
+			last_debate=1527.2.1
+			recalculate_issues=no
+			parliament_issues={
+				11 12 13 31 58 41 34 7 24 29 
+			}
+			enacted_parliament_issue="grant_consessions_to_the_burghers"
+		}
+num_of_cities=28
+num_of_provinces_in_states=28
+num_of_allies=3
+num_of_royal_marriages=1
+num_of_subjects=1
+num_of_cardinals=1
+num_owned_home_cores=28
+num_of_heretic_provs=15
+total_war_worth=144
+non_overseas_development=303.000
+num_of_controlled_cities=28
+num_of_ports=1
+num_of_non_cores=0
+num_of_core_ports=1
+num_of_total_ports=1
+num_subunits={
+			normal=43
+		}
+forts=4
+inland_sea_ratio=1.000
+average_unrest=-7.460
+average_effective_unrest=0.134
+average_autonomy=0.578
+average_autonomy_above_min=0.000
+average_home_autonomy=0.578
+friend_tags={
+			LIT POL NOV 
+		}
+num_of_leaders={
+			1 0 0 0 
+		}
+num_of_leaders_with_traits={
+			0 0 0 0 
+		}
+num_of_free_leaders={
+			0 0 0 0 
+		}
+border_provinces={
+			254 255 259 260 261 281 2424 2959 2961 2963 4523 4524 4528 4538 4541 2998 4531 256 1938 1940 4525 257 1756 2405 4530 268 
+		}
+neighbours={
+			HAB GLG BRA TEU LIT HUN WOL TUR 
+		}
+home_neighbours={
+			HAB GLG BRA TEU LIT HUN WOL TUR 
+		}
+core_neighbours={
+			HAB GLG BRA TEU LIT HUN WOL TUR 
+		}
+call_to_arms_friends={
+			GOT LIT RIG NAP 
+		}
+subjects={
+			LIT 
+		}
+allies={
+			GOT RIG NAP 
+		}
+extended_allies={
+			GOT RIG NAP 
+		}
+score_rating={
+			12.203 11.041 13.522 
+		}
+score_rank={
+			8 8 7 
+		}
+age_score={
+			175.202 12.379 0.000 0.000 
+		}
+vc_age_score={
+			0.000 0.000 0.000 0.000 
+		}
+score_place=11
+prestige=-0.523
+stability=2.000
+treasury=59.296
+estimated_monthly_income=30.697
+inflation=0.388
+under_construction={
+			0 0 0 0 0 0 0 
+		}
+under_construction_queued={
+			0 0 0 0 0 0 0 
+		}
+total_count={
+			16 11 5 0 4 6 1 
+		}
+owned_provinces={
+			254 255 259 260 261 281 2424 2959 2961 2963 4523 4524 4526 4528 4538 4541 2998 4531 256 1938 1940 4525 257 1756 2405 4529 4530 268 
+		}
+controlled_provinces={
+			4541 1938 261 1940 4538 281 1756 2405 4529 4530 2424 2961 257 256 4525 259 4531 254 4526 2963 4524 4528 2959 260 255 268 2998 4523 
+		}
+core_provinces={
+			254 255 258 259 260 261 262 281 1939 2424 2959 2960 2961 2963 4523 4524 4526 4527 4528 4533 4538 4541 2998 4531 256 1938 1940 4525 257 1756 2405 4529 4530 268 
+		}
+claim_provinces={
+			2997 160 161 4532 41 767 2958 42 43 1841 4704 4706 263 264 4723 
+		}
+update_opinion_cache=no
+needs_refresh=no
+cb={
+		}
+needs_rebel_unit_refresh=no
+wartax=yes
+land_maintenance=0.000
+naval_maintenance=0.000
+colonial_maintenance=1.000
+missionary_maintenance=1.000
+army_tradition=22.596
+navy_tradition=8.038
+last_war_ended=1487.2.22
+num_uncontested_cores=6
+loan_size=6
+estimated_loan=26.260
+religious_unity=1.000
+devotion=0.000
+meritocracy=0.000
+corruption=1.249
+legitimacy=69.125
+mercantilism=12.000
+splendor=93.000
+max_historic_army_professionalism=0.05002
+active_idea_groups={
+			POL_ideas=7
+			administrative_ideas=7
+			quality_ideas=7
+			spy_ideas=7
+		}
+advisor={
+			id=33927
+			type=51
+		}
+advisor={
+			id=35010
+			type=51
+		}
+advisor={
+			id=34250
+			type=51
+		}
+government={
+			government="monarchy"
+			reform_stack={
+				reforms={
+					"monarchy_mechanic"
+					"polish_elective_monarchy"
+					"quash_noble_power_reform"
+					"limit_imperial_court_reform"
+					"secure_clergy_power_reform"
+					"cossacks_registry_reform"
+				}
+				history={
+					"polish_great_sejm"
+					"polish_elective_monarchy"
+					"quash_noble_power_reform"
+					"limit_imperial_court_reform"
+					"secure_clergy_power_reform"
+					"cossacks_registry_reform"
+				}
+			}
+		}
+merchants={
+			envoy={
+				action=2
+				name="Eugeniusz Skarbek"
+				type=1
+				id=0
+			}
+			envoy={
+				action=2
+				name="Zygfryd Gosiewski"
+				type=1
+				id=1
+			}
+		}
+missionaries={
+			envoy={
+				name="Ludwik Mielzynski"
+				type=2
+				id=0
+			}
+		}
+diplomats={
+			envoy={
+				action=2
+				name="Michal Sierakowski"
+				type=3
+				id=0
+			}
+			envoy={
+				action=2
+				name="Ferdynand Houwaldt"
+				type=3
+				id=1
+			}
+			envoy={
+				action=2
+				name="Mariusz Lisowski"
+				type=3
+				id=2
+			}
+			envoy={
+				action=2
+				name="Aleksy Wielopolski"
+				type=3
+				id=3
+			}
+			envoy={
+				name="Henryk Arciszewski"
+				type=3
+				id=4
+			}
+		}
+modifier={
+			modifier="de_heretico_comburendo"
+			date=-1.1.1
+		}
+modifier={
+			modifier="pol_sejm_refuse_timer"
+			date=-1.1.1
+			ruler_modifier=yes
+			hidden=yes
+		}
+modifier={
+			modifier="pol_sejm_comply_policies"
+			date=-1.1.1
+			ruler_modifier=yes
+		}
+modifier={
+			modifier="papal_blessing"
+			date=1537.6.11
+		}
+modifier={
+			modifier="recent_papal_advisor_demand_timer"
+			date=1542.8.3
+			hidden=yes
+		}
+modifier={
+			modifier="the_statue_in_restraint_of_appeals"
+			date=-1.1.1
+		}
+modifier={
+			modifier="the_dissolution_of_the_monasteries"
+			date=-1.1.1
+		}
+modifier={
+			modifier="the_conventicle_act"
+			date=-1.1.1
+		}
+modifier={
+			modifier="tax_income_loss"
+			date=1540.1.16
+		}
+modifier={
+			modifier="pap_higher_curia_contribution_hidden_modifier"
+			date=1540.5.12
+			hidden=yes
+		}
+modifier={
+			modifier="recent_advisor_culture_benefits_timer"
+			date=1570.10.8
+			hidden=yes
+		}
+modifier={
+			modifier="corrupt_rolls_cooldown_timer"
+			date=1540.11.16
+			hidden=yes
+		}
+modifier={
+			modifier="cardinal_in_administration"
+			date=1546.7.30
+		}
+modifier={
+			modifier="consort_of_the_people"
+			date=-1.1.1
+			ruler_modifier=yes
+		}
+modifier={
+			modifier="the_blasphemy_act"
+			date=-1.1.1
+		}
+modifier={
+			modifier="freetrade_modifier"
+			date=1540.8.28
+		}
+modifier={
+			modifier="focus_on_covert_actions"
+			date=1540.12.4
+		}
+modifier={
+			modifier="the_declaration_of_indulgence"
+			date=-1.1.1
+		}
+manpower=35.801
+max_manpower=35.801
+sailors=780.000
+max_sailors=775.000
+sub_unit={
+			infantry="germanized_pike"
+			cavalry="hungarian_hussar"
+			artillery="culverin"
+			heavy_ship="carrack"
+			light_ship="caravel"
+			galley="galley"
+			transport="cog"
+		}
+mercenary_company={
+			id={
+				id=260
+				type=59
+			}
+
+			tag="merc_hadjuks"
+			modifier=1.000
+			leader={
+				name="Ábel Cantemiresti"
+				type=general
+				mercenary=yes
+				maneuver=1
+				fire=1
+				shock=3
+				activation=1521.12.10
+				birth_date=1505.12.10
+				id={
+					id=17975
+					type=49
+				}
+
+			}
+		}
+mercenary_company={
+			id={
+				id=261
+				type=59
+			}
+
+			tag="merc_novgorod_company"
+			modifier=1.000
+			leader={
+				name="Mitrofan Koroviev"
+				type=general
+				mercenary=yes
+				siege=3
+				maneuver=3
+				fire=1
+				shock=3
+				activation=1494.3.12
+				birth_date=1478.3.12
+				id={
+					id=12523
+					type=49
+				}
+
+			}
+		}
+mercenary_company={
+			id={
+				id=262
+				type=59
+			}
+
+			tag="merc_lithuanian_company"
+			modifier=1.000
+			leader={
+				name="Lasukas Giedraiciai"
+				type=general
+				mercenary=yes
+				siege=1
+				maneuver=5
+				fire=3
+				shock=3
+				activation=1511.8.27
+				birth_date=1495.8.27
+				id={
+					id=15870
+					type=49
+				}
+
+			}
+		}
+mercenary_company={
+			id={
+				id=263
+				type=59
+			}
+
+			tag="merc_independent_cossack_host"
+			modifier=1.000
+			leader={
+				name="Ryurik Woland"
+				type=general
+				mercenary=yes
+				maneuver=1
+				shock=3
+				activation=1520.6.29
+				birth_date=1504.6.29
+				id={
+					id=17661
+					type=49
+				}
+
+			}
+		}
+mercenary_company={
+			id={
+				id=264
+				type=59
+			}
+
+			tag="merc__local_free_company"
+			modifier=1.000
+		}
+mercenary_company={
+			id={
+				id=265
+				type=59
+			}
+
+			tag="merc__local_grand_company"
+			modifier=1.000
+		}
+mercenary_company={
+			id={
+				id=266
+				type=59
+			}
+
+			tag="merc__local_independent_army"
+			modifier=1.000
+		}
+mercenary_company={
+			id={
+				id=3356
+				type=59
+			}
+
+			tag="wandering_knights_of_rhodes"
+			modifier=1.000
+			leader={
+				name="Thomas Nikerites"
+				type=general
+				mercenary=yes
+				siege=3
+				maneuver=1
+				fire=2
+				shock=4
+				activation=1512.11.12
+				birth_date=1496.11.12
+				id={
+					id=16115
+					type=49
+				}
+
+			}
+		}
+army={
+			id={
+				id=118831
+				type=4713
+			}
+
+			name="Armia z Halicz"
+			leader={
+				id=16685
+				type=49
+			}
+
+			previous=4539
+			previous_war=4539
+			location=281
+			regiment={
+				id={
+					id=8121
+					type=55
+				}
+
+				name="2 º Regimiento de Sandomierz"
+				home=259
+				type="germanized_pike"
+				morale=3.219
+			}
+			regiment={
+				id={
+					id=667
+					type=55
+				}
+
+				name="1 º Regimiento de Sandomierz"
+				home=259
+				type="hungarian_hussar"
+				morale=3.219
+			}
+			regiment={
+				id={
+					id=8120
+					type=55
+				}
+
+				name="2 º Regimiento de Lublin"
+				home=260
+				type="germanized_pike"
+				morale=3.219
+			}
+			regiment={
+				id={
+					id=20516
+					type=55
+				}
+
+				name="1 º Regimiento de Perejaslavas"
+				home=2407
+				type="culverin"
+				morale=3.219
+			}
+			regiment={
+				id={
+					id=20543
+					type=55
+				}
+
+				name="1 º Regimiento de Gardinas"
+				home=1937
+				type="hungarian_hussar"
+				morale=3.219
+			}
+			regiment={
+				id={
+					id=8124
+					type=55
+				}
+
+				name="1 º Regimiento de Palenké"
+				home=269
+				type="germanized_pike"
+				morale=3.219
+			}
+			regiment={
+				id={
+					id=16136
+					type=55
+				}
+
+				name="1 º Regimiento de Lublin"
+				home=260
+				type="hungarian_hussar"
+				morale=3.219
+			}
+			regiment={
+				id={
+					id=20515
+					type=55
+				}
+
+				name="1 º Regimiento de Kijevas"
+				home=280
+				type="culverin"
+				morale=3.219
+			}
+			regiment={
+				id={
+					id=20551
+					type=55
+				}
+
+				name="1 º Regimiento de Rivne"
+				home=2962
+				type="culverin"
+				morale=3.219
+			}
+			regiment={
+				id={
+					id=26609
+					type=55
+				}
+
+				name="1 º Regimiento de Rawa"
+				home=4525
+				type="germanized_pike"
+				morale=3.219
+			}
+			regiment={
+				id={
+					id=26616
+					type=55
+				}
+
+				name="3 º Regimiento de Sandomierz"
+				home=259
+				type="germanized_pike"
+				morale=3.219
+			}
+			regiment={
+				id={
+					id=26624
+					type=55
+				}
+
+				name="2 º Regimiento de Varsovia"
+				home=257
+				type="culverin"
+				morale=3.219
+			}
+			regiment={
+				id={
+					id=26635
+					type=55
+				}
+
+				name="2 º Regimiento de Wizna"
+				home=1938
+				type="culverin"
+				morale=3.219
+			}
+			regiment={
+				id={
+					id=29595
+					type=55
+				}
+
+				name="4 º Regimiento de Wizna"
+				home=1938
+				type="germanized_pike"
+				morale=3.219
+			}
+			regiment={
+				id={
+					id=31066
+					type=55
+				}
+
+				name="5 º Regimiento de Wizna"
+				home=1938
+				type="germanized_pike"
+				morale=3.219
+			}
+			regiment={
+				id={
+					id=34447
+					type=55
+				}
+
+				name="4 º Regimiento de Rawa"
+				home=4525
+				type="hungarian_hussar"
+				morale=3.219
+			}
+			min_removal_date=1465.10.14
+			movement_progress_last_updated=1535.8.2
+			graphical_culture="easterngfx"
+			main_army=yes
+			hunter_killer=yes
+		}
+navy={
+			id={
+				id=42
+				type=54
+			}
+
+			name="1º  Flota"
+			previous=1322
+			previous_war=1322
+			location=1756
+			ship={
+				id={
+					id=242
+					type=55
+				}
+
+				name="Râul Prut"
+				home=268
+				type="galley"
+				morale=2.232
+				last_target={
+					id=17887
+					type=55
+				}
+
+			}
+			ship={
+				id={
+					id=243
+					type=55
+				}
+
+				name="Stefan cel Mare"
+				home=268
+				type="galley"
+				morale=2.232
+				last_target={
+					id=16931
+					type=55
+				}
+
+			}
+			ship={
+				id={
+					id=244
+					type=55
+				}
+
+				name="Iuga"
+				home=268
+				type="galley"
+				morale=2.232
+				last_target={
+					id=17610
+					type=55
+				}
+
+			}
+			ship={
+				id={
+					id=249
+					type=55
+				}
+
+				name="Athleta Christi"
+				home=268
+				type="cog"
+				morale=2.232
+				last_target={
+					id=17610
+					type=55
+				}
+
+			}
+			ship={
+				id={
+					id=17184
+					type=55
+				}
+
+				name="Wolynskie"
+				home=1756
+				type="galley"
+				morale=2.232
+				last_target={
+					id=17610
+					type=55
+				}
+
+			}
+			ship={
+				id={
+					id=29828
+					type=55
+				}
+
+				name="Krakowskie"
+				home=1756
+				type="galley"
+				morale=2.232
+			}
+			ship={
+				id={
+					id=29969
+					type=55
+				}
+
+				name="Nowy Czarny Orzel"
+				home=282
+				type="galley"
+				morale=2.232
+			}
+			movement_progress_last_updated=1535.8.2
+			graphical_culture="easterngfx"
+			visible_to_ai=yes
+			last_at_sea=1535.8.2
+			active_fraction_last_month=0.000
+		}
+navy={
+			id={
+				id=43
+				type=54
+			}
+
+			name="2º  Flota"
+			previous=1322
+			previous_war=1322
+			location=1756
+			ship={
+				id={
+					id=247
+					type=55
+				}
+
+				name="Vaslui"
+				home=268
+				type="barque"
+				morale=2.232
+				last_target={
+					id=17333
+					type=55
+				}
+
+			}
+			ship={
+				id={
+					id=248
+					type=55
+				}
+
+				name="Baia"
+				home=268
+				type="barque"
+				morale=2.232
+				last_target={
+					id=17610
+					type=55
+				}
+
+			}
+			ship={
+				id={
+					id=17347
+					type=55
+				}
+
+				name="Kaliskie"
+				home=282
+				type="barque"
+				morale=2.232
+				last_target={
+					id=17887
+					type=55
+				}
+
+			}
+			ship={
+				id={
+					id=17484
+					type=55
+				}
+
+				name="Leczyckie"
+				home=2406
+				type="barque"
+				morale=2.232
+				last_target={
+					id=16931
+					type=55
+				}
+
+			}
+			movement_progress_last_updated=1535.8.2
+			graphical_culture="easterngfx"
+			visible_to_ai=yes
+			last_at_sea=1535.8.2
+			active_fraction_last_month=0.000
+		}
+army={
+			id={
+				id=12768
+				type=54
+			}
+
+			name="Armia z Wizna"
+			previous=4538
+			previous_war=4538
+			location=260
+			regiment={
+				id={
+					id=26919
+					type=55
+				}
+
+				name="3 º Regimiento de Wizna"
+				home=1938
+				type="germanized_pike"
+				morale=3.219
+			}
+			regiment={
+				id={
+					id=26937
+					type=55
+				}
+
+				name="3 º Regimiento de Varsovia"
+				home=257
+				type="germanized_pike"
+				morale=3.219
+			}
+			regiment={
+				id={
+					id=28484
+					type=55
+				}
+
+				name="4 º Regimiento de Varsovia"
+				home=257
+				type="germanized_pike"
+				morale=3.219
+			}
+			regiment={
+				id={
+					id=28491
+					type=55
+				}
+
+				name="5 º Regimiento de Sandomierz"
+				home=259
+				type="germanized_pike"
+				morale=3.219
+			}
+			regiment={
+				id={
+					id=28493
+					type=55
+				}
+
+				name="1 º Regimiento de Dobrzyn"
+				home=4524
+				type="germanized_pike"
+				morale=3.219
+			}
+			regiment={
+				id={
+					id=28494
+					type=55
+				}
+
+				name="1 º Regimiento de Naklo"
+				home=2963
+				type="germanized_pike"
+				morale=3.219
+			}
+			regiment={
+				id={
+					id=29598
+					type=55
+				}
+
+				name="2 º Regimiento de Plock"
+				home=256
+				type="germanized_pike"
+				morale=3.219
+			}
+			regiment={
+				id={
+					id=29631
+					type=55
+				}
+
+				name="7 º Regimiento de Sandomierz"
+				home=259
+				type="hungarian_hussar"
+				morale=3.219
+			}
+			regiment={
+				id={
+					id=31064
+					type=55
+				}
+
+				name="8 º Regimiento de Sandomierz"
+				home=259
+				type="germanized_pike"
+				morale=3.219
+				last_target={
+					id=36736
+					type=55
+				}
+
+			}
+			regiment={
+				id={
+					id=31067
+					type=55
+				}
+
+				name="2 º Regimiento de Rawa"
+				home=4525
+				type="germanized_pike"
+				morale=3.219
+				last_target={
+					id=36736
+					type=55
+				}
+
+			}
+			regiment={
+				id={
+					id=34210
+					type=55
+				}
+
+				name="5 º Regimiento de Varsovia"
+				home=257
+				type="hungarian_hussar"
+				morale=3.219
+			}
+			regiment={
+				id={
+					id=34230
+					type=55
+				}
+
+				name="3 º Regimiento de Rawa"
+				home=4525
+				type="hungarian_hussar"
+				morale=3.219
+			}
+			regiment={
+				id={
+					id=34229
+					type=55
+				}
+
+				name="1 º Regimiento de Wizna"
+				home=1938
+				type="hungarian_hussar"
+				morale=3.219
+			}
+			regiment={
+				id={
+					id=34226
+					type=55
+				}
+
+				name="3 º Regimiento de Plock"
+				home=256
+				type="hungarian_hussar"
+				morale=3.219
+				last_target={
+					id=36736
+					type=55
+				}
+
+			}
+			regiment={
+				id={
+					id=34432
+					type=55
+				}
+
+				name="6 º Regimiento de Varsovia"
+				home=257
+				type="hungarian_hussar"
+				morale=3.219
+				last_target={
+					id=36736
+					type=55
+				}
+
+			}
+			regiment={
+				id={
+					id=34446
+					type=55
+				}
+
+				name="6 º Regimiento de Wizna"
+				home=1938
+				type="hungarian_hussar"
+				morale=3.219
+				last_target={
+					id=36736
+					type=55
+				}
+
+			}
+			movement_progress_last_updated=1535.8.2
+			graphical_culture="easterngfx"
+			main_army=yes
+			was_previous=yes
+		}
+active_relations={
+POL={
+				attitude="attitude_neutral"
+			}
+HAB={
+				opinion={
+					modifier="aggressive_expansion"
+					date=1533.7.2
+					current_opinion=-20.106
+					expiry_date=yes
+				}
+				cached_sum=-20
+				trust_value=35
+				last_send_diplomat=1534.11.2
+				last_war=1487.2.22
+				last_warscore=76
+				spy_network=370
+				attitude="attitude_rivalry"
+				has_claim=yes
+				has_core_claim=yes
+				has_culture_group_claim=yes
+				is_building_spy_network=yes
+			}
+}
+leader={
+			id=16685
+			type=49
+		}
+foreign_heir={
+			id={
+				id=16180
+				type=48
+			}
+
+			name="Stefan"
+			country="POL"
+			DIP=4
+			ADM=5
+			MIL=3
+			culture=pommeranian
+			religion=catholic
+			dynasty="Gryf"
+			birth_date=1499.12.7
+			monarch_name="Stefan I"
+			claim=80.000
+			who="STE"
+			amount=5.000
+		}
+decision_seed=1688392735
+monarch={
+			id=15146
+			type=48
+		}
+heir={
+			id=16164
+			type=48
+		}
+queen={
+			id=15386
+			type=48
+		}
+original_dynasty="Jagiellon"
+num_of_consorts=1
+ruler_is_foreigner=yes
+is_great_power=yes
+inauguration=1507.3.29
+previous_monarch={
+			id=8947
+			type=48
+		}
+previous_monarch={
+			id=6159
+			type=48
+		}
+previous_monarch={
+			id=13160
+			type=48
+		}
+previous_monarch={
+			id=13895
+			type=48
+		}
+previous_monarch={
+			id=14113
+			type=48
+		}
+historical_friends={
+			"LIT"
+		}
+historical_rivals={
+			"TEU"
+		}
+powers={
+			485 246 148 
+		}
+anti_nation_ruining_end_date=1499.11.1
+spy_propensity=31.680
+stability_reasons={
+{
+10005 -7.000			}
+{
+12250 -4.000			}
+{
+12317 -1.000			}
+{
+13432 14.000			}
+		}
+innovativeness=6.122
+completed_missions={
+			"pol_deal_mazovia"
+			"pol_moldavia"
+			"pol_polish_renaissance"
+			"pol_raise_noble_host"
+		}
+country_missions={
+mission_slot={
+poland_sca_slot_1 poland_sca_slot_1_b poland_sca_slot_1_c poland_sca_slot_1_d 			}
+mission_slot={
+poland_sca_slot_2_a poland_sca_slot_2_b poland_sca_slot_2_c poland_sca_slot_2_d poland_sca_slot_2_e 			}
+mission_slot={
+poland_sca_slot_3_a poland_sca_slot_3_b 			}
+mission_slot={
+poland_sca_slot_4_a poland_sca_slot_4_b poland_sca_slot_4_c poland_sca_slot_4_d poland_sca_slot_4_e 			}
+mission_slot={
+poland_sca_slot_5_branching_lit_hre poland_sca_slot_5_b poland_sca_slot_5_c poland_sca_slot_5_d poland_sca_slot_5_e 			}
+		}
+government_reform_progress=157.262
+}
+}
+provinces={
+-60={
+name="Alta Lusacia"
+owner="HAB"
+controller="HAB"
+previous_controller="BOH"
+cores={
+			SOR BOH HAB 
+		}
+claims={
+			HUN 
+		}
+trade="saxony"
+culture=sorbian
+religion=catholic
+capital="Budyšín"
+is_city=yes
+base_tax=2.000
+base_production=2.000
+base_manpower=1.000
+hre=yes
+trade_goods=cloth
+local_autonomy=27.400
+modifier={
+			modifier="autonomy_decreased"
+			date=1555.9.6
+		}
+modifier={
+			modifier="recent_uprising"
+			date=1542.9.13
+		}
+}
+-72={
+name="Brisgovia"
+owner="HAB"
+controller="HAB"
+previous_controller="HAB"
+cores={
+			HAB TIR 
+		}
+claims={
+			WUR BAD 
+		}
+trade="rheinland"
+culture=swabian
+religion=catholic
+capital="Freiburg"
+is_city=yes
+garrison=2000.000
+base_tax=4.000
+base_production=4.000
+base_manpower=3.000
+hre=yes
+trade_goods=glass
+buildings={
+			fort_15th=yes
+		}
+}
+-73={
+name="Tirol"
+owner="HAB"
+controller="HAB"
+previous_controller="HAB"
+cores={
+			HAB TIR 
+		}
+claims={
+			UBV AUG LBV 
+		}
+trade="wien"
+culture=austrian
+religion=catholic
+capital="Innsbruck"
+is_city=yes
+base_tax=4.000
+base_production=7.000
+base_manpower=2.000
+hre=yes
+trade_goods=gold
+buildings={
+			temple=yes
+		}
+modifier={
+			modifier="hab_schwaz_mine"
+			date=-1.1.1
+			permanent=yes
+		}
+modifier={
+			modifier="hab_tirol_mine"
+			date=-1.1.1
+		}
+modifier={
+			modifier="estate_church_development_of_temples_mod"
+			date=-1.1.1
+		}
+}
+-94={
+name="Lützelburg"
+owner="HAB"
+controller="HAB"
+previous_controller="BUR"
+cores={
+			BUR LUX HAB 
+		}
+claims={
+			FRA 
+		}
+trade="champagne"
+culture=wallonian
+religion=catholic
+capital="Luxemburg"
+is_city=yes
+garrison=2000.000
+base_tax=5.000
+base_production=5.000
+base_manpower=2.000
+hre=yes
+trade_goods=iron
+buildings={
+			workshop=yes
+			fort_15th=yes
+		}
+}
+-106={
+name="Muden"
+owner="HAB"
+controller="HAB"
+previous_controller="FER"
+cores={
+			FER MOD HAB 
+		}
+trade="venice"
+culture=romagnan
+religion=catholic
+capital="Modena"
+is_city=yes
+garrison=2000.000
+base_tax=4.000
+base_production=4.000
+base_manpower=2.000
+hre=yes
+trade_goods=livestock
+local_autonomy=28.000
+buildings={
+			workshop=yes
+			temple=yes
+			fort_15th=yes
+		}
+modifier={
+			modifier="estate_church_development_of_temples_mod"
+			date=-1.1.1
+		}
+modifier={
+			modifier="autonomy_decreased"
+			date=1555.9.6
+		}
+}
+-108={
+name="Welsch-Bern"
+owner="HAB"
+controller="HAB"
+previous_controller="HAB"
+cores={
+			VRN VEN HAB 
+		}
+trade="venice"
+culture=venetian
+religion=catholic
+capital="Verona"
+is_city=yes
+garrison=450.000
+base_tax=6.000
+base_production=6.000
+base_manpower=2.000
+trade_goods=grain
+buildings={
+			marketplace=yes
+			temple=yes
+		}
+modifier={
+			modifier="estate_church_development_of_temples_mod"
+			date=-1.1.1
+		}
+modifier={
+			modifier="autonomy_decreased"
+			date=1555.9.6
+		}
+modifier={
+			modifier="recent_uprising"
+			date=1544.2.11
+		}
+center_of_trade=2
+}
+-110={
+name="Welschtirol"
+owner="HAB"
+controller="HAB"
+previous_controller="HAB"
+cores={
+			TNT HAB 
+		}
+claims={
+			HAB 
+		}
+trade="wien"
+culture=venetian
+religion=catholic
+capital="Trent"
+is_city=yes
+garrison=2000.000
+base_tax=7.000
+base_production=3.000
+base_manpower=1.000
+hre=yes
+trade_goods=iron
+buildings={
+			fort_15th=yes
+			cathedral=yes
+		}
+modifier={
+			modifier="estate_church_development_of_temples_mod"
+			date=-1.1.1
+		}
+}
+-111={
+name="Friaul"
+owner="HAB"
+controller="HAB"
+previous_controller="HAB"
+cores={
+			AQU VEN HAB 
+		}
+trade="venice"
+culture=venetian
+religion=catholic
+capital="Udine"
+is_city=yes
+base_tax=5.000
+base_production=5.000
+base_manpower=2.000
+trade_goods=wine
+local_autonomy=1.390
+buildings={
+			shipyard=yes
+		}
+modifier={
+			modifier="local_protectionism"
+			date=1541.9.18
+		}
+}
+-128={
+name="Carintia"
+owner="HAB"
+controller="HAB"
+previous_controller="HAB"
+cores={
+			HAB STY 
+		}
+trade="wien"
+culture=austrian
+religion=catholic
+capital="Klagenfurt"
+is_city=yes
+garrison=2000.000
+base_tax=6.000
+base_production=5.000
+base_manpower=3.000
+hre=yes
+trade_goods=iron
+buildings={
+			workshop=yes
+			temple=yes
+			fort_15th=yes
+		}
+modifier={
+			modifier="estate_church_development_of_temples_mod"
+			date=-1.1.1
+		}
+}
+-129={
+name="Carniola"
+owner="HAB"
+controller="HAB"
+previous_controller="HAB"
+cores={
+			HAB CLI 
+		}
+trade="venice"
+culture=slovene
+religion=catholic
+capital="Laibach"
+is_city=yes
+base_tax=5.000
+base_production=4.000
+base_manpower=2.000
+hre=yes
+trade_goods=livestock
+}
+-130={
+name="Istrien"
+owner="HAB"
+controller="HAB"
+previous_controller="REB"
+cores={
+			DAL HAB 
+		}
+claims={
+			HUN 
+		}
+trade="venice"
+culture=dalmatian
+religion=catholic
+capital="Pula"
+is_city=yes
+base_tax=2.000
+base_production=3.000
+base_manpower=3.000
+trade_goods=salt
+local_autonomy=5.150
+buildings={
+			marketplace=yes
+		}
+modifier={
+			modifier="autonomy_decreased"
+			date=1555.9.6
+		}
+modifier={
+			modifier="recent_uprising"
+			date=1544.2.11
+		}
+center_of_trade=1
+}
+-132={
+name="Steiamoak"
+owner="HAB"
+controller="HAB"
+previous_controller="HAB"
+cores={
+			HAB STY 
+		}
+trade="wien"
+culture=austrian
+religion=catholic
+capital="Judenburg"
+is_city=yes
+garrison=2000.000
+base_tax=6.000
+base_production=4.000
+base_manpower=4.000
+hre=yes
+trade_goods=grain
+buildings={
+			temple=yes
+			barracks=yes
+			fort_15th=yes
+		}
+modifier={
+			modifier="estate_church_development_of_temples_mod"
+			date=-1.1.1
+		}
+}
+-133={
+name="Ob der Enns"
+owner="HAB"
+controller="HAB"
+previous_controller="HAB"
+cores={
+			HAB 
+		}
+claims={
+			UBV 
+		}
+trade="wien"
+culture=austrian
+religion=catholic
+capital="Linz"
+is_city=yes
+base_tax=6.000
+base_production=4.000
+base_manpower=4.000
+hre=yes
+trade_goods=grain
+buildings={
+			temple=yes
+			barracks=yes
+		}
+modifier={
+			modifier="estate_church_development_of_temples_mod"
+			date=-1.1.1
+		}
+}
+-134={
+name="Viena"
+owner="HAB"
+controller="HAB"
+previous_controller="HAB"
+cores={
+			HAB 
+		}
+trade="wien"
+culture=austrian
+religion=catholic
+capital="Wien"
+is_city=yes
+garrison=3000.000
+base_tax=11.000
+base_production=13.000
+base_manpower=8.000
+hre=yes
+trade_goods=wine
+buildings={
+			marketplace=yes
+			workshop=yes
+			temple=yes
+			barracks=yes
+			fort_15th=yes
+			university=yes
+		}
+modifier={
+			modifier="estate_church_development_of_temples_mod"
+			date=-1.1.1
+		}
+modifier={
+			modifier="improved_fortifications"
+			date=-1.1.1
+		}
+center_of_trade=2
+}
+-137={
+name="Ragusa"
+owner="HAB"
+controller="HAB"
+previous_controller="HAB"
+cores={
+			RAG DAL HAB 
+		}
+claims={
+			HUN TUR 
+		}
+trade="ragusa"
+culture=dalmatian
+religion=catholic
+capital="Ragusa"
+is_city=yes
+garrison=2000.000
+base_tax=10.000
+base_production=6.000
+base_manpower=3.000
+trade_goods=salt
+local_autonomy=36.600
+buildings={
+			marketplace=yes
+			temple=yes
+			fort_15th=yes
+		}
+modifier={
+			modifier="estate_church_development_of_temples_mod"
+			date=-1.1.1
+		}
+center_of_trade=1
+}
+-189={
+name="Nanzig"
+owner="HAB"
+controller="HAB"
+previous_controller="HAB"
+cores={
+			LOR BUR HAB 
+		}
+claims={
+			FRA 
+		}
+trade="champagne"
+culture=burgundian
+religion=catholic
+capital="Nancy"
+is_city=yes
+garrison=2000.000
+base_tax=5.000
+base_production=5.000
+base_manpower=5.000
+hre=yes
+trade_goods=iron
+buildings={
+			marketplace=yes
+			workshop=yes
+			fort_15th=yes
+		}
+}
+-192={
+name="Dision"
+owner="HAB"
+controller="HAB"
+previous_controller="SWI"
+cores={
+			BUR HAB 
+		}
+claims={
+			FRA 
+		}
+trade="champagne"
+culture=burgundian
+religion=catholic
+capital="Dijon"
+is_city=yes
+base_tax=10.000
+base_production=8.000
+base_manpower=7.000
+trade_goods=wine
+buildings={
+			marketplace=yes
+			workshop=yes
+			temple=yes
+			courthouse=yes
+		}
+modifier={
+			modifier="estate_church_development_of_temples_mod"
+			date=-1.1.1
+		}
+center_of_trade=2
+}
+-254={
+name="Poznan"
+owner="POL"
+controller="POL"
+previous_controller="BOH"
+seat_in_parliament={
+			bribe="estate_nobles_bribe"
+		}
+cores={
+			POL 
+		}
+claims={
+			TEU 
+		}
+trade="krakow"
+culture=polish
+religion=catholic
+capital="Poznan"
+is_city=yes
+garrison=2000.000
+base_tax=9.000
+base_production=11.000
+base_manpower=5.000
+trade_goods=salt
+buildings={
+			workshop=yes
+			temple=yes
+			fort_15th=yes
+		}
+modifier={
+			modifier="gov_expanded_temple_rights_mod"
+			date=-1.1.1
+		}
+}
+-255={
+name="Kalisz"
+owner="POL"
+controller="POL"
+previous_controller="BOH"
+cores={
+			POL 
+		}
+claims={
+			TEU 
+		}
+trade="krakow"
+culture=polish
+religion=catholic
+capital="Kalisz"
+is_city=yes
+base_tax=4.000
+base_production=4.000
+base_manpower=1.000
+trade_goods=cloth
+}
+-256={
+name="Plock"
+owner="POL"
+controller="POL"
+previous_controller="HAB"
+seat_in_parliament={
+			back=yes
+			bribe="gain_corruption"
+		}
+cores={
+			MAZ POL 
+		}
+claims={
+			TEU 
+		}
+trade="krakow"
+culture=polish
+religion=catholic
+capital="Plock"
+is_city=yes
+garrison=2000.000
+base_tax=5.000
+base_production=6.000
+base_manpower=2.000
+trade_goods=grain
+buildings={
+			fort_15th=yes
+		}
+}
+-257={
+name="Varsovia"
+owner="POL"
+controller="POL"
+previous_controller="HAB"
+seat_in_parliament={
+			back=yes
+			bribe="lose_army_tradition"
+		}
+cores={
+			MAZ POL 
+		}
+claims={
+			TEU 
+		}
+trade="krakow"
+culture=polish
+religion=catholic
+capital="Warszawa"
+is_city=yes
+garrison=1000.000
+base_tax=10.000
+base_production=8.000
+base_manpower=4.000
+trade_goods=cloth
+buildings={
+			temple=yes
+		}
+modifier={
+			modifier="gov_expanded_temple_rights_mod"
+			date=-1.1.1
+		}
+modifier={
+			modifier="pol_polish_seat_of_power_modifier"
+			date=1538.8.11
+		}
+center_of_trade=2
+}
+-258={
+name="Schieratz"
+owner="HAB"
+controller="HAB"
+previous_controller="BOH"
+cores={
+			POL BOH HAB 
+		}
+trade="krakow"
+culture=polish
+religion=catholic
+capital="Sieradz"
+is_city=yes
+base_tax=3.000
+base_production=3.000
+base_manpower=1.000
+trade_goods=grain
+local_autonomy=27.400
+modifier={
+			modifier="autonomy_decreased"
+			date=1555.9.6
+		}
+modifier={
+			modifier="recent_uprising"
+			date=1538.5.13
+		}
+}
+-259={
+name="Sandomierz"
+owner="POL"
+controller="POL"
+previous_controller="HAB"
+cores={
+			POL 
+		}
+trade="krakow"
+culture=polish
+religion=catholic
+capital="Sandomierz"
+is_city=yes
+base_tax=4.000
+base_production=4.000
+base_manpower=1.000
+trade_goods=cloth
+}
+-260={
+name="Lublin"
+owner="POL"
+controller="POL"
+previous_controller="BOH"
+seat_in_parliament={
+			bribe="diplomatic_support"
+		}
+cores={
+			POL 
+		}
+trade="krakow"
+culture=polish
+religion=catholic
+capital="Lublin"
+is_city=yes
+base_tax=10.000
+base_production=7.000
+base_manpower=3.000
+trade_goods=cloth
+buildings={
+			temple=yes
+		}
+modifier={
+			modifier="gov_expanded_temple_rights_mod"
+			date=-1.1.1
+		}
+center_of_trade=2
+}
+-261={
+name="Halicz"
+owner="POL"
+controller="POL"
+previous_controller="REB"
+cores={
+			POL VOL 
+		}
+trade="krakow"
+culture=ruthenian
+religion=orthodox
+capital="Halicz"
+is_city=yes
+base_tax=3.000
+base_production=3.000
+base_manpower=2.000
+trade_goods=grain
+modifier={
+			modifier="estate_burghers_guaranteed_autonomy_mod"
+			date=-1.1.1
+		}
+}
+-262={
+name="Krakau"
+owner="HAB"
+controller="HAB"
+previous_controller="BOH"
+cores={
+			POL KRA BOH HAB 
+		}
+trade="krakow"
+culture=polish
+religion=catholic
+capital="Kraków"
+is_city=yes
+garrison=2000.000
+base_tax=8.000
+base_production=11.000
+base_manpower=7.000
+trade_goods=salt
+local_autonomy=27.400
+buildings={
+			marketplace=yes
+			workshop=yes
+			temple=yes
+			fort_15th=yes
+			regimental_camp=yes
+		}
+modifier={
+			modifier="estate_church_development_of_temples_mod"
+			date=-1.1.1
+		}
+modifier={
+			modifier="autonomy_decreased"
+			date=1555.9.6
+		}
+center_of_trade=2
+}
+-263={
+name="Racibórz"
+owner="HAB"
+controller="HAB"
+previous_controller="BOH"
+cores={
+			OPL BOH HAB 
+		}
+claims={
+			HAB HUN POL 
+		}
+trade="krakow"
+culture=schlesian
+religion=catholic
+capital="Ratibor"
+is_city=yes
+base_tax=4.000
+base_production=3.000
+base_manpower=2.000
+hre=yes
+trade_goods=iron
+local_autonomy=27.400
+buildings={
+			temple=yes
+		}
+modifier={
+			modifier="estate_church_development_of_temples_mod"
+			date=-1.1.1
+		}
+modifier={
+			modifier="autonomy_decreased"
+			date=1555.9.6
+		}
+}
+-264={
+name="Breslavia"
+owner="HAB"
+controller="HAB"
+previous_controller="BOH"
+cores={
+			OPL BOH HAB 
+		}
+claims={
+			HAB HUN POL 
+		}
+trade="krakow"
+culture=schlesian
+religion=catholic
+capital="Breslau"
+is_city=yes
+base_tax=6.000
+base_production=7.000
+base_manpower=3.000
+hre=yes
+trade_goods=cloth
+local_autonomy=27.400
+buildings={
+			marketplace=yes
+			workshop=yes
+			temple=yes
+			regimental_camp=yes
+		}
+modifier={
+			modifier="estate_church_development_of_temples_mod"
+			date=-1.1.1
+		}
+modifier={
+			modifier="autonomy_decreased"
+			date=1555.9.6
+		}
+center_of_trade=1
+}
+-265={
+name="Brünn"
+owner="HAB"
+controller="HAB"
+previous_controller="BOH"
+cores={
+			BOH MVA HAB 
+		}
+claims={
+			HUN 
+		}
+trade="wien"
+culture=czech
+religion=catholic
+capital="Brno"
+is_city=yes
+base_tax=4.000
+base_production=5.000
+base_manpower=2.000
+hre=yes
+trade_goods=wine
+local_autonomy=27.400
+buildings={
+			workshop=yes
+			temple=yes
+		}
+modifier={
+			modifier="estate_church_development_of_temples_mod"
+			date=-1.1.1
+		}
+modifier={
+			modifier="autonomy_decreased"
+			date=1555.9.6
+		}
+}
+-266={
+name="Prag"
+owner="HAB"
+controller="HAB"
+previous_controller="REB"
+cores={
+			BOH HAB 
+		}
+trade="saxony"
+culture=czech
+religion=catholic
+capital="Praha"
+is_city=yes
+base_tax=9.000
+base_production=13.000
+base_manpower=6.000
+hre=yes
+trade_goods=cloth
+local_autonomy=27.400
+buildings={
+			marketplace=yes
+			workshop=yes
+			temple=yes
+			barracks=yes
+			regimental_camp=yes
+		}
+modifier={
+			modifier="estate_church_development_of_temples_mod"
+			date=-1.1.1
+		}
+modifier={
+			modifier="autonomy_decreased"
+			date=1555.9.6
+		}
+modifier={
+			modifier="recent_uprising"
+			date=1539.3.13
+		}
+center_of_trade=2
+}
+-267={
+name="Pilsen"
+owner="HAB"
+controller="HAB"
+previous_controller="BOH"
+cores={
+			BOH HAB 
+		}
+trade="saxony"
+culture=czech
+religion=catholic
+capital="Plzen"
+is_city=yes
+base_tax=5.000
+base_production=5.000
+base_manpower=1.000
+hre=yes
+trade_goods=naval_supplies
+local_autonomy=27.400
+buildings={
+			temple=yes
+		}
+modifier={
+			modifier="estate_church_development_of_temples_mod"
+			date=-1.1.1
+		}
+modifier={
+			modifier="autonomy_decreased"
+			date=1555.9.6
+		}
+modifier={
+			modifier="recent_uprising"
+			date=1539.3.13
+		}
+}
+-268={
+name="Suczawa"
+owner="POL"
+controller="POL"
+previous_controller="REB"
+cores={
+			MOL POL 
+		}
+claims={
+			HUN 
+		}
+trade="crimea"
+culture=romanian
+religion=orthodox
+capital="Suceava"
+is_city=yes
+base_tax=7.000
+base_production=5.000
+base_manpower=2.000
+trade_goods=livestock
+buildings={
+			temple=yes
+		}
+modifier={
+			modifier="estate_burghers_guaranteed_autonomy_mod"
+			date=-1.1.1
+		}
+modifier={
+			modifier="gov_expanded_temple_rights_mod"
+			date=-1.1.1
+		}
+}
+-281={
+name="Podole"
+owner="POL"
+controller="POL"
+previous_controller="REB"
+cores={
+			VOL POL 
+		}
+claims={
+			RUS 
+		}
+trade="kiev"
+culture=ruthenian
+religion=orthodox
+capital="Kamieniec"
+is_city=yes
+base_tax=4.000
+base_production=2.000
+base_manpower=1.000
+trade_goods=livestock
+modifier={
+			modifier="estate_burghers_guaranteed_autonomy_mod"
+			date=-1.1.1
+		}
+}
+-1756={
+name="Besarabia"
+owner="POL"
+controller="POL"
+previous_controller="MOL"
+cores={
+			MOL POL 
+		}
+claims={
+			HUN 
+		}
+trade="crimea"
+culture=romanian
+religion=orthodox
+capital="Kilia"
+is_city=yes
+garrison=2000.000
+base_tax=5.000
+base_production=4.000
+base_manpower=4.000
+trade_goods=wool
+buildings={
+			marketplace=yes
+			temple=yes
+			fort_15th=yes
+		}
+modifier={
+			modifier="danube_estuary_modifier"
+			date=-1.1.1
+			permanent=yes
+		}
+modifier={
+			modifier="estate_burghers_guaranteed_autonomy_mod"
+			date=-1.1.1
+		}
+modifier={
+			modifier="gov_expanded_temple_rights_mod"
+			date=-1.1.1
+		}
+}
+-1763={
+name="Baja Lusacia"
+owner="HAB"
+controller="HAB"
+previous_controller="BOH"
+cores={
+			SOR BOH HAB 
+		}
+claims={
+			HUN 
+		}
+trade="saxony"
+culture=sorbian
+religion=catholic
+capital="Chotebuz"
+is_city=yes
+base_tax=2.000
+base_production=2.000
+base_manpower=1.000
+hre=yes
+trade_goods=livestock
+local_autonomy=27.400
+modifier={
+			modifier="autonomy_decreased"
+			date=1555.9.6
+		}
+modifier={
+			modifier="recent_uprising"
+			date=1542.9.13
+		}
+}
+-1768={
+name="Lianz"
+owner="HAB"
+controller="HAB"
+previous_controller="HAB"
+cores={
+			TIR HAB 
+		}
+trade="wien"
+culture=austrian
+religion=catholic
+capital="Lienz"
+is_city=yes
+base_tax=4.000
+base_production=3.000
+base_manpower=2.000
+hre=yes
+trade_goods=iron
+buildings={
+			workshop=yes
+			temple=yes
+		}
+modifier={
+			modifier="estate_church_development_of_temples_mod"
+			date=-1.1.1
+		}
+}
+-1769={
+name="Gorizia"
+owner="HAB"
+controller="HAB"
+previous_controller="HAB"
+cores={
+			HAB 
+		}
+trade="venice"
+culture=slovene
+religion=catholic
+capital="Görz"
+is_city=yes
+base_tax=4.000
+base_production=4.000
+base_manpower=2.000
+hre=yes
+trade_goods=iron
+buildings={
+			workshop=yes
+			temple=yes
+		}
+modifier={
+			modifier="estate_church_development_of_temples_mod"
+			date=-1.1.1
+		}
+}
+-1770={
+name="Ostmark"
+owner="HAB"
+controller="HAB"
+previous_controller="REB"
+cores={
+			HAB 
+		}
+trade="wien"
+culture=austrian
+religion=catholic
+capital="Krems"
+is_city=yes
+base_tax=6.000
+base_production=3.000
+base_manpower=4.000
+hre=yes
+trade_goods=wine
+buildings={
+			temple=yes
+			barracks=yes
+		}
+modifier={
+			modifier="estate_church_development_of_temples_mod"
+			date=-1.1.1
+		}
+}
+-1771={
+name="Erz"
+owner="HAB"
+controller="HAB"
+previous_controller="BOH"
+cores={
+			BOH HAB 
+		}
+trade="saxony"
+culture=czech
+religion=catholic
+capital="Litomerice"
+is_city=yes
+base_tax=4.000
+base_production=8.000
+base_manpower=2.000
+hre=yes
+trade_goods=glass
+local_autonomy=27.400
+buildings={
+			workshop=yes
+			temple=yes
+		}
+modifier={
+			modifier="estate_church_development_of_temples_mod"
+			date=-1.1.1
+		}
+modifier={
+			modifier="autonomy_decreased"
+			date=1555.9.6
+		}
+modifier={
+			modifier="recent_uprising"
+			date=1539.3.13
+		}
+}
+-1774={
+name="Treviso"
+owner="HAB"
+controller="HAB"
+previous_controller="HAB"
+cores={
+			VEN HAB 
+		}
+trade="venice"
+culture=venetian
+religion=catholic
+capital="Treviso"
+is_city=yes
+garrison=2000.000
+base_tax=7.000
+base_production=9.000
+base_manpower=4.000
+trade_goods=paper
+buildings={
+			marketplace=yes
+			workshop=yes
+			shipyard=yes
+			fort_15th=yes
+			courthouse=yes
+		}
+}
+-1863={
+name="Graz"
+owner="HAB"
+controller="HAB"
+previous_controller="HAB"
+cores={
+			HAB STY 
+		}
+trade="wien"
+culture=austrian
+religion=catholic
+capital="Graz"
+is_city=yes
+base_tax=8.000
+base_production=5.000
+base_manpower=3.000
+hre=yes
+trade_goods=grain
+buildings={
+			marketplace=yes
+			temple=yes
+		}
+modifier={
+			modifier="estate_church_development_of_temples_mod"
+			date=-1.1.1
+		}
+modifier={
+			modifier="foreign_merchants_discriminated"
+			date=1544.1.26
+		}
+}
+-1880={
+name="Sundgau"
+owner="HAB"
+controller="HAB"
+previous_controller="HAB"
+cores={
+			HAB TIR 
+		}
+claims={
+			BUR FRA 
+		}
+trade="rheinland"
+culture=swabian
+religion=catholic
+capital="Altkirch"
+is_city=yes
+base_tax=3.000
+base_production=4.000
+base_manpower=3.000
+hre=yes
+trade_goods=iron
+buildings={
+			workshop=yes
+		}
+}
+-1938={
+name="Wizna"
+owner="POL"
+controller="POL"
+previous_controller="MAZ"
+cores={
+			MAZ POL 
+		}
+claims={
+			TEU 
+		}
+trade="krakow"
+culture=polish
+religion=catholic
+capital="Wizna"
+is_city=yes
+base_tax=3.000
+base_production=3.000
+base_manpower=1.000
+trade_goods=naval_supplies
+}
+-1939={
+name="Lentschitza"
+owner="HAB"
+controller="HAB"
+previous_controller="BOH"
+cores={
+			POL BOH HAB 
+		}
+trade="krakow"
+culture=polish
+religion=catholic
+capital="Leczyca"
+is_city=yes
+base_tax=3.000
+base_production=3.000
+base_manpower=1.000
+trade_goods=grain
+local_autonomy=27.400
+modifier={
+			modifier="autonomy_decreased"
+			date=1555.9.6
+		}
+modifier={
+			modifier="recent_uprising"
+			date=1538.5.13
+		}
+}
+-1940={
+name="Belz"
+owner="POL"
+controller="POL"
+previous_controller="REB"
+cores={
+			VOL POL 
+		}
+trade="krakow"
+culture=ruthenian
+religion=orthodox
+capital="Belz"
+is_city=yes
+base_tax=5.000
+base_production=5.000
+base_manpower=2.000
+trade_goods=livestock
+modifier={
+			modifier="estate_burghers_guaranteed_autonomy_mod"
+			date=-1.1.1
+		}
+}
+-2405={
+name="Tehinia"
+owner="POL"
+controller="POL"
+previous_controller="MOL"
+cores={
+			MOL POL 
+		}
+claims={
+			HUN 
+		}
+trade="crimea"
+culture=romanian
+religion=orthodox
+capital="Bender"
+is_city=yes
+base_tax=5.000
+base_production=5.000
+base_manpower=2.000
+trade_goods=wine
+modifier={
+			modifier="estate_burghers_guaranteed_autonomy_mod"
+			date=-1.1.1
+		}
+}
+-2424={
+name="Przemysl"
+owner="POL"
+controller="POL"
+previous_controller="HAB"
+cores={
+			POL VOL 
+		}
+trade="krakow"
+culture=ruthenian
+religion=orthodox
+capital="Przemysl"
+is_city=yes
+base_tax=2.000
+base_production=3.000
+base_manpower=1.000
+trade_goods=livestock
+modifier={
+			modifier="estate_burghers_guaranteed_autonomy_mod"
+			date=-1.1.1
+		}
+}
+-2746={
+name="Widin"
+owner="HAB"
+controller="HAB"
+previous_controller="HAB"
+cores={
+			TUR BUL 
+		}
+claims={
+			HAB HUN 
+		}
+trade="constantinople"
+culture=bulgarian
+religion=orthodox
+capital="Vidin"
+is_city=yes
+base_tax=3.000
+base_production=4.000
+base_manpower=1.000
+trade_goods=grain
+devastation=4.851
+local_autonomy=36.600
+}
+-2959={
+name="Tarnów"
+owner="POL"
+controller="POL"
+previous_controller="BOH"
+cores={
+			POL 
+		}
+trade="krakow"
+culture=polish
+religion=catholic
+capital="Tarnów"
+is_city=yes
+base_tax=7.000
+base_production=5.000
+base_manpower=2.000
+trade_goods=grain
+}
+-2960={
+name="Neu Sandec"
+owner="HAB"
+controller="HAB"
+previous_controller="BOH"
+cores={
+			POL BOH HAB 
+		}
+trade="krakow"
+culture=polish
+religion=catholic
+capital="Nowy Sacz"
+is_city=yes
+base_tax=6.000
+base_production=7.000
+base_manpower=2.000
+trade_goods=iron
+local_autonomy=27.400
+buildings={
+			workshop=yes
+			temple=yes
+		}
+modifier={
+			modifier="estate_church_development_of_temples_mod"
+			date=-1.1.1
+		}
+modifier={
+			modifier="autonomy_decreased"
+			date=1555.9.6
+		}
+modifier={
+			modifier="recent_uprising"
+			date=1538.5.13
+		}
+}
+-2961={
+name="Lwów"
+owner="POL"
+controller="POL"
+previous_controller="REB"
+cores={
+			POL VOL 
+		}
+trade="krakow"
+culture=ruthenian
+religion=orthodox
+capital="Lwów"
+is_city=yes
+base_tax=7.000
+base_production=5.000
+base_manpower=2.000
+trade_goods=dyes
+buildings={
+			temple=yes
+		}
+modifier={
+			modifier="estate_burghers_guaranteed_autonomy_mod"
+			date=-1.1.1
+		}
+modifier={
+			modifier="gov_expanded_temple_rights_mod"
+			date=-1.1.1
+		}
+center_of_trade=1
+}
+-2963={
+name="Naklo"
+owner="POL"
+controller="POL"
+previous_controller="BOH"
+cores={
+			POL 
+		}
+claims={
+			TEU 
+		}
+trade="krakow"
+culture=polish
+religion=catholic
+capital="Naklo"
+is_city=yes
+base_tax=4.000
+base_production=3.000
+base_manpower=1.000
+trade_goods=livestock
+}
+-2967={
+name="Eger"
+owner="HAB"
+controller="HAB"
+previous_controller="BOH"
+cores={
+			BOH HAB 
+		}
+trade="saxony"
+culture=czech
+religion=catholic
+capital="Cheb"
+is_city=yes
+base_tax=4.000
+base_production=4.000
+base_manpower=2.000
+hre=yes
+trade_goods=gold
+local_autonomy=27.400
+buildings={
+			temple=yes
+		}
+modifier={
+			modifier="estate_church_development_of_temples_mod"
+			date=-1.1.1
+		}
+modifier={
+			modifier="autonomy_decreased"
+			date=1555.9.6
+		}
+modifier={
+			modifier="recent_uprising"
+			date=1539.3.13
+		}
+}
+-2968={
+name="Budweis"
+owner="HAB"
+controller="HAB"
+previous_controller="BOH"
+cores={
+			BOH HAB 
+		}
+trade="saxony"
+culture=czech
+religion=catholic
+capital="Budejovice"
+is_city=yes
+base_tax=3.000
+base_production=3.000
+base_manpower=2.000
+hre=yes
+trade_goods=grain
+local_autonomy=27.400
+modifier={
+			modifier="autonomy_decreased"
+			date=1555.9.6
+		}
+modifier={
+			modifier="recent_uprising"
+			date=1539.3.13
+		}
+}
+-2970={
+name="Königgrätz"
+owner="HAB"
+controller="HAB"
+previous_controller="BOH"
+cores={
+			BOH HAB 
+		}
+trade="saxony"
+culture=czech
+religion=catholic
+capital="Hradec Králové"
+is_city=yes
+base_tax=3.000
+base_production=4.000
+base_manpower=2.000
+hre=yes
+trade_goods=grain
+local_autonomy=27.400
+modifier={
+			modifier="autonomy_decreased"
+			date=1555.9.6
+		}
+modifier={
+			modifier="recent_uprising"
+			date=1539.3.13
+		}
+}
+-2998={
+name="Buzau"
+owner="POL"
+controller="POL"
+previous_controller="POL"
+cores={
+			WAL POL 
+		}
+claims={
+			HUN 
+		}
+trade="pest"
+culture=romanian
+religion=orthodox
+capital="Buzau"
+is_city=yes
+base_tax=6.000
+base_production=5.000
+base_manpower=2.000
+trade_goods=livestock
+modifier={
+			modifier="estate_burghers_guaranteed_autonomy_mod"
+			date=-1.1.1
+		}
+}
+-4237={
+name="Olmütz"
+owner="HAB"
+controller="HAB"
+previous_controller="BOH"
+cores={
+			BOH MVA HAB 
+		}
+claims={
+			HUN 
+		}
+trade="wien"
+culture=czech
+religion=catholic
+capital="Olomouc"
+is_city=yes
+garrison=2000.000
+base_tax=3.000
+base_production=6.000
+base_manpower=3.000
+hre=yes
+trade_goods=grain
+local_autonomy=27.400
+modifier={
+			modifier="autonomy_decreased"
+			date=1555.9.6
+		}
+}
+-4523={
+name="Inowroclaw"
+owner="POL"
+controller="POL"
+previous_controller="REB"
+seat_in_parliament={
+			bribe="monetary_support"
+		}
+cores={
+			POL 
+		}
+claims={
+			TEU 
+		}
+trade="krakow"
+culture=polish
+religion=catholic
+capital="Inowroclaw"
+is_city=yes
+base_tax=4.000
+base_production=3.000
+base_manpower=1.000
+trade_goods=livestock
+}
+-4524={
+name="Dobrzyn"
+owner="POL"
+controller="POL"
+previous_controller="BOH"
+cores={
+			POL 
+		}
+claims={
+			TEU 
+		}
+trade="krakow"
+culture=polish
+religion=catholic
+capital="Dobrzyn"
+is_city=yes
+base_tax=3.000
+base_production=1.000
+base_manpower=1.000
+trade_goods=grain
+modifier={
+			modifier="religious_zeal_at_conv"
+			date=1555.3.17
+			permanent=yes
+		}
+}
+-4525={
+name="Rawa"
+owner="POL"
+controller="POL"
+previous_controller="HAB"
+cores={
+			MAZ POL 
+		}
+claims={
+			TEU 
+		}
+trade="krakow"
+culture=polish
+religion=catholic
+capital="Rawa"
+is_city=yes
+base_tax=3.000
+base_production=3.000
+base_manpower=1.000
+trade_goods=grain
+}
+-4526={
+name="Gniezno"
+owner="POL"
+controller="POL"
+previous_controller="BOH"
+cores={
+			POL 
+		}
+claims={
+			TEU 
+		}
+trade="krakow"
+culture=polish
+religion=orthodox
+capital="Gniezno"
+is_city=yes
+base_tax=4.000
+base_production=3.000
+base_manpower=1.000
+trade_goods=cloth
+modifier={
+			modifier="estate_burghers_guaranteed_autonomy_mod"
+			date=-1.1.1
+		}
+}
+-4527={
+name="Kielce"
+owner="HAB"
+controller="HAB"
+previous_controller="BOH"
+cores={
+			POL BOH HAB 
+		}
+trade="krakow"
+culture=polish
+religion=catholic
+capital="Checiny"
+is_city=yes
+base_tax=3.000
+base_production=4.000
+base_manpower=2.000
+trade_goods=cloth
+local_autonomy=27.400
+modifier={
+			modifier="autonomy_decreased"
+			date=1555.9.6
+		}
+modifier={
+			modifier="recent_uprising"
+			date=1538.5.13
+		}
+}
+-4528={
+name="Cuyavia"
+owner="POL"
+controller="POL"
+previous_controller="BOH"
+cores={
+			POL 
+		}
+claims={
+			TEU 
+		}
+trade="krakow"
+culture=polish
+religion=catholic
+capital="Brzesc Kujawski"
+is_city=yes
+base_tax=3.000
+base_production=3.000
+base_manpower=1.000
+trade_goods=grain
+}
+-4529={
+name="Iasi"
+owner="POL"
+controller="POL"
+previous_controller="MOL"
+cores={
+			MOL POL 
+		}
+claims={
+			HUN 
+		}
+trade="crimea"
+culture=romanian
+religion=orthodox
+capital="Iasi"
+is_city=yes
+base_tax=7.000
+base_production=5.000
+base_manpower=2.000
+trade_goods=wine
+buildings={
+			temple=yes
+		}
+modifier={
+			modifier="estate_burghers_guaranteed_autonomy_mod"
+			date=-1.1.1
+		}
+modifier={
+			modifier="gov_expanded_temple_rights_mod"
+			date=-1.1.1
+		}
+}
+-4530={
+name="Barlad"
+owner="POL"
+controller="POL"
+previous_controller="MOL"
+cores={
+			MOL POL 
+		}
+claims={
+			HUN 
+		}
+trade="crimea"
+culture=romanian
+religion=orthodox
+capital="Birlad"
+is_city=yes
+base_tax=3.000
+base_production=1.000
+base_manpower=1.000
+trade_goods=wine
+modifier={
+			modifier="estate_burghers_guaranteed_autonomy_mod"
+			date=-1.1.1
+		}
+}
+-4531={
+name="Giurgiu"
+owner="POL"
+controller="POL"
+previous_controller="HAB"
+cores={
+			WAL POL 
+		}
+claims={
+			HUN 
+		}
+trade="pest"
+culture=romanian
+religion=orthodox
+capital="Giurgiu"
+is_city=yes
+garrison=2000.000
+base_tax=5.000
+base_production=4.000
+base_manpower=2.000
+trade_goods=livestock
+buildings={
+			fort_15th=yes
+		}
+modifier={
+			modifier="estate_burghers_guaranteed_autonomy_mod"
+			date=-1.1.1
+		}
+}
+-4533={
+name="Welun"
+owner="HAB"
+controller="HAB"
+previous_controller="BOH"
+cores={
+			POL BOH HAB 
+		}
+trade="krakow"
+culture=polish
+religion=catholic
+capital="Wielun"
+is_city=yes
+base_tax=3.000
+base_production=3.000
+base_manpower=1.000
+trade_goods=cloth
+local_autonomy=27.400
+modifier={
+			modifier="autonomy_decreased"
+			date=1555.9.6
+		}
+modifier={
+			modifier="recent_uprising"
+			date=1538.5.13
+		}
+}
+-4538={
+name="Chelm"
+owner="POL"
+controller="POL"
+previous_controller="REB"
+cores={
+			POL 
+		}
+claims={
+			RUS 
+		}
+trade="kiev"
+culture=ruthenian
+religion=orthodox
+capital="Chelm"
+is_city=yes
+base_tax=3.000
+base_production=3.000
+base_manpower=1.000
+trade_goods=wool
+modifier={
+			modifier="estate_burghers_guaranteed_autonomy_mod"
+			date=-1.1.1
+		}
+}
+-4541={
+name="Drohobycz"
+owner="POL"
+controller="POL"
+previous_controller="POL"
+cores={
+			POL VOL 
+		}
+trade="krakow"
+culture=ruthenian
+religion=orthodox
+capital="Drohobycz"
+is_city=yes
+base_tax=2.000
+base_production=2.000
+base_manpower=1.000
+trade_goods=livestock
+modifier={
+			modifier="estate_burghers_guaranteed_autonomy_mod"
+			date=-1.1.1
+		}
+}
+-4723={
+name="Oppeln"
+owner="HAB"
+controller="HAB"
+previous_controller="BOH"
+cores={
+			OPL BOH HAB 
+		}
+claims={
+			HAB HUN POL 
+		}
+trade="krakow"
+culture=schlesian
+religion=catholic
+capital="Opole"
+is_city=yes
+garrison=1000.000
+base_tax=4.000
+base_production=5.000
+base_manpower=2.000
+hre=yes
+trade_goods=grain
+local_autonomy=27.400
+modifier={
+			modifier="autonomy_decreased"
+			date=1555.9.6
+		}
+}
+-4724={
+name="Pardubitz"
+owner="HAB"
+controller="HAB"
+previous_controller="BOH"
+cores={
+			BOH HAB 
+		}
+trade="saxony"
+culture=czech
+religion=catholic
+capital="Chlumec"
+is_city=yes
+base_tax=2.000
+base_production=3.000
+base_manpower=1.000
+hre=yes
+trade_goods=grain
+local_autonomy=27.400
+modifier={
+			modifier="autonomy_decreased"
+			date=1555.9.6
+		}
+}
+-4725={
+name="Neuhaus"
+owner="HAB"
+controller="HAB"
+previous_controller="BOH"
+cores={
+			BOH HAB 
+		}
+trade="saxony"
+culture=czech
+religion=catholic
+capital="Jindrichuv Hradec"
+is_city=yes
+base_tax=3.000
+base_production=2.000
+base_manpower=2.000
+hre=yes
+trade_goods=grain
+local_autonomy=27.400
+modifier={
+			modifier="autonomy_decreased"
+			date=1555.9.6
+		}
+modifier={
+			modifier="recent_uprising"
+			date=1539.3.13
+		}
+}
+-4726={
+name="Hradiste"
+owner="HAB"
+controller="HAB"
+previous_controller="BOH"
+cores={
+			BOH MVA HAB 
+		}
+claims={
+			HUN 
+		}
+trade="wien"
+culture=czech
+religion=catholic
+capital="Hradiste"
+is_city=yes
+base_tax=2.000
+base_production=2.000
+base_manpower=1.000
+hre=yes
+trade_goods=grain
+local_autonomy=27.400
+modifier={
+			modifier="autonomy_decreased"
+			date=1555.9.6
+		}
+}
+-4729={
+name="Padua"
+owner="HAB"
+controller="HAB"
+previous_controller="REB"
+cores={
+			VEN PDV HAB 
+		}
+claims={
+			MAN 
+		}
+trade="venice"
+culture=venetian
+religion=catholic
+capital="Padova"
+is_city=yes
+base_tax=4.000
+base_production=2.000
+base_manpower=2.000
+trade_goods=paper
+buildings={
+			shipyard=yes
+		}
+modifier={
+			modifier="autonomy_decreased"
+			date=1555.9.6
+		}
+modifier={
+			modifier="recent_uprising"
+			date=1539.7.14
+		}
+}
+-4738={
+name="Triest"
+owner="HAB"
+controller="HAB"
+previous_controller="HAB"
+cores={
+			HAB 
+		}
+trade="venice"
+culture=venetian
+religion=catholic
+capital="Trieste"
+is_city=yes
+base_tax=4.000
+base_production=3.000
+base_manpower=2.000
+hre=yes
+trade_goods=fish
+modifier={
+			modifier="autonomy_decreased"
+			date=1555.9.6
+		}
+}
+-4751={
+name="Cilli"
+owner="HAB"
+controller="HAB"
+previous_controller="HAB"
+cores={
+			CLI HAB 
+		}
+claims={
+			HAB 
+		}
+trade="venice"
+culture=slovene
+religion=catholic
+capital="Celje"
+is_city=yes
+garrison=2000.000
+base_tax=3.000
+base_production=4.000
+base_manpower=2.000
+hre=yes
+trade_goods=wine
+buildings={
+			temple=yes
+		}
+modifier={
+			modifier="estate_church_development_of_temples_mod"
+			date=-1.1.1
+		}
+}
+-4754={
+name="Kotor"
+owner="HAB"
+controller="HAB"
+previous_controller="TUR"
+cores={
+			MON SER HAB 
+		}
+trade="ragusa"
+culture=serbian
+religion=orthodox
+capital="Kotor"
+is_city=yes
+base_tax=3.000
+base_production=3.000
+base_manpower=1.000
+trade_goods=naval_supplies
+}
+-4758={
+name="Etschtal"
+owner="HAB"
+controller="HAB"
+previous_controller="HAB"
+cores={
+			HAB TIR 
+		}
+trade="wien"
+culture=austrian
+religion=catholic
+capital="Meran"
+is_city=yes
+garrison=2000.000
+base_tax=3.000
+base_production=4.000
+base_manpower=3.000
+hre=yes
+trade_goods=wool
+buildings={
+			fort_15th=yes
+		}
+}
+-4759={
+name="Alta Carintia"
+owner="HAB"
+controller="HAB"
+previous_controller="HAB"
+cores={
+			HAB STY 
+		}
+trade="wien"
+culture=austrian
+religion=catholic
+capital="Villach"
+is_city=yes
+base_tax=3.000
+base_production=3.000
+base_manpower=2.000
+hre=yes
+trade_goods=iron
+}
+-4761={
+name="Traungau"
+owner="HAB"
+controller="HAB"
+previous_controller="HAB"
+cores={
+			HAB STY 
+		}
+trade="wien"
+culture=austrian
+religion=catholic
+capital="Steyr"
+is_city=yes
+base_tax=3.000
+base_production=4.000
+base_manpower=3.000
+hre=yes
+trade_goods=iron
+buildings={
+			workshop=yes
+		}
+}
+-4762={
+name="Weanawoid"
+owner="HAB"
+controller="HAB"
+previous_controller="HAB"
+cores={
+			HAB 
+		}
+trade="wien"
+culture=austrian
+religion=catholic
+capital="Sankt Pölten"
+is_city=yes
+base_tax=4.000
+base_production=3.000
+base_manpower=3.000
+hre=yes
+trade_goods=wine
+}
+-4764={
+name="Salzbad"
+owner="HAB"
+controller="HAB"
+previous_controller="HAB"
+cores={
+			BUR HAB 
+		}
+claims={
+			FRA 
+		}
+trade="champagne"
+culture=burgundian
+religion=catholic
+capital="Salins"
+is_city=yes
+base_tax=2.000
+base_production=3.000
+base_manpower=2.000
+hre=yes
+trade_goods=salt
+}
+-4766={
+name="Wirten"
+owner="HAB"
+controller="HAB"
+previous_controller="HAB"
+cores={
+			BAR PRO BUR HAB 
+		}
+claims={
+			LOR FRA 
+		}
+trade="champagne"
+culture=burgundian
+religion=catholic
+capital="Verdun"
+is_city=yes
+base_tax=3.000
+base_production=3.000
+base_manpower=3.000
+hre=yes
+trade_goods=grain
+}
+-4778={
+name="Görlitz"
+owner="HAB"
+controller="HAB"
+previous_controller="BOH"
+cores={
+			SOR BOH HAB 
+		}
+claims={
+			HUN 
+		}
+trade="saxony"
+culture=sorbian
+religion=catholic
+capital="Zhorelec"
+is_city=yes
+base_tax=2.000
+base_production=2.000
+base_manpower=1.000
+hre=yes
+trade_goods=livestock
+local_autonomy=27.400
+modifier={
+			modifier="autonomy_decreased"
+			date=1555.9.6
+		}
+modifier={
+			modifier="recent_uprising"
+			date=1542.9.13
+		}
+}
+}
+diplomacy={
+casus_belli={
+		type="cb_core"
+		first="POL"
+		second="HAB"
+		start_date=1523.9.1
+	}
+casus_belli={
+		type="cb_conquest"
+		first="POL"
+		second="HAB"
+		start_date=1535.7.22
+	}
+casus_belli={
+		type="cb_humiliate_rotw"
+		first="HAB"
+		second="POL"
+		start_date=1524.4.1
+	}
+}

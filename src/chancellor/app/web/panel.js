@@ -289,6 +289,9 @@ setInterval(() => lastStatus && renderMeta(lastStatus), 30_000);
 // offers the way back and the overlay side instead of docking.
 let overlayMode = false;
 
+// The app docked by itself at start (D-106): show the undock button.
+window.addEventListener("layout-changed", () => setUpLayout());
+
 async function setUpLayout() {
   const { mode, docked, side } = await window.pywebview.api.layout_mode();
   overlayMode = mode === "overlay";

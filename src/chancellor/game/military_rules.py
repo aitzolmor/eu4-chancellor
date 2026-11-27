@@ -89,6 +89,7 @@ class MilitaryRules:
         religions: Religion → the modifiers it gives a country.
         personalities: General's trait → its effects.
         unit_pips: Unit type → its pips (offensive and defensive morale, fire, shock).
+        absolutism: The ``absolutism`` static modifier at 100 absolutism (D-105).
     """
 
     tech_morale: list[float] = field(default_factory=list)
@@ -104,6 +105,7 @@ class MilitaryRules:
     religions: dict[str, Effects] = field(default_factory=dict)
     personalities: dict[str, Effects] = field(default_factory=dict)
     unit_pips: dict[str, int] = field(default_factory=dict)
+    absolutism: Effects = field(default_factory=dict)
 
     @classmethod
     def load(cls, game_dir: Path) -> MilitaryRules:
@@ -152,6 +154,8 @@ class MilitaryRules:
                 rules.tradition = _effects(document["army_tradition"], set())
             if isinstance(document.get("high_army_professionalism"), dict):
                 rules.professionalism = _effects(document["high_army_professionalism"], set())
+            if isinstance(document.get("absolutism"), dict):
+                rules.absolutism = _effects(document["absolutism"], set())
         for document in _documents(common / "government_reforms"):
             for key, block in document.items():
                 if isinstance(block, dict) and isinstance(block.get("modifiers"), dict):

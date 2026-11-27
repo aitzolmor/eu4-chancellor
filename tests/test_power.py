@@ -272,3 +272,18 @@ def test_rules_are_read_from_the_game_files(tmp_path: Path):
 
 def test_parse_technology_file_without_category():
     assert parse_technology_file("technology = { year = 1400 }")[0] is None
+
+
+def test_ideas_policies_and_reforms_change_technology_costs(campaign, rules):
+    effects = [
+        ("Ideas de Innovación (2)", {"technology_cost": -0.1}),
+        ("reform Burocracia", {"adm_tech_cost_modifier": -0.05, "discipline": 0.05}),
+        ("policy x", {"all_power_cost": 0.02}),
+    ]
+    plain = power_report(campaign, rules)
+    report = power_report(campaign, rules, effects=effects)
+    adm = dict(report.techs["adm"].parts)
+    assert adm["Ideas de Innovación (2)"] == -0.1 and adm["reform Burocracia"] == -0.05
+    assert adm["policy x"] == 0.02
+    assert "reform Burocracia" not in dict(report.techs["dip"].parts)  # its category only
+    assert report.techs["adm"].cost < plain.techs["adm"].cost

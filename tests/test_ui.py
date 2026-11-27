@@ -386,3 +386,46 @@ def test_the_overlay_does_not_follow_the_icon():
     source = inspect.getsource(Api.toggle_overlay)
     assert "docker.dock(side=self._side)" in source
     assert "icon_side" not in source
+
+
+def test_a_watch_fired_after_the_start_shows_one_notification():
+    api = PanelApi(_Provider())
+    shown = []
+    api._notify = lambda title, text: shown.append((title, text))
+    api.alerts()  # the first check at start: nothing new
+    _Provider().toolbox().run(
+        "create_watch",
+        {"description": "5 ducats", "conditions": [{"metric": "treasury", "op": ">=", "value": 5}]},
+    )
+    api.alerts()
+    api.alerts()  # still fired: no second notification
+    assert shown == [("EU4 Chancellor: a watch fired", "5 ducats")]
+
+
+def test_a_watch_already_fired_at_start_is_not_notified():
+    _Provider().toolbox().run(
+        "create_watch",
+        {"description": "5 ducats", "conditions": [{"metric": "treasury", "op": ">=", "value": 5}]},
+    )
+    api = PanelApi(_Provider())
+    shown = []
+    api._notify = lambda title, text: shown.append(text)
+    api.alerts()
+    api.alerts()
+    assert shown == []
+
+
+def test_the_panel_docks_by_itself_once_claude_desktop_is_there(monkeypatch):
+    api = PanelApi(_Provider())
+    answers = iter([{"ok": False, "error": "Open Claude Desktop first"}, {"ok": True}])
+    monkeypatch.setattr(api, "dock", lambda: next(answers))
+    events = []
+    monkeypatch.setattr(api, "_emit", lambda name, detail: events.append(name))
+    assert api._auto_dock(attempts=3, interval=0) is True
+    assert events == ["layout-changed"]
+    api._mode = "overlay"  # one screen: no docking at start
+    assert api._auto_dock(attempts=3, interval=0) is False
+
+
+def test_the_page_follows_a_dock_at_start():
+    assert 'addEventListener("layout-changed"' in (WEB_DIR / "panel.js").read_text("utf-8")

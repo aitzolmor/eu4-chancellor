@@ -109,11 +109,15 @@ flowchart LR
 | `game.terrain` | Each province's terrain from `map/provinces.bmp`, `terrain.bmp` and `terrain.txt` (sampled, cached) | 4 |
 | `context.ae` | The AE of taking given provinces, per receiving country, and who would cross 50 (D-030) | 4 |
 | `game.ae_rules` | Its rules: AE per development, casus belli factors, prestige, difficulty, administrative efficiency, culture/religion/Empire factors, province positions | 4 |
+| `context.country_effects` | A country's modifiers source by source (ideas, policies, advisors, reforms, privileges, age abilities, religion, active modifiers, tradition, professionalism, absolutism), summed by stat; used for military quality, technology costs and administrative efficiency (D-105) | 6 |
 | `context.coring` | What coring each uncored province costs (admin power and months), with its parts (D-033) | 4 |
 | `game.coring_rules` | Its rules: coring defines, war exhaustion, corruption, innovativeness, ideas, policies, reforms, privileges, golden bulls, imperial reforms, modifiers | 4 |
 | `game.power_rules` | The cost rules behind it, read from `defines.lua`, technologies, institutions, advisor types, idea groups, event and static modifiers | 4 |
 | `llm.cost` | Prices per model and the cost of a response from its usage, cache writes and reads included | 4 |
 | `app.hotkey` | System-wide shortcut: `parse_hotkey` (pure) and `GlobalHotkey` (`RegisterHotKey` on its own message-loop thread) | 4 |
+| `app.notify` | Windows notifications through PowerShell's toast API, for a fired watch or the autonomous mode stopping (D-106) | 6 |
+| `save.trim` | Trim a real save to a small text fixture: chosen countries, their provinces, wars and diplomacy (`chancellor trim-save`; D-107) | 6 |
+| `plain` | Plain values (dicts, lists) from the structured results, for `--json` (D-107) | 6 |
 | `app.shortcut` | The «EU4 Chancellor» shortcut on the Desktop and in the Start menu: `pythonw -m chancellor.app.cli app`, the crown as a `.ico`, written through `WScript.Shell` (D-089) | 4 |
 | `app.icon_window` | The floating icon: `render_icon` (pure-Python, anti-aliased drawing) and `FloatingIcon` (native layered window, its own message loop, drag, click, right-click menu) | 4 |
 

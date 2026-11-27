@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from chancellor import __version__
 from chancellor.app.clipboard import ClipboardError, copy_to_clipboard
@@ -15,7 +17,7 @@ from chancellor.context.ae import render_ae_section
 from chancellor.context.campaign import Campaign, CountryLookupError
 from chancellor.context.decisions import check_decisions, render_decisions
 from chancellor.context.missions import mission_tree, render_missions
-from chancellor.context.summarizer import summarize
+from chancellor.context.summarizer import briefing
 from chancellor.context.targets import find_targets, render_targets
 from chancellor.context.tools import Toolbox, ToolInputError
 from chancellor.context.war_check import check_war, render_war_check
@@ -36,8 +38,10 @@ from chancellor.game.rules import GameRules
 from chancellor.live.casus_belli import load_casus_belli
 from chancellor.live.gamelog import game_log_for, game_log_path, read_probe, render_probe
 from chancellor.live.probe import MOD_NAME, cb_types_from, install
+from chancellor.plain import to_plain
 from chancellor.player.backfill import backfill, pick, render_groups, save_groups
 from chancellor.player.context import context_path
+from chancellor.save.loader import ENCODING as SAVE_ENCODING
 from chancellor.save.loader import SaveFormatError, find_current_save, load_save
 from chancellor.wiki.store import import_exports, render_hits, search, wiki_path
 
@@ -64,6 +68,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--copy", action="store_true", help="Also copy the output to the clipboard."
     )
     common.add_argument("--output", type=Path, help="Also write the output to this file.")
+    common.add_argument(
+        "--json",
+        action="store_true",
+        help="Print the structured result as JSON instead of Markdown (summary, country, "
+        "war-check, world; D-107).",
+    )
     common.add_argument(
         "--language", help="Name language, e.g. english or spanish (default: game setting)."
     )
@@ -289,6 +299,19 @@ def build_parser() -> argparse.ArgumentParser:
         help="Delete cached game data (it is rebuilt automatically when needed).",
     )
 
+    trim = sub.add_parser(
+        "trim-save",
+        help="Trim a real save to a small text fixture for the tests (D-107).",
+        description=(
+            "Keeps the chosen countries (without the ledger and other bulky blocks), "
+            "their provinces (the fields the tools read), their wars and the diplomacy "
+            "between them. The result loads like a save."
+        ),
+    )
+    trim.add_argument("save", type=Path, help="The .eu4 save to trim (not ironman).")
+    trim.add_argument("--countries", required=True, help="Tags, comma separated: HAB,POL.")
+    trim.add_argument("--out", type=Path, required=True, help="Where to write the fixture.")
+
     shortcut = sub.add_parser(
         "shortcut",
         help="Put an «EU4 Chancellor» shortcut on the Desktop and in the Start menu (D-089).",
@@ -358,6 +381,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         for path in made:
             print(f"Created {path}", file=sys.stderr)
         return 0
+    if args.command == "trim-save":
+        from chancellor.save.trim import trim_file  # noqa: PLC0415
+
+        try:
+            raw = load_save(args.save)
+        except (OSError, SaveFormatError) as exc:
+            return _fail(str(exc))
+        tags = [t.strip().upper() for t in args.countries.split(",") if t.strip()]
+        text = trim_file(raw.meta, raw.gamestate, tags)
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_bytes(text.encode(SAVE_ENCODING, errors="replace"))  # as saves are
+        print(f"Wrote {args.out} ({len(text) // 1024} KB)", file=sys.stderr)
+        return 0
     if args.command == "clear-cache":
         removed = clear_cache()
         print(f"Removed {removed} cached file(s) from {cache_dir()}.", file=sys.stderr)
@@ -388,19 +424,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "summary":
             settings = load_settings()
             campaign, save_path = _load_campaign(args, settings)
-            briefing = summarize(
+            found = briefing(
                 campaign,
                 reforms=_imperial_reforms(settings),
                 power_rules=_power_rules(settings),
                 development=_development(settings),
                 coring=CoringRules.load(settings.game_dir) if settings.game_dir else None,
             )
-            return _emit(args, briefing, f"Briefing for {save_path.name}")
+            return _emit(args, _out(args, found, found.render()), f"Briefing for {save_path.name}")
         if args.command == "country":
             settings = load_settings()
             campaign, save_path = _load_campaign(args, settings)
             tag = campaign.resolve_country(" ".join(args.name))
-            briefing = summarize(
+            found = briefing(
                 campaign,
                 tag,
                 reforms=_imperial_reforms(settings),
@@ -408,16 +444,19 @@ def main(argv: Sequence[str] | None = None) -> int:
                 development=_development(settings),
                 coring=CoringRules.load(settings.game_dir) if settings.game_dir else None,
             )
-            return _emit(args, briefing, f"Briefing of {campaign.label(tag)}")
+            return _emit(
+                args, _out(args, found, found.render()), f"Briefing of {campaign.label(tag)}"
+            )
         if args.command == "war-check":
             settings = load_settings()
             campaign, _ = _load_campaign(args, settings)
             target = campaign.resolve_country(" ".join(args.target))
             attacker = campaign.resolve_country(args.attacker) if args.attacker else None
+            report = check_war(campaign, target, attacker)
+            if args.json:
+                return _emit(args, _out(args, report, ""), "War check")
             text = render_war_check(
-                campaign,
-                check_war(campaign, target, attacker),
-                load_casus_belli(campaign, game_log_for(settings.save_dir)),
+                campaign, report, load_casus_belli(campaign, game_log_for(settings.save_dir))
             )
             if settings.game_dir is not None:
                 ae_rules = AeRules.load(settings.game_dir)
@@ -427,7 +466,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "world":
             campaign, save_path = _load_campaign(args, load_settings())
             overview = world_overview(campaign, top=max(1, args.top))
-            return _emit(args, render_world(campaign, overview), "World overview")
+            return _emit(
+                args, _out(args, overview, render_world(campaign, overview)), "World overview"
+            )
         if args.command == "missions":
             settings = load_settings()
             if settings.game_dir is None:
@@ -847,6 +888,13 @@ def _run_model_evals(args: argparse.Namespace) -> int:
             )
         _write_stdout(render_model_results(evalset, args.model, results))
     return 0
+
+
+def _out(args: argparse.Namespace, result: Any, markdown: str) -> str:
+    """The Markdown, or with ``--json`` the structured result as JSON (D-107)."""
+    if getattr(args, "json", False):
+        return json.dumps(to_plain(result), ensure_ascii=False, indent=2) + "\n"
+    return markdown
 
 
 def _emit(args: argparse.Namespace, text: str, what: str) -> int:

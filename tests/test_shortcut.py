@@ -49,8 +49,12 @@ def test_shortcuts_go_to_the_start_menu_and_get_the_icon(tmp_path: Path, monkeyp
     run = Launch(Path("pythonw.exe"), "-m chancellor.app.cli app", tmp_path)
     made = create_shortcuts(tmp_path / "state", [folder], run)
     assert made == [folder / "EU4 Chancellor.lnk"]
-    assert written[0][2] == tmp_path / "state" / "chancellor.ico"
-    assert (tmp_path / "state" / "chancellor.ico").read_bytes()[:4] == b"\0\0\1\0"
+    (icon,) = (tmp_path / "state").glob("chancellor*.ico")  # named by its content (D-106)
+    assert icon.name.startswith("chancellor-") and written[0][2] == icon
+    assert icon.read_bytes()[:4] == b"\0\0\1\0"
+    (tmp_path / "state" / "chancellor.ico").write_bytes(b"old")
+    create_shortcuts(tmp_path / "state", [folder], run)
+    assert list((tmp_path / "state").glob("chancellor*.ico")) == [icon]  # the old one gone
 
 
 def test_without_a_console_errors_show_in_a_message_box(monkeypatch):

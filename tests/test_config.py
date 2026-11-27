@@ -47,3 +47,12 @@ def test_budget_settings(tmp_path, monkeypatch):
     settings = load_settings(env)
     assert settings.api_budget_usd == 4.5
     assert settings.question_cap_usd == 0.50  # unreadable values fall back to the default
+
+
+def test_auto_dock_and_notifications_can_be_turned_off(tmp_path, monkeypatch):
+    for key in ("CHANCELLOR_AUTO_DOCK", "CHANCELLOR_NOTIFICATIONS"):
+        monkeypatch.delenv(key, raising=False)
+    env = tmp_path / ".env"
+    env.write_text("CHANCELLOR_AUTO_DOCK=0\n", "utf-8")
+    settings = load_settings(env)
+    assert settings.auto_dock is False and settings.notifications is True

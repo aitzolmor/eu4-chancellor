@@ -136,13 +136,21 @@ class PowerReport:
     stability: float
 
 
-def power_report(campaign: Campaign, rules: PowerRules, tag: str | None = None) -> PowerReport:
+def power_report(
+    campaign: Campaign,
+    rules: PowerRules,
+    tag: str | None = None,
+    effects: list[tuple[str, dict[str, float]]] | None = None,
+) -> PowerReport:
     """Work out a country's monarch power: holdings, costs and monthly gain.
 
     Args:
         campaign: The loaded save.
         rules: Cost rules from the game files.
         tag: The country; the player's by default.
+        effects: The country's modifiers by source (``context.country_effects``, without
+            the active modifiers, counted here already): ideas, policies, reforms,
+            privileges... that change technology costs (D-105).
 
     Raises:
         KeyError: If the country is not in the save.
@@ -189,7 +197,9 @@ def power_report(campaign: Campaign, rules: PowerRules, tag: str | None = None) 
 
     techs = {}
     for category in CATEGORIES:
-        cost = _tech_cost(campaign, country, rules, category, ideas_by_category.get(category, 0))
+        cost = _tech_cost(
+            campaign, country, rules, category, ideas_by_category.get(category, 0), effects
+        )
         if cost is not None:
             techs[category] = cost
 
@@ -300,7 +310,12 @@ def _slots_line(report: PowerReport) -> str:
 
 
 def _tech_cost(
-    campaign: Campaign, country: dict[str, Any], rules: PowerRules, category: str, ideas: int
+    campaign: Campaign,
+    country: dict[str, Any],
+    rules: PowerRules,
+    category: str,
+    ideas: int,
+    effects: list[tuple[str, dict[str, float]]] | None = None,
 ) -> TechCost | None:
     levels = rules.techs.get(category) or []
     current = int((country.get("technology") or {}).get(f"{category}_tech", 0) or 0)
@@ -334,6 +349,11 @@ def _tech_cost(
             (f"{ideas} {_LABELS[category].lower()} ideas", ideas * rules.define("IDEA_TO_TECH"))
         )
     parts += _active_modifiers(campaign, country, rules, category)
+    stats = ("technology_cost", f"{category}_tech_cost_modifier", "all_power_cost")
+    for name, found in effects or []:  # ideas, policies, reforms, privileges (D-105)
+        share = sum(found.get(stat, 0.0) for stat in stats)
+        if share:
+            parts.append((name, round(share, 4)))
     neighbours = [
         t
         for t in as_list(country.get("neighbours"))

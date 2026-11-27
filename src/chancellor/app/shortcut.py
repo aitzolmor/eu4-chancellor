@@ -3,13 +3,14 @@
 ``chancellor shortcut`` writes ``EU4 Chancellor.lnk`` where Windows keeps them. The
 shortcut runs ``pythonw.exe -m chancellor.app.cli app`` from this installation, so no
 console window opens, with the Chancellor's own icon (the floating icon's crown, drawn by
-:func:`chancellor.app.icon_window.render_icon`, saved as ``chancellor.ico``). Shortcuts
-are made with Windows' own ``WScript.Shell`` object, through PowerShell, so nothing is
-installed.
+:func:`chancellor.app.icon_window.render_icon`, saved as ``chancellor-<hash>.ico``: a new
+name when it changes). Shortcuts are made with Windows' own ``WScript.Shell`` object,
+through PowerShell, so nothing is installed.
 """
 
 from __future__ import annotations
 
+import hashlib
 import os
 import struct
 import subprocess
@@ -18,9 +19,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 NAME = "EU4 Chancellor"
-ICON_FILE = "chancellor.ico"
 ICON_SIZES = (16, 24, 32, 48, 64, 96, 128, 256)
-PNG_FROM = 64  # sizes stored as PNG rather than BMP
+PNG_FROM = 256  # sizes stored as PNG rather than BMP: only the largest, as Windows' own
 
 
 @dataclass(frozen=True)
@@ -50,8 +50,10 @@ def icon_bytes(sizes: tuple[int, ...] = ICON_SIZES) -> bytes:
     """The Chancellor's icon as a Windows ``.ico`` with one 32-bit image per size."""
     from chancellor.app.icon_window import render_icon  # noqa: PLC0415
 
-    # Large sizes as PNG, as Windows' own icons do: Explorer showed a blank icon for a
-    # 256-pixel BMP image although LoadImage read it (D-089).
+    # The 256-pixel image as PNG, as Windows' own icons do: Explorer showed a blank icon
+    # for it as a BMP (D-089). The others as BMP: with PNG from 64 pixels up, Windows
+    # failed to read the icon past the end of its data at the large sizes a scaled
+    # Desktop uses (D-106).
     images = [
         _png_image(size, render_icon(size))
         if size >= PNG_FROM
@@ -140,8 +142,13 @@ def create_shortcuts(
         OSError: If PowerShell cannot write a shortcut.
     """
     icon_folder.mkdir(parents=True, exist_ok=True)
-    icon = icon_folder / ICON_FILE
-    icon.write_bytes(icon_bytes())
+    data = icon_bytes()
+    # Explorer caches icons by path: a new name for new pixels, the old files removed.
+    icon = icon_folder / f"chancellor-{hashlib.sha256(data).hexdigest()[:8]}.ico"
+    for old in icon_folder.glob("chancellor*.ico"):
+        if old != icon:
+            old.unlink(missing_ok=True)
+    icon.write_bytes(data)
     run = run or launch()
     made = []
     for folder in folders:

@@ -71,7 +71,8 @@ from chancellor.context.campaign import (
 )
 from chancellor.context.casus_belli import lookup_or_save
 from chancellor.context.conditions import Evaluator
-from chancellor.context.coring import coring_costs
+from chancellor.context.coring import coring_costs, permanent_claims
+from chancellor.context.country_effects import Source, country_effects, total
 from chancellor.context.decisions import check_decisions, render_decisions
 from chancellor.context.development import development_costs
 from chancellor.context.estates import estates_of, forts_of, render_estates, render_forts
@@ -83,7 +84,7 @@ from chancellor.context.military import Quality, military_quality, side_strength
 from chancellor.context.missions import mission_tree, render_missions
 from chancellor.context.peace import best_deal, peace_options, render_peace
 from chancellor.context.pending import pending as pending_dates
-from chancellor.context.power import power_report
+from chancellor.context.power import PowerReport, power_report
 from chancellor.context.script import clean_text
 from chancellor.context.summarizer import summarize
 from chancellor.context.targets import find_targets, render_targets
@@ -1159,6 +1160,8 @@ class Toolbox:
             power_rules=self._power_rules,
             development=development,
             coring=self._coring_rules if self.game_dir else None,
+            power_effects=self._effects(tag),
+            coring_options=self._coring_options(tag),
             live_war_score=load_war_score(self.campaign, self.game_log).data
             if tag == self.campaign.player
             else None,
@@ -1292,7 +1295,8 @@ class Toolbox:
         """The AE of a deal's provinces; those a subject claims go to it and add none."""
         player = self.campaign.player
         taken = [p.province for p in deal.provinces if p.claimant in ("", player)]
-        return conquest_ae(self.campaign, self._ae_rules, self._rules, taken)
+        extra = self._extra_efficiency(player)
+        return conquest_ae(self.campaign, self._ae_rules, self._rules, taken, None, extra)
 
     def _get_budget(self, args: dict[str, Any]) -> str:
         tag = self._tag(args.get("country"))
@@ -1318,6 +1322,49 @@ class Toolbox:
 
         return possible
 
+    def _power_report(self, tag: str) -> PowerReport:
+        """Monarch power, with the technology cost changes of ideas, reforms... (D-105)."""
+        return power_report(self.campaign, self._power_rules, tag, self._effects(tag))
+
+    def _effects(self, tag: str, active: bool = False) -> list[Source] | None:
+        """The country's modifiers by source (D-105); ``None`` without the game files.
+
+        Args:
+            tag: The country.
+            active: Whether to count its active (event) modifiers too.
+        """
+        if self.game_dir is None:
+            return None
+        return country_effects(
+            self.campaign,
+            tag,
+            self._military_rules,
+            advisor_types=self._advisor_types(tag),
+            modifiers=self._modifiers if active else None,
+        )
+
+    def _extra_efficiency(self, tag: str) -> float:
+        """Administrative efficiency beyond technology's: absolutism, reforms... (D-105)."""
+        effects = self._effects(tag, active=True)
+        return total(effects, "administrative_efficiency")[0] if effects else 0.0
+
+    def _coring_options(self, tag: str) -> dict[str, Any]:
+        """What coring costs also depend on (D-105): efficiency, permanent claims, ideas."""
+        if self.game_dir is None:
+            return {}
+
+        def enemy_core_creation(holder: str) -> float:
+            effects = self._effects(holder) if self.campaign.exists(holder) else None
+            return total(effects, "enemy_core_creation")[0] if effects else 0.0
+
+        return {
+            "extra_efficiency": self._extra_efficiency(tag),
+            "permanent": permanent_claims(
+                self.campaign, tag, self._missions, self._rules.geography
+            ),
+            "enemy_core_creation": enemy_core_creation,
+        }
+
     def idea_fits(self, tag: str) -> list[GroupFit]:
         """The idea groups the country can take, best fit first (D-103)."""
         evaluator = Evaluator(self.campaign, self._rules, tag, self._missions)
@@ -1331,7 +1378,7 @@ class Toolbox:
         tag = self._tag(args.get("country"))
         self._game_dir()  # the groups are in the game files
         ranked = self.idea_fits(tag)
-        power = power_report(self.campaign, self._power_rules, tag) if self._power_rules else None
+        power = self._power_report(tag) if self._power_rules else None
         slots = (len(power.idea_groups), power.idea_slots) if power else None
         points = dict(power.points) if power else None
         needs = needs_of(self.campaign, tag)
@@ -1373,7 +1420,10 @@ class Toolbox:
         text = render_war_check(self.campaign, report, self._casus_belli([target]), qualities, live)
         if self.game_dir is None:
             return text
-        section = render_ae_section(self.campaign, self._ae_rules, self._rules, target, attacker)
+        extra = self._extra_efficiency(attacker or self.campaign.player)
+        section = render_ae_section(
+            self.campaign, self._ae_rules, self._rules, target, attacker, extra
+        )
         return f"{text}\n{section}"
 
     def _get_world_overview(self, args: dict[str, Any]) -> str:
@@ -1799,10 +1849,10 @@ class Toolbox:
                 (c.cost for c in costs if str(c.province) == str(target)), None
             )
         if self._power_rules and kind == "choose_idea_group":
-            power = power_report(self.campaign, self._power_rules, tag)
+            power = self._power_report(tag)
             extra["free_idea_slots"] = max(power.idea_slots - len(power.idea_groups), 0)
         if self._power_rules and kind in ("buy_technology", "buy_idea", "raise_stability"):
-            power = power_report(self.campaign, self._power_rules, tag)
+            power = self._power_report(tag)
             tech = power.techs.get(str(target)) if kind == "buy_technology" else None
             extra |= {
                 "tech_cost": tech.cost if tech else None,
@@ -1810,7 +1860,9 @@ class Toolbox:
                 "stability_cost": power.stability_cost if kind == "raise_stability" else None,
             }
         if self.game_dir is not None and kind == "core_province" and target:
-            costs = coring_costs(self.campaign, self._coring_rules, self._rules, tag)
+            costs = coring_costs(
+                self.campaign, self._coring_rules, self._rules, tag, **self._coring_options(tag)
+            )
             extra["core_cost"] = next((c.cost for c in costs if str(c.province) == target), None)
         try:
             prepared = prepare_action(self.campaign, kind, target, **extra)
@@ -2160,7 +2212,7 @@ class Toolbox:
         balance = None
         if ledger is not None and ledger.recurring_income is not None:
             balance = ledger.recurring_income - (ledger.recurring_expenses or 0.0)
-        power = power_report(self.campaign, self._power_rules, tag) if self._power_rules else None
+        power = self._power_report(tag) if self._power_rules else None
         conditions = [i.measure.condition for i in items if i.measure.kind == "metric"]
         return pending_dates(
             self.campaign,
@@ -2394,12 +2446,10 @@ class Toolbox:
                     else ready_now(self.campaign, self._rules, self._missions, self._decisions, tag)
                 ),
                 "tree": mission_tree(self.campaign, self._missions, tag, self._rules),
-                "power": (
-                    power_report(self.campaign, self._power_rules, tag)
-                    if self._power_rules
-                    else None
+                "power": (self._power_report(tag) if self._power_rules else None),
+                "coring": coring_costs(
+                    self.campaign, self._coring_rules, self._rules, tag, **self._coring_options(tag)
                 ),
-                "coring": coring_costs(self.campaign, self._coring_rules, self._rules, tag),
                 "ideas": self.idea_fits(tag)[:1],
                 "targets": find_targets(
                     self.campaign,

@@ -37,6 +37,7 @@ from chancellor.app.hotkey import DEFAULT_HOTKEY, GlobalHotkey, HotkeyError, des
 from chancellor.app.icon_window import FloatingIcon
 from chancellor.app.layout import Docker, DockError, enable_dpi_awareness
 from chancellor.app.mcp_server import CampaignProvider
+from chancellor.app.notify import notify
 from chancellor.app.state import (
     load_icon_place,
     load_overlay_side,
@@ -106,6 +107,8 @@ class PanelApi:
         self._chat: ApiChat | None = None  # the paid API chat, when settings allow it
         self._announced: set[int] = set()  # fired watches already flashed (D-042)
         self._autonomy_file: Path | None = None  # set by run_panel (D-070)
+        self._notify: Callable[[str, str], Any] | None = None  # Windows notifications (D-106)
+        self._seen_watches: set[int] | None = None  # fired before the app started: no toast
 
     def status(self) -> dict[str, Any]:
         """The current campaign's key facts, or an error message for the page.
@@ -160,10 +163,49 @@ class PanelApi:
             icon.set_badge(bool(fired))
         new = set(fired) - self._announced
         self._announced = set(fired)
+        self._toast_watches(fired)
         if new and self._mode == "two_screens":
             # No panel window to flash when not on Windows.
             with contextlib.suppress(DockError, OSError):
                 self._get_docker().flash_panel()
+
+    def _toast_watches(self, fired: list[int], descriptions: dict[int, str] | None = None) -> None:
+        """A Windows notification for each watch fired since the app started (D-106)."""
+        if self._seen_watches is None:  # the first check: those are old news
+            self._seen_watches = set(fired)
+            return
+        new = [w for w in fired if w not in self._seen_watches]
+        self._seen_watches |= set(fired)
+        if self._notify is None:
+            return
+        for watch in new:
+            text = (descriptions or self._watch_texts).get(watch, f"Watch #{watch}")
+            self._notify("EU4 Chancellor: a watch fired", text)
+
+    @property
+    def _watch_texts(self) -> dict[int, str]:
+        try:
+            fired = self._provider.toolbox().player_plan()["fired"]
+        except (RuntimeError, OSError, KeyError, ValueError):
+            return {}
+        return {w["id"]: str(w["description"]) for w in fired}
+
+    def _auto_dock(self, attempts: int = 45, interval: float = 2.0) -> bool:
+        """Dock on the second screen at start, once Claude Desktop is open (D-106).
+
+        Claude Desktop may start after the panel, so it tries every ``interval`` seconds
+        for a while; the page hears of it to show the undock button.
+        """
+        for _ in range(attempts):
+            if self._quitting or self._mode != "two_screens":
+                return False
+            result = self.dock()
+            if result.get("ok"):
+                self._emit("layout-changed", {"docked": True})
+                return True
+            if self._stop_icon.wait(interval):
+                return False
+        return False
 
     def trends(self) -> dict[str, Any]:
         """The journal's numbers over the campaign, for the Charts tab (D-045).
@@ -507,12 +549,18 @@ class PanelApi:
     def _watch_autonomy(self, path: Path, interval: float = CHART_CHECK_SECONDS) -> None:
         """Tell the page whenever the autonomous mode's state changes, until the app quits."""
         last = None
+        running: bool | None = None
         while not self._stop_icon.wait(interval):
             state = load_autonomy(path)
             stamp = state.updated if state else None
             if stamp != last:
                 last = stamp
                 self._emit("autonomy-changed", _autonomy_detail(state))
+            now = bool(state and state.running)
+            if running and not now and state is not None and self._notify is not None:
+                why = state.reason or state.status
+                self._notify("EU4 Chancellor: the autonomous mode stopped", why)  # D-106
+            running = now
 
     def show_requested_chart(self, request: dict[str, Any]) -> None:
         """Bring the panel up on the chart the Chancellor pointed to (D-068).
@@ -581,6 +629,7 @@ def run_panel(settings: Settings, load: Callable[[Path], Campaign]) -> None:
     api._mode = "overlay" if one_screen else "two_screens"
     api._side = load_overlay_side() or "right"
     api._chat = ApiChat(settings, api._provider.toolbox)
+    api._notify = notify if settings.notifications else None
     panel = webview.create_window(
         WINDOW_TITLE,
         url=str(WEB_DIR / "index.html"),
@@ -630,6 +679,8 @@ def run_panel(settings: Settings, load: Callable[[Path], Campaign]) -> None:
         threading.Thread(
             target=api._watch_autonomy, args=(api._autonomy_file,), name="autonomy", daemon=True
         ).start()
+        if settings.auto_dock and docker is not None and not one_screen:
+            threading.Thread(target=api._auto_dock, name="auto-dock", daemon=True).start()
         requests = request_path(context_path(settings.save_dir))
         threading.Thread(
             target=api._watch_chart_requests, args=(requests,), name="charts", daemon=True

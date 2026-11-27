@@ -18,7 +18,8 @@ charts (PDX Tools-style), and — long term — Claude acting in-game via comput
 - Python 3.11+, `src/` layout, package name `chancellor`.
 - Type hints everywhere; docstrings in Google style.
 - Lint/format with `ruff`; tests with `pytest`. Run both before declaring work done.
-- Never commit `.eu4` files, `.env`, or API keys. Test fixtures are small hand-trimmed snippets only.
+- Never commit `.eu4` files, `.env`, or API keys. Test fixtures are small trimmed snippets only
+  (`chancellor trim-save`, D-107), never a whole save.
 - Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `test:`, `refactor:`).
 
 ## Where things are
@@ -68,6 +69,8 @@ chancellor mcp              # MCP server for Claude Desktop (stdio; never print 
 chancellor mcp-config       # Claude Desktop config entry with absolute paths
 chancellor app              # desktop panel (needs: pip install -e ".[ui]")
 chancellor shortcut         # «EU4 Chancellor» shortcut on the Desktop and in Start (no console)
+chancellor trim-save SAVE --countries HAB,POL --out tests/fixtures/x.txt  # a test fixture
+chancellor summary --json   # structured output (also country, war-check, world)
 chancellor clear-cache      # drop cached game data (tests use a temp cache via conftest)
 chancellor wiki-import FILE.xml...  # index pages exported from the wiki (Special:Export)
 chancellor wiki-search coalition   # search the imported wiki

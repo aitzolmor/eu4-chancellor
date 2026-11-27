@@ -2732,3 +2732,72 @@ On the 1559 save Austria's units have 10/8/4 pips against Poland's 11/9/4; none 
 two countries' reforms, privileges or age abilities touch discipline, morale or unit
 power. Not counted: terrain, rivers, and the enemy's units (pips matter against them).
 
+## D-105 — A country's modifiers source by source: technology costs, coring, efficiency
+
+**Date:** 2026-11-27 · **Status:** Accepted
+
+The military rules (D-092, D-104) already read every source of a country's modifiers
+with all their numbers. `context.country_effects` lists them for one country, source by
+source (ideas taken with their traditions and completion bonus, policies, advisors,
+reforms, granted privileges, age abilities, religion, active modifiers, army tradition,
+professionalism and now absolutism, the `absolutism` static modifier scaled to the
+country's value), and `total` sums the stats a caller needs. Military quality uses it,
+and:
+
+- **Technology costs** add each source's `technology_cost`, `<category>_tech_cost_modifier`
+  and `all_power_cost` (the active modifiers stay with the parts the game's tooltip was
+  matched against, D-029).
+- **Administrative efficiency** beyond technology's (absolutism, reforms, ideas,
+  policies, modifiers) lowers coring costs and the AE of a conquest or a peace deal.
+- **Permanent claims**: the save does not mark them, so the completed missions'
+  effects are read: a province, area or region scope (or `every_province` limited to
+  one) that runs `add_permanent_claim` marks its provinces; those the country claims
+  core for -25% instead of -10%. On the 1559 save, 10 of Austria's 90 claims.
+- **`enemy_core_creation`**: coring a province that is another country's core costs
+  more by that country's own `enemy_core_creation` (from its ideas).
+
+The cache format is 12. On the 1559 save no idea, reform or privilege of Austria's
+changes its technology costs, and absolutism is 0 (the save keeps it only from the
+age of absolutism).
+
+## D-106 — Dock at start, Windows notifications, and the shortcut's icon
+
+**Date:** 2026-11-27 · **Status:** Accepted (the icon on the Desktop not yet confirmed)
+
+- **Auto-dock**: on two screens the panel docks by itself at start, trying every two
+  seconds for a minute and a half while Claude Desktop is not open yet; the page hears
+  `layout-changed` and shows the undock button. `CHANCELLOR_AUTO_DOCK=0` turns it off.
+- **Notifications**: a watch fired since the app started, or the autonomous mode
+  stopping, shows a Windows notification (`app.notify`), through PowerShell and
+  Windows' own toast API under PowerShell's name: no package, no registered app id.
+  Watches already fired when the app starts are old news and show none.
+  `CHANCELLOR_NOTIFICATIONS=0` turns them off.
+- **The shortcut's icon**: Windows read the old `.ico` badly at its large sizes
+  (`System.Drawing` failed past the end of its data at 256): the images from 64
+  pixels up were PNG. Now only the 256 image is PNG, as in Windows' own icons, and the
+  file is named after its content (`chancellor-<hash>.ico`, the old ones removed), so
+  Explorer, which caches icons by path, cannot keep the blank one. The shortcuts were
+  written again.
+
+## D-107 — Structured briefings, JSON output and fixtures from real saves
+
+**Date:** 2026-11-27 · **Status:** Accepted
+
+For the portfolio's sake, two gaps in the code:
+
+- **Structured briefings**: `summarize` rendered straight to Markdown. `briefing`
+  now returns a `Briefing` (country, date, and keyed `BriefingSection`s: `header`,
+  `economy`, `military`, `territory`, `wars`...), and `summarize` renders it. The
+  sections stay Markdown; a caller can pick one (`section("territory")`).
+- **JSON**: `plain.to_plain` turns any of the results (dataclasses, sets, tuples) into
+  plain values; the CLI's `--json` prints `summary`, `country`, `war-check` and `world`
+  as JSON instead of Markdown.
+- **Fixtures from real saves**: tests used hand-written snippets. `chancellor trim-save
+  SAVE --countries HAB,POL --out FILE` (`save.trim`) keeps the gamestate's scalar header,
+  the chosen countries without the bulky blocks no tool reads (the ledger, statistics,
+  the AI's memory; relations only with the kept countries), their provinces with the
+  fields the tools read, their wars and the diplomacy between them, written in the
+  saves' own encoding; the player's name in `players_countries` becomes "Player".
+  `tests/fixtures/austria_1535_trimmed.txt` (the 1535 save, Austria and Poland, 132 KB)
+  backs tests on real numbers: the briefing, the war check, the armies, the CLI's JSON.
+

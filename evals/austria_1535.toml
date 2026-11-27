@@ -115,7 +115,9 @@ id = "targets_and_truces"
 question = "Where should I expand?"
 tool = "get_expansion_targets"
 contains = ["(TUR) (truce until about 1542.1.1)"]
-matches = ['^\| 1 \| [^|]*\(POL\) \|']
+# Poland among the first two: since D-095 Brandenburg (trust 100) counts as an ally
+# against France, which then reaches 2x odds and ranks first by development.
+matches = ['^\| [12] \| [^|]*\(POL\) \|']
 
 # --- briefing and trade ---------------------------------------------------------------
 

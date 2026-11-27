@@ -50,7 +50,8 @@ For trade, get_trade; for a war in progress, get_wars, get_war_plan (what to \
 besiege, battle or not, when to ask for peace) and get_armies, and before advising a \
 peace, \
 get_peace_options (what each demand costs); for income and \
-expenses, get_budget. For what to do next, get_recommendations, then weigh its options \
+expenses, get_budget; for estates and privileges, get_estates. For what to do next, \
+get_recommendations, then weigh its options \
 with the player's goals. For a plan of the whole campaign, get_roadmap; when the player \
 asks for one, draw it up with set_roadmap from their goals, the missions, the formable \
 nations and the expansion targets, and update it as steps are met or plans change. When \
@@ -279,6 +280,7 @@ def build_server(provider: CampaignProvider) -> Any:
         demands: list[str] | None = None,
         category: str | None = None,
         level: str | None = None,
+        mode: str | None = None,
     ) -> str:
         return call(
             "prepare_action",
@@ -292,6 +294,7 @@ def build_server(provider: CampaignProvider) -> Any:
             demands=demands,
             category=category,
             level=level,
+            mode=mode,
         )
 
     @server.tool(
@@ -357,6 +360,10 @@ def build_server(provider: CampaignProvider) -> Any:
     @server.tool(description=_DESCRIPTIONS["get_wars"], annotations=read_only)
     def get_wars(country: str | None = None) -> str:
         return call("get_wars", country=country)
+
+    @server.tool(description=_DESCRIPTIONS["get_estates"], annotations=read_only)
+    def get_estates(country: str | None = None) -> str:
+        return call("get_estates", country=country)
 
     @server.tool(description=_DESCRIPTIONS["get_budget"], annotations=read_only)
     def get_budget(country: str | None = None) -> str:

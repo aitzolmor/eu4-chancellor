@@ -15,11 +15,12 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from chancellor.context.campaign import Campaign, Grievance, Truce, as_list, count_regiments
+from chancellor.context.summarizer import _find_person
 from chancellor.live.casus_belli import CasusBelliLookup, describe_against
 from chancellor.save.parser import get_all
 
-Likelihood = Literal["certain", "likely", "possible"]
-_LIKELIHOOD_ORDER = {"certain": 0, "likely": 1, "possible": 2}
+Likelihood = Literal["certain", "likely", "possible", "unlikely"]
+_LIKELIHOOD_ORDER = {"certain": 0, "likely": 1, "possible": 2, "unlikely": 3}
 
 RiskLevel = Literal["low", "medium", "high"]
 
@@ -32,10 +33,24 @@ AE_YEARLY_DECAY = 2.0
 NEAR_COALITION_AE = 35.0
 # Neighbours at the threshold that make the risk high on their own.
 _HIGH_RISK_NEIGHBOURS = 3
-# Below these, an ally is only a possible participant (a heuristic: the AI also weighs
-# the war's odds, its own wars and debts). Trust defaults to 50 when the save omits it.
-ALLY_MIN_OPINION = 25.0
-ALLY_MIN_TRUST = 30.0
+# An ally's answer to a call to arms (D-095): the AI sums these factors (the wiki's
+# "Calling the AI into wars", 1.30) and joins above zero. A blocker is -1000.
+CTA_LIKELY = 0.0  # from this score an ally is counted on (the AI joins above zero)
+CTA_POSSIBLE = -20.0  # below this it is unlikely to come
+CTA_BLOCKED = -1000.0
+_CALLER_ATTITUDE = {  # the ally's attitude towards the caller
+    True: {"attitude_hostile": -20, "attitude_threatened": -20},  # defensive call
+    False: {"attitude_defensive": -30, "attitude_threatened": -120, "attitude_hostile": -150},
+}
+_ENEMY_ATTITUDE = {  # the ally's attitude towards the enemy
+    True: {"attitude_friendly": -20},
+    False: {
+        "attitude_rivalry": 40,
+        "attitude_hostile": 20,
+        "attitude_threatened": -40,
+        "attitude_friendly": -60,
+    },
+}
 
 # Subject types with `joins_overlords_wars = no` in common/subject_types (game 1.37).
 # Every other type inherits `joins_overlords_wars = yes` from the default.
@@ -231,7 +246,7 @@ def check_war(campaign: Campaign, target: str, attacker: str | None = None) -> W
         for member in _coalition(att):
             add(defenders, member, "coalition member", "certain")
     for ally in as_list(tgt.get("allies")):
-        add(defenders, ally, *_ally(campaign, ally, target))
+        add(defenders, ally, *_ally(campaign, ally, target, attacker, defensive=True))
     for guarantor in campaign.guarantors_of(target):
         add(defenders, guarantor, "guarantor", "possible")
     emperor = campaign.emperor
@@ -257,7 +272,7 @@ def check_war(campaign: Campaign, target: str, attacker: str | None = None) -> W
             _subject_likelihood(kind),
         )
     for ally in as_list(att.get("allies")):
-        add(attackers, ally, *_ally(campaign, ally, attacker))
+        add(attackers, ally, *_ally(campaign, ally, attacker, target, defensive=False))
 
     # Countries on both lists will not fight their own ally; treat them as neutral,
     # unless they are bound to one side (the target itself, subjects, coalition).
@@ -534,22 +549,95 @@ def _coalition(country: dict) -> list[str]:
     return members
 
 
-def _ally(campaign: Campaign, ally: str, leader: str) -> tuple[str, Likelihood]:
-    """Role and likelihood of an ally answering ``leader``'s call to arms.
+@dataclass
+class CallToArms:
+    """How an AI ally would answer a call to arms (D-095).
 
-    The AI weighs opinion and trust when it answers a call. An ally that barely likes
-    the leader, or distrusts it, is only a possible participant.
+    Attributes:
+        score: The sum of the factors; the AI joins above zero.
+        factors: ``(what, points)`` for each factor that counts, largest first.
     """
-    opinion = campaign.opinion(ally, leader)
-    trust = campaign.trust(ally, leader)
-    reasons = []
-    if opinion is not None and opinion < ALLY_MIN_OPINION:
-        reasons.append(f"opinion {opinion:+.0f}")
-    if trust is not None and trust < ALLY_MIN_TRUST:
-        reasons.append(f"trust {trust:.0f}")
-    if reasons:
-        return f"ally (low {', '.join(reasons)})", "possible"
-    return "ally", "likely"
+
+    score: float
+    factors: list[tuple[str, float]]
+
+    @property
+    def likelihood(self) -> Likelihood:
+        """``likely`` from :data:`CTA_LIKELY`, ``unlikely`` below :data:`CTA_POSSIBLE`."""
+        if self.score >= CTA_LIKELY:
+            return "likely"
+        return "possible" if self.score >= CTA_POSSIBLE else "unlikely"
+
+    def describe(self, top: int = 3) -> str:
+        """``+35: rivalry towards Polonia +40, ...`` with the largest factors."""
+        parts = [f"{what} {points:+.0f}" for what, points in self.factors[:top]]
+        return f"{self.score:+.0f}" + (f": {', '.join(parts)}" if parts else "")
+
+
+def call_to_arms(
+    campaign: Campaign, ally: str, caller: str, enemy: str, defensive: bool
+) -> CallToArms:
+    """Score ``ally``'s answer to ``caller``'s call to arms against ``enemy``.
+
+    The factors the save holds, from the wiki's table: the caller's ruler's diplomatic
+    skill, trust (on offense), attitudes towards the caller and the enemy, a defensive
+    war, a truce or an alliance with the enemy, another war, war exhaustion and debt.
+    Diplomatic reputation, the AI's view of the odds and distance are not in the save
+    and are left out; the declare-war window shows the game's own answer.
+    """
+    factors: list[tuple[str, float]] = []
+    caller_country = campaign.country(caller) or {}
+    ally_country = campaign.country(ally) or {}
+    ruler = _find_person(caller_country, caller_country.get("monarch"))
+    dip = (ruler or {}).get("DIP")
+    if isinstance(dip, int | float) and dip:
+        factors.append((f"{campaign.name(caller)}'s ruler's diplomacy", 2.0 * dip))
+    if defensive:
+        factors.append(("a defensive war", 30.0))
+    else:
+        trust = campaign.trust(ally, caller)
+        trust = 50.0 if trust is None else trust
+        if trust != 50.0:
+            factors.append((f"trust {trust:.0f}", trust - 50.0))
+    relations = ally_country.get("active_relations") or {}
+    for other, table in (
+        (caller, _CALLER_ATTITUDE[defensive]),
+        (enemy, _ENEMY_ATTITUDE[defensive]),
+    ):
+        relation = relations.get(other) if isinstance(relations, dict) else None
+        attitude = relation.get("attitude") if isinstance(relation, dict) else None
+        if attitude in table:
+            name = str(attitude).removeprefix("attitude_")
+            factors.append((f"{name} towards {campaign.name(other)}", float(table[attitude])))
+    if campaign.truce(ally, enemy) is not None:
+        factors.append((f"a truce with {campaign.name(enemy)}", CTA_BLOCKED))
+    if not defensive and enemy in as_list(ally_country.get("allies")):
+        factors.append((f"allied with {campaign.name(enemy)}", CTA_BLOCKED))
+    if campaign.wars_of(ally):
+        factors.append(("fighting another war", -20.0))
+    exhaustion = ally_country.get("war_exhaustion")
+    if isinstance(exhaustion, int | float) and exhaustion >= 0.5:
+        factors.append((f"war exhaustion {exhaustion:.1f}", -10.0 * exhaustion))
+    debt = sum(
+        float(loan.get("amount") or 0)
+        for loan in get_all(ally_country, "loan")
+        if isinstance(loan, dict)
+    )
+    income = ally_country.get("estimated_monthly_income")
+    if debt and isinstance(income, int | float) and income > 0:
+        months = debt / income
+        per_month = 2.5 if defensive else 10.0
+        factors.append((f"debt ({months:.0f} months of income)", -per_month * months))
+    factors.sort(key=lambda f: -abs(f[1]))
+    return CallToArms(round(sum(points for _, points in factors), 1), factors)
+
+
+def _ally(
+    campaign: Campaign, ally: str, leader: str, enemy: str, defensive: bool
+) -> tuple[str, Likelihood]:
+    """Role and likelihood of an ally answering ``leader``'s call to arms (D-095)."""
+    answer = call_to_arms(campaign, ally, leader, enemy, defensive)
+    return f"ally (call to arms {answer.describe()})", answer.likelihood
 
 
 def _subject_likelihood(kind: str) -> Likelihood:

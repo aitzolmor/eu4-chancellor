@@ -2516,3 +2516,84 @@ the missions, the formable nations and the targets, and the tab shows how far ea
   with their state, a progress bar and the measures; with no roadmap, how to ask
   Claude for one.
 
+## D-095 — An ally's answer to a call to arms is scored
+
+**Date:** 2026-11-27 · **Status:** Accepted (estimates; not yet checked against the
+declare-war window)
+
+`check_war` counted an ally as likely unless its opinion was below 25 or its trust below
+30, and those numbers were a guess. The wiki lists the factors the AI sums when called
+("Calling the AI into wars", 1.30); it joins above zero. `call_to_arms` sums those the
+save holds:
+
+- +2 per point of the caller's ruler's diplomatic skill;
+- on offense, trust above or below 50 (one point each); on defense, +30;
+- the ally's attitude towards the caller (offense: defensive -30, threatened -120,
+  hostile -150; defense: hostile or threatened -20) and towards the enemy (offense:
+  rivalry +40, hostile +20, threatened -40, friendly -60; defense: friendly -20);
+- -1000 for a truce with the enemy, or (on offense) an alliance with it;
+- -20 for another war, -10 per point of war exhaustion, and debt: -10 (offense) or -2.5
+  (defense) per month of income its loans amount to.
+
+From 0 the ally is likely, from -20 possible, below that unlikely; the role shows the
+score and its largest factors. Opinion is not a factor in the table (attitudes stand
+for it). Left out: diplomatic reputation (summed from modifiers), the AI's view of the
+war's odds, distance, manpower and army strength.
+
+On the 1535 save, Brandenburg (trust 100) now counts against France: France's odds reach
+2x and it ranks above Poland among the expansion targets (the evaluation set now wants
+Poland among the first two). On the 1554 save, Naples, Gotland and Riga have truces with
+Austria and would not answer Poland's call.
+
+## D-096 — Estates, merchants and forts
+
+**Date:** 2026-11-27 · **Status:** Accepted (the steps are not yet checked in the game)
+
+The autonomous mode's economy (D-090) lacked the estates, the merchants and the forts.
+
+- **Estates**: the save has each estate's loyalty, land (`territory`) and
+  `granted_privileges` (`{ { key date } … }`); `game.estates` reads which privileges
+  each estate has and their land share, loyalty and influence. `get_estates` lists
+  them with the crown land (100 minus the estates' land). `grant_privilege` and
+  `revoke_privilege` (by key) are checked against the estate and verified in
+  `granted_privileges`; `seize_land` is verified by the estates' land falling. A
+  privilege's conditions (`can_select`) are not checked: the estates' screen greys out
+  what cannot be granted.
+- **Merchants**: `send_merchant` (a trade node by key or name, `mode` collect or steer)
+  and `recall_merchant` are verified in the node's block for the country (`has_trader`,
+  `type=1` steering).
+- **Forts**: a mothballed fort has `mothball_status` in the save (75 provinces on the
+  1559 save, all with a fort). `mothball_fort` (only at peace) and `reactivate_fort` are
+  verified by it. `get_budget` lists the forts, mothballed or not, and the inland ones
+  (all land neighbours the country's, its subjects' or allies', no coast) whose upkeep
+  is saved by mothballing them at peace.
+
+The MCP server's `prepare_action` gains `mode`.
+
+## D-097 — Marching days, forts against artillery and supply in the war plan
+
+**Date:** 2026-11-27 · **Status:** Accepted (estimates to check in the game)
+
+The war plan counted moves, ignored the fort against the army sent to it, and never
+warned about attrition.
+
+- **Marching days**: the distance between the provinces' cities (`map/positions.txt`,
+  the first position) times the terrain's `movement_cost` of each province entered, at 2
+  map pixels a day (a guess: adjacent provinces in central Europe are about 18 pixels
+  apart, so about 9 days on flat land). The closest army is the one with the fewest days.
+- **Forts against artillery**: the fort's level (`fort_15th` 2, `fort_16th` 4,
+  `fort_17th` 6, `fort_18th` 8; +1 in a capital, a capital without a fort 1), the
+  closest army's artillery bonus (one regiment per fort level for each +1, at least +1,
+  at most +5), +1 per building level the attacker's best fort is above it, and -2 on a
+  coast (no blockade assumed). The siege's median length is simulated (400 runs, fixed
+  seed) from the wiki's dice: a d14 every 30 days, 1 is disease, the result table for
+  the siege status, surrender at 20.
+- **Supply limit**: the terrain's `supply_limit` (6 if unknown) times one plus 2% per
+  development, 50% on a coast, 50% at each of military technology 5, 12, 17, 19, 27 and
+  31, minus 10% per winter level; an army with more regiments than that is flagged.
+
+The first siege's advice says the days, the months with the army's artillery and how
+many artillery regiments give the full +5, and when to split the army for supply. On the
+1554 save the plan takes 0.8 s. Not computed: generals' siege skill, blockades,
+breaches, garrison losses and the siege-ability modifiers (D-092 has them per country).
+

@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from chancellor.context.act import (
+    MERCHANT_MODES,
     PEACE_TERMS,
     RISKY_KINDS,
     UNIT_CATEGORIES,
@@ -70,6 +71,7 @@ from chancellor.context.conditions import Evaluator
 from chancellor.context.coring import coring_costs
 from chancellor.context.decisions import check_decisions, render_decisions
 from chancellor.context.development import development_costs
+from chancellor.context.estates import estates_of, forts_of, render_estates, render_forts
 from chancellor.context.events import find_events, read_option, render_event
 from chancellor.context.guide import save_steps
 from chancellor.context.ledger import read_ledger, render_budget
@@ -92,15 +94,18 @@ from chancellor.game.buildings import building_costs
 from chancellor.game.coring_rules import CoringRules
 from chancellor.game.decisions import DecisionLibrary
 from chancellor.game.development_rules import DevelopmentRules
+from chancellor.game.estates import EstateRules, estate_rules
 from chancellor.game.events import EventLibrary
 from chancellor.game.imperial_reforms import ImperialReformLibrary
 from chancellor.game.localisation import Localisation
 from chancellor.game.military_rules import MilitaryRules
 from chancellor.game.missions import MissionLibrary
 from chancellor.game.modifiers import ModifierLibrary
+from chancellor.game.positions import province_positions
 from chancellor.game.power_rules import PowerRules
 from chancellor.game.province_map import ProvinceMap
 from chancellor.game.rules import GameRules
+from chancellor.game.terrain import TerrainMap
 from chancellor.game.trade_nodes import TradeGraph
 from chancellor.game.units import unit_kinds
 from chancellor.live.casus_belli import load_casus_belli
@@ -150,6 +155,7 @@ from chancellor.player.watches import (
     show,
     validate_condition,
 )
+from chancellor.save.parser import LazyBlock, get_all
 from chancellor.wiki.store import render_hits, search, wiki_path
 
 WIKI_RESULTS = 4
@@ -668,6 +674,11 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                     "enum": ["min", "max"],
                     "description": "set_maintenance.",
                 },
+                "mode": {
+                    "type": "string",
+                    "enum": list(MERCHANT_MODES),
+                    "description": "send_merchant: collect there, or steer trade on.",
+                },
                 "why": {
                     "type": "string",
                     "description": (
@@ -863,6 +874,21 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "get_estates",
+        "description": (
+            "A country's estates: each one's loyalty and land, its granted privileges and "
+            "the ones it can be granted (with their keys and land share), and the crown "
+            "land. Use it before granting or revoking a privilege or seizing land "
+            "(prepare_action grant_privilege, revoke_privilege, seize_land), or for a "
+            "question about estates, crown land or absolutism. Omit `country` for the player."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {"country": _COUNTRY},
+            "additionalProperties": False,
+        },
+    },
+    {
         "name": "get_budget",
         "description": (
             "Where a country's money comes from and where it goes, from the ledger in the "
@@ -946,7 +972,9 @@ _SCHEMAS: dict[str, dict[str, _Field]] = {
         "why": _Field(str),
         "category": _Field(str),
         "level": _Field(str),
+        "mode": _Field(str),
     },
+    "get_estates": {"country": _Field(str)},
     "verify_action": {"id": _Field(int)},
     "start_autonomy": {
         "goal": _Field(int, required=True),
@@ -1167,6 +1195,8 @@ class Toolbox:
                 strengths=self.strengths([*w.our_side, *w.their_side])
                 if self.game_dir is not None
                 else None,
+                positions=self._positions,
+                terrain=self._terrain,
             )
             for w in wars
         ]
@@ -1218,7 +1248,31 @@ class Toolbox:
 
     def _get_budget(self, args: dict[str, Any]) -> str:
         tag = self._tag(args.get("country"))
-        return render_budget(self.campaign, read_ledger(self.campaign, tag))
+        forts = forts_of(self.campaign, tag, self._province_map)
+        budget = render_budget(self.campaign, read_ledger(self.campaign, tag))
+        return budget.rstrip("\n") + "\n" + render_forts(self.campaign, forts)
+
+    def _get_estates(self, args: dict[str, Any]) -> str:
+        tag = self._tag(args.get("country"))
+        rules = self._estate_rules if self.game_dir is not None else None
+        return render_estates(self.campaign, tag, estates_of(self.campaign, tag, rules))
+
+    def _trade_node(self, query: str) -> str:
+        """A trade node's key from its key or its name in the game's language."""
+        wanted = query.strip().lower()
+        block = self.campaign.gamestate.get("trade", {})
+        trade = block.parse() if isinstance(block, LazyBlock) else block
+        nodes = [
+            str(n.get("definitions"))
+            for n in (get_all(trade, "node") if isinstance(trade, dict) else [])
+            if isinstance(n, dict)
+        ]
+        if not nodes:
+            return query.strip()
+        for node in nodes:
+            if node.lower() == wanted or self.campaign.text(node).lower() == wanted:
+                return node
+        raise ToolInputError(f"No trade node '{query}' (get_trade names the nodes).")
 
     def _get_trade(self, args: dict[str, Any]) -> str:
         tag = self._tag(args.get("country"))
@@ -1623,6 +1677,16 @@ class Toolbox:
                     f"No building '{building}' in the game files; one of: {', '.join(costs)}."
                 )
             extra |= {"building": building or None, "building_cost": costs.get(building)}
+        if kind in ("grant_privilege", "revoke_privilege") and target:
+            privilege = self._estate_rules.privileges.get(str(target)) if self.game_dir else None
+            if self.game_dir is not None and privilege is None:
+                raise ToolInputError(
+                    f"No privilege '{target}' in the game files (get_estates lists them)."
+                )
+            extra["privilege"] = privilege
+        if kind in ("send_merchant", "recall_merchant") and target:
+            target = self._trade_node(str(target))
+            extra["mode"] = args.get("mode")
         if kind == "make_peace":
             extra["terms"] = args.get("terms")
             if (args.get("terms") or "demand") == "demand" and target:
@@ -2256,6 +2320,21 @@ class Toolbox:
         return MilitaryRules.load(self._game_dir())
 
     @cached_property
+    def _positions(self) -> dict[int, tuple[float, float]] | None:
+        """Each province's city on the map, for marching days (D-097)."""
+        return province_positions(self.game_dir) if self.game_dir is not None else None
+
+    @cached_property
+    def _terrain(self) -> TerrainMap | None:
+        """Each province's terrain, for marching days and supply limits (D-097)."""
+        return TerrainMap.load(self.game_dir) if self.game_dir is not None else None
+
+    @cached_property
+    def _estate_rules(self) -> EstateRules:
+        """The estates' privileges from the game files (D-096)."""
+        return estate_rules(self._game_dir())
+
+    @cached_property
     def _unit_kinds(self) -> dict[str, str] | None:
         """Unit type → category, from the game files (D-071)."""
         return unit_kinds(self.game_dir) if self.game_dir is not None else None
@@ -2322,6 +2401,8 @@ PROVINCE_ACTIONS = (
     "recruit_regiment",
     "hire_mercenaries",
     "develop_province",
+    "mothball_fort",
+    "reactivate_fort",
 )
 # Actions whose target is a country, given by name or tag.
 COUNTRY_ACTIONS = (

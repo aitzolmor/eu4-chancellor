@@ -50,7 +50,12 @@ the chat agent as a tool (D-009).
 - [x] `chancellor war-check <name>`: who would defend the target (allies, guarantors,
   overlord, subjects, Emperor, coalitions), combined strength of each side, shared allies
 - [x] War check: truces, with an estimated end date (D-017)
-- [ ] War check: casus belli available and AI willingness to answer calls to arms
+- [ ] War check: casus belli available
+- [x] War check: AI willingness to answer calls to arms (D-095), scored from the wiki's
+  factors the save holds (trust, attitudes, defensive war, truces, other wars, war
+  exhaustion, debt, the caller's ruler's diplomacy)
+- [ ] Calls to arms: diplomatic reputation, the AI's view of the war's odds and distance;
+  check the scores against the declare-war window's answers
 - [x] `chancellor world`: great powers, rankings, alliance networks, major wars, unions, HRE
 - [ ] Structured return types (dataclasses) shared by CLI rendering and agent tools
   (done for `war-check` and `world`; briefings still render directly to Markdown)
@@ -373,8 +378,11 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
   weigh regiments by it
 - [ ] Military quality: government reforms, estate privileges, age abilities, religion,
   unit pips and generals' traits; check discipline and morale against the game's screen
-- [ ] War plan: supply limits, fort levels against artillery, and marching days (not
-  only moves)
+- [x] War plan (D-097): marching days (map positions and terrain), fort levels against
+  the closest army's artillery with the siege's length simulated from the game's dice,
+  and supply limits against the army's size
+- [ ] War plan: check marching days (2 pixels a day on flat land) and siege months against
+  the game; generals' siege skill, blockades and breaches
 - [x] Pace (D-085): autonomy_status gives a speed (1-5) and how long to let the game run
   (slow at war, near a setback or after an unseen event; fast when the goal only needs
   time), set with the keys '+' and '-'; keys over clicks wherever a key exists
@@ -389,8 +397,12 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
 - [x] Economy actions (D-090): hire_advisor and dismiss_advisor (by category),
   set_maintenance (army or navy to min or max; min only at peace), develop_province
   (by category, checked against the development cost)
-- [ ] More economy actions: estate privileges and interactions, merchants (send one,
-  collect or steer), mothballing forts
+- [x] More economy actions (D-096): grant_privilege, revoke_privilege, seize_land,
+  send_merchant (collect or steer), recall_merchant, mothball_fort, reactivate_fort;
+  get_estates lists the estates and privileges, get_budget the forts (inland ones to
+  mothball at peace)
+- [ ] Estates: filter the privileges by their conditions (can_select), estate influence,
+  the other estate interactions; check the steps in the game
 - [x] Resume in a fresh conversation (D-086): after 12 status checks or 6 game months
   in one conversation, autonomy_status asks Claude to pause, note its plan and have the
   player open a new conversation; there autonomy_resume gives the brief (goal, mode,

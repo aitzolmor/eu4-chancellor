@@ -9,9 +9,18 @@ from chancellor.context.act import prepare, verify
 from chancellor.context.campaign import Campaign
 from chancellor.context.peace import best_deal
 from chancellor.context.tools import Toolbox, ToolInputError
-from chancellor.context.war_plan import render_war_plan, war_plan
+from chancellor.context.war_plan import (
+    artillery_bonus,
+    march_days,
+    render_war_plan,
+    siege_days,
+    supply_limit,
+    war_plan,
+)
 from chancellor.context.wars import war_reports
 from chancellor.game.localisation import Localisation
+from chancellor.game.province_map import ProvinceMap
+from chancellor.game.terrain import TerrainMap
 from chancellor.save.parser import parse
 
 # Austria against Poland (the war leader) and its ally Lithuania. Barlad, the war goal,
@@ -169,3 +178,45 @@ def test_a_peace_demands_the_provinces_the_score_covers(tmp_path: Path):
             "prepare_action", {"kind": "make_peace", "target": "POL", "demands": ["Krakow"]}
         )
     assert "**Suggested deal**: Vilnius (19.2)" in toolbox.run("get_peace_options", {})
+
+
+def test_artillery_against_a_fort_and_the_siege_length():
+    assert artillery_bonus(0, 2) == 0
+    assert artillery_bonus(1, 4) == 1  # one artillery always gives +1
+    assert artillery_bonus(5, 2) == 2 and artillery_bonus(40, 2) == 5  # +5 at most
+    slow, fast = siege_days(2, -2), siege_days(2, 5)
+    assert slow > fast and fast % 30 == 0
+    assert siege_days(2, 0, seed=7) == siege_days(2, 0, seed=7)  # the same dice each time
+    assert siege_days(0, 0) == 30  # no fort: a month
+
+
+def test_marching_days_follow_distance_and_terrain():
+    world = ProvinceMap(neighbours={1: {2}, 2: {1, 3}, 3: {2}})
+    positions = {1: (0.0, 0.0), 2: (20.0, 0.0), 3: (40.0, 0.0)}
+    flat = march_days(world, positions, None, 1)
+    assert flat == {1: 0.0, 2: 10.0, 3: 20.0}
+    hills = TerrainMap({"hills": {"movement_cost": 1.4, "supply_limit": 5.0}}, {3: "hills"})
+    assert march_days(world, positions, hills, 1)[3] == pytest.approx(24.0)
+
+
+def test_supply_limits_and_the_plans_new_columns():
+    campaign, _ = _plan()
+    terrain = TerrainMap(
+        {"farmlands": {"movement_cost": 1.1, "supply_limit": 10.0}}, {2: "farmlands"}
+    )
+    # Poznan: farmlands 10, development 25 (+50%), no coast, technology 0.
+    assert supply_limit(campaign, 2, terrain, 0, False) == 15.0
+    assert supply_limit(campaign, 2, terrain, 12, True) == 30.0  # +50% coast, +100% techs
+    assert supply_limit(campaign, 5, None, 0, False) == pytest.approx(5.3)  # Viazma: winter 2
+    (war,) = war_reports(campaign)
+    world = ProvinceMap(neighbours={133: {1, 2}, 1: {133, 2, 3}, 2: {133, 1, 3}, 3: {1, 2}})
+    positions = {133: (0.0, 0.0), 1: (18.0, 0.0), 2: (0.0, 18.0), 3: (18.0, 18.0)}
+    plan = war_plan(campaign, war, province_map=world, positions=positions, terrain=terrain)
+    poznan = next(s for s in plan.sieges if s.name == "Poznan")
+    assert poznan.army == ("Main", 1) and poznan.days == pytest.approx(10)  # 18 px × 1.1 / 2
+    assert poznan.fort_level == 2 and poznan.siege_days is not None
+    krakow = next(s for s in plan.sieges if s.name == "Krakow")
+    assert krakow.fort_level == 1  # a capital without a fort
+    text = render_war_plan(campaign, [plan])
+    assert "| Fort / siege | Supply |" in text
+    assert "| Main, 1 move, ~10 days | level 2, ~" in text

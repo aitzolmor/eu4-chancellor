@@ -16,6 +16,7 @@ Only actions that are one click sequence and that the save can confirm are suppo
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -24,7 +25,7 @@ from chancellor.context.armies import armies_of, find_army
 from chancellor.context.campaign import Campaign, as_list, count_regiments, land_armies
 from chancellor.context.guide import steps as guide_steps
 from chancellor.context.guide import ui
-from chancellor.save.parser import get_all
+from chancellor.save.parser import LazyBlock, get_all
 
 ACTIONS_FILE = "actions.json"
 KEPT = 20  # actions remembered
@@ -62,7 +63,18 @@ SUPPORTED = (
     "dismiss_advisor",
     "set_maintenance",
     "develop_province",
+    # Estates, merchants and forts (D-096).
+    "grant_privilege",
+    "revoke_privilege",
+    "seize_land",
+    "send_merchant",
+    "recall_merchant",
+    "mothball_fort",
+    "reactivate_fort",
 )
+MERCHANT_MODES = ("collect", "steer")
+_SCRIPTED_NAME = re.compile(r"\[Root\.Get\w*Name\]")
+_SCRIPTED = re.compile(r"\[[^\]]*\]")
 POWER_CATEGORIES = ("adm", "dip", "mil")
 BASE_FIELDS = {"adm": "base_tax", "dip": "base_production", "mil": "base_manpower"}
 MAINTENANCE = {"army": "land_maintenance", "navy": "naval_maintenance"}
@@ -211,6 +223,8 @@ def prepare(
     hired: dict[str, str] | None = None,
     development_cost: int | None = None,
     deal: Any = None,
+    privilege: Any = None,
+    mode: str | None = None,
 ) -> Prepared:
     """Check an action against the save and work out how to confirm it later.
 
@@ -238,6 +252,9 @@ def prepare(
         development_cost: For ``develop_province``: the cost of one point there.
         deal: For ``make_peace`` with demands: the :class:`~chancellor.context.peace.Deal`
             to make (D-093); without it the player chooses on the peace screen.
+        privilege: For ``grant_privilege`` and ``revoke_privilege``: the privilege from
+            the game files (:class:`~chancellor.game.estates.Privilege`), for its estate.
+        mode: For ``send_merchant``: ``collect`` or ``steer``.
 
     Raises:
         ActionError: If the kind is not supported or a required target is missing.
@@ -530,6 +547,64 @@ def prepare(
         target = name
         before["save_name"] = name
         title = f"Save the game as «{name}»"
+    elif kind in ("grant_privilege", "revoke_privilege"):
+        key = need(target, "the privilege's key (get_estates lists them)")
+        estate_key = privilege.estate if privilege is not None else ""
+        estate = _estate(country, estate_key)
+        granted = _granted(estate) if estate else []
+        estate_name = campaign.loc.get(estate_key, "") or estate_key
+        checks.append((estate is not None, f"you have the estate {estate_name or '?'}"))
+        name = privilege_name(campaign, key, estate_key)
+        if kind == "grant_privilege":
+            checks.append((key not in granted, f"«{name}» is not granted yet"))
+            title = f"Grant «{name}» to the {estate_name}"
+        else:
+            checks.append((key in granted, f"«{name}» is granted"))
+            title = f"Revoke «{name}» from the {estate_name}"
+        before |= {"estate": estate_key, "privilege": key}
+        target = key
+    elif kind == "seize_land":
+        estates = _estates(country)
+        land = sum(float(e.get("territory") or 0) for e in estates)
+        checks.append((bool(estates), "you have estates"))
+        checks.append((land > 0, f"the estates hold {land:.0f}% of the land"))
+        before["territory"] = round(land, 3)
+        title = "Seize land from the estates"
+    elif kind in ("send_merchant", "recall_merchant"):
+        node = need(target, "the trade node (its key or name)")
+        entry = trade_entry(campaign, node, tag)
+        has = bool(entry and entry.get("has_trader") is True)
+        place = campaign.text(node)
+        if kind == "send_merchant":
+            chosen = mode or "collect"
+            if chosen not in MERCHANT_MODES:
+                raise ActionError(f"send_merchant's mode is one of: {', '.join(MERCHANT_MODES)}.")
+            checks.append((not has, f"no merchant of yours in {place} yet"))
+            before["mode"] = chosen
+            verb = "collect" if chosen == "collect" else "steer trade"
+            title = f"Send a merchant to {place} to {verb}"
+        else:
+            checks.append((has, f"a merchant of yours is in {place}"))
+            title = f"Recall the merchant from {place}"
+        before["node"] = node
+    elif kind in ("mothball_fort", "reactivate_fort"):
+        province = need(target, "the province (id or name)")
+        data = campaign.province(province) or {}
+        fort = next((b for b in data.get("buildings") or {} if str(b).startswith("fort_")), "")
+        mothballed = "mothball_status" in data
+        place = data.get("name") or campaign.loc.province(province)
+        checks.append((data.get("owner") == tag, "the province is yours"))
+        checks.append((bool(fort), f"{place} has a fort"))
+        if kind == "mothball_fort":
+            checks.append((not mothballed, "the fort is not mothballed yet"))
+            checks.append(
+                (not campaign.wars_of(tag), "you are at peace (a mothballed fort has no garrison)")
+            )
+            title = f"Mothball the fort in {place}"
+        else:
+            checks.append((mothballed, "the fort is mothballed"))
+            title = f"Reactivate the fort in {place}"
+        before["province"] = int(province)
     else:  # declare_war
         enemy = need(target, "the country tag")
         checks.append((campaign.exists(enemy), f"{campaign.name(enemy)} exists"))
@@ -551,8 +626,50 @@ def prepare(
         level=level,
         demands=[p.name for p in deal.provinces] if kind == "make_peace" and deal else None,
         reparations=bool(deal and deal.reparations) if kind == "make_peace" else False,
+        mode=before.get("mode"),
+        estate=before.get("estate"),
     )
     return Prepared(action, checks, steps)
+
+
+def privilege_name(campaign: Campaign, key: str, estate: str = "") -> str:
+    """A privilege's name in the game's language, its estate's name filled in."""
+    name = campaign.loc.get(key, "") or key
+    estate_name = campaign.loc.get(estate, "") if estate else ""
+    name = name.replace("$ESTATE_NAME$", estate_name or "the estate")
+    # Scripted names such as [Root.GetNobilityOrFallbackName]: the estate's, else dropped.
+    name = _SCRIPTED_NAME.sub(estate_name or "", name)
+    return " ".join(_SCRIPTED.sub("", name).split())
+
+
+def trade_entry(campaign: Campaign, node: str, tag: str) -> dict[str, Any] | None:
+    """``tag``'s block in a trade node of the save (``has_trader``, ``type``...)."""
+    block = campaign.gamestate.get("trade", {})
+    trade = block.parse() if isinstance(block, LazyBlock) else block
+    for found in get_all(trade, "node") if isinstance(trade, dict) else []:
+        if isinstance(found, dict) and str(found.get("definitions")) == node:
+            entry = found.get(tag)
+            return entry if isinstance(entry, dict) else None
+    return None
+
+
+def _estates(country: dict[str, Any]) -> list[dict[str, Any]]:
+    return [e for e in get_all(country, "estate") if isinstance(e, dict)]
+
+
+def _estate(country: dict[str, Any], key: str) -> dict[str, Any] | None:
+    return next((e for e in _estates(country) if e.get("type") == key), None)
+
+
+def _granted(estate: dict[str, Any]) -> list[str]:
+    """The keys of an estate's granted privileges (``{ { key date } … }`` in the save)."""
+    found = []
+    for item in as_list(estate.get("granted_privileges")):
+        if isinstance(item, list) and item:
+            found.append(str(item[0]))
+        elif isinstance(item, str):
+            found.append(item)
+    return found
 
 
 def save_name(what: str, date: str) -> str:
@@ -676,6 +793,30 @@ def verify(campaign: Campaign, action: Action) -> tuple[bool | None, str]:
         value = float(data.get(str(before.get("field"))) or 0)
         was = float(before.get("value") or 0)
         return value > was, f"{str(before.get('field')).replace('_', ' ')} {was:g} → {value:g}"
+    if action.kind in ("grant_privilege", "revoke_privilege"):
+        granted = _granted(_estate(country, str(before.get("estate"))) or {})
+        has = before.get("privilege") in granted
+        done = has if action.kind == "grant_privilege" else not has
+        return done, "the privilege is granted" if has else "the privilege is not granted"
+    if action.kind == "seize_land":
+        land = sum(float(e.get("territory") or 0) for e in _estates(country))
+        was = float(before.get("territory") or 0)
+        return land < was, f"the estates' land {was:.1f}% → {land:.1f}%"
+    if action.kind in ("send_merchant", "recall_merchant"):
+        entry = trade_entry(campaign, str(before.get("node")), tag) or {}
+        has = entry.get("has_trader") is True
+        if action.kind == "recall_merchant":
+            return not has, "the merchant is gone" if not has else "the merchant is still there"
+        steering = entry.get("type") == 1
+        wanted = before.get("mode") == "steer"
+        done = has and steering == wanted
+        how = "steering" if steering else "collecting"
+        return done, f"a merchant is there, {how}" if has else "no merchant there"
+    if action.kind in ("mothball_fort", "reactivate_fort"):
+        data = campaign.province(int(before.get("province", 0))) or {}
+        mothballed = "mothball_status" in data
+        done = mothballed if action.kind == "mothball_fort" else not mothballed
+        return done, "the fort is mothballed" if mothballed else "the fort is active"
     if action.kind == "make_peace":
         done = not _at_war(campaign, tag, str(action.target))
         demands = [int(p) for p in before.get("demands") or []]

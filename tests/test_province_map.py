@@ -114,6 +114,6 @@ def test_the_war_plan_names_the_closest_army_or_a_landing():
     krakow, gotland = plan.sieges
     assert krakow.army == ("Main", 3) and not krakow.by_sea
     assert gotland.army is None and gotland.by_sea
-    assert plan.advice[-1].endswith("; send Main (3 moves away)")
+    assert "; send Main (3 moves away); a level 3 fort: about " in plan.advice[-1]
     text = render_war_plan(campaign, [plan])
     assert "| Main, 3 moves |" in text and "| by sea only |" in text

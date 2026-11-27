@@ -18,12 +18,31 @@ when to stop fighting. :func:`war_plan` puts them together for one war:
   goal and justified ones first).
 
 With the map files, each siege names the player's closest army by land and the moves
-it takes, or that only a fleet reaches it (D-079). Battles on the way, terrain, supply
-limits and fort levels against artillery are not computed.
+it takes, or that only a fleet reaches it (D-079). With the terrain and the provinces'
+positions too (D-097), each siege also gets:
+
+* **Marching days** for that army: the distance between the provinces' cities, times
+  each province's terrain movement cost, at :data:`PIXELS_PER_DAY` (an estimate to check
+  against the game's marching time).
+* **The fort against the artillery**: the fort's level (``fort_15th`` 2 … ``fort_18th``
+  8, +1 in a capital), the closest army's artillery bonus (one regiment per fort level
+  for each +1, up to +5) and the siege's length, simulated from the game's dice: a d14
+  each 30 days plus the siege status, the artillery, the obsolete-fort bonus (+1 per
+  building level the attacker's technology is above it), minus the fort level and 2 on a
+  coast without a blockade (assumed).
+* **The supply limit**: the terrain's, raised by 2% a development, +50% on a coast and
+  +50% at each of military technology 5, 12, 17, 19, 27 and 31, lowered 10% per winter
+  level. An army larger than it (in thousands of men, about its regiments) takes
+  attrition while it besieges.
+
+Battles on the way, generals' siege skill and breaches are not computed.
 """
 
 from __future__ import annotations
 
+import heapq
+import math
+import random
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -34,6 +53,13 @@ from chancellor.context.wars import WarReport
 
 BATTLE_ODDS = 1.5  # our regiments to their largest army's for seeking battle
 HARSH_WINTER = 2  # a province's ``winter`` from which attrition is worth avoiding
+PIXELS_PER_DAY = 2.0  # map pixels an army marches a day on flat land (an estimate)
+FORT_LEVELS = {"fort_15th": 2, "fort_16th": 4, "fort_17th": 6, "fort_18th": 8}
+SUPPLY_TECHS = (5, 12, 17, 19, 27, 31)  # each adds 50% to the supply limit
+DEFAULT_SUPPLY = 6.0
+DAYS_PER_SIEGE_PHASE = 30  # common/defines.lua
+MAX_ARTILLERY_BONUS = 5  # artillery levels available vs fort
+SIEGE_RUNS = 400
 PEACE_AT = 50.0  # from this war score a peace with demands is worth asking for
 SIEGES_SHOWN = 10
 
@@ -69,6 +95,23 @@ class SiegeTarget:
     leader: bool = True
     army: tuple[str, int] | None = None
     by_sea: bool = False
+    fort_level: int = 0
+    coastal: bool = False
+    days: float | None = None
+    artillery: int = 0
+    army_size: int = 0
+    siege_days: int | None = None
+    supply: float | None = None
+
+    @property
+    def artillery_bonus(self) -> int:
+        """The closest army's artillery bonus against this fort (0 to 5)."""
+        return artillery_bonus(self.artillery, self.fort_level)
+
+    @property
+    def over_supply(self) -> bool:
+        """Whether the closest army is larger than the province's supply limit."""
+        return self.supply is not None and self.army_size > self.supply
 
     @property
     def why(self) -> str:
@@ -108,6 +151,8 @@ def war_plan(
     kinds: dict[str, str] | None = None,
     province_map: Any = None,
     strengths: dict[str, float] | None = None,
+    positions: dict[int, tuple[float, float]] | None = None,
+    terrain: Any = None,
 ) -> WarPlan:
     """Plan one of the player's wars.
 
@@ -121,6 +166,9 @@ def war_plan(
             army to each siege (D-079).
         strengths: Each country's strength per regiment (D-092): battles are weighed by
             regiments times strength.
+        positions: Each province's city on the map, for marching days (D-097).
+        terrain: Each province's terrain (``game.terrain.TerrainMap``), for marching
+            days and supply limits.
     """
     tag = campaign.player
     peace = peace_options(campaign, war, live=live, wars=wars)
@@ -131,7 +179,8 @@ def war_plan(
     ]
     sieges = _sieges(campaign, war, peace)
     if province_map is not None and province_map.neighbours:
-        _distances(province_map, mine, sieges)
+        _distances(province_map, mine, sieges, positions, terrain)
+    _sieging(campaign, tag, sieges, terrain if province_map is not None else None)
     retake = list(war.occupied_by_them)
     covered = _covered(peace)
     plan = WarPlan(war, peace, mine, theirs, sieges, retake, covered)
@@ -161,6 +210,7 @@ def _sieges(campaign: Campaign, war: WarReport, peace: PeaceOptions) -> list[Sie
                 float(data.get(k) or 0) for k in ("base_tax", "base_production", "base_manpower")
             )
             winter = data.get("winter")
+            level = FORT_LEVELS.get(fort, 0) + (1 if province == capital else 0)
             found.append(
                 SiegeTarget(
                     province,
@@ -173,6 +223,7 @@ def _sieges(campaign: Campaign, war: WarReport, peace: PeaceOptions) -> list[Sie
                     dev,
                     int(winter) if isinstance(winter, int | float) else 0,
                     enemy == leader,
+                    fort_level=level,
                 )
             )
     # The war leader's land first: its peace ends the war; then the war goal, forts,
@@ -183,24 +234,170 @@ def _sieges(campaign: Campaign, war: WarReport, peace: PeaceOptions) -> list[Sie
     return found
 
 
-def _distances(province_map: Any, armies: list[Army], sieges: list[SiegeTarget]) -> None:
-    """The player's closest army to each siege by land, or whether only a fleet gets there."""
-    reach = {
-        a.name: province_map.land_distances(a.location)
-        for a in armies
-        if a.location is not None and not a.at_sea and a.size
-    }
+def _distances(
+    province_map: Any,
+    armies: list[Army],
+    sieges: list[SiegeTarget],
+    positions: dict[int, tuple[float, float]] | None = None,
+    terrain: Any = None,
+) -> None:
+    """The player's closest army to each siege by land, or whether only a fleet gets there.
+
+    With the provinces' positions, closest means the fewest marching days (D-097).
+    """
+    usable = [a for a in armies if a.location is not None and not a.at_sea and a.size]
+    reach = {a.name: province_map.land_distances(a.location) for a in usable}
+    days = (
+        {a.name: march_days(province_map, positions, terrain, a.location) for a in usable}
+        if positions
+        else {}
+    )
+    by_name = {a.name: a for a in usable}
     for siege in sieges:
+        siege.coastal = province_map.coastal(siege.province)
         found = [
-            (moves[siege.province], name)
+            (
+                days.get(name, {}).get(siege.province, moves[siege.province] * 9.0),
+                moves[siege.province],
+                name,
+            )
             for name, moves in reach.items()
             if siege.province in moves
         ]
         if found:
-            moves, name = min(found)
+            time, moves, name = min(found)
             siege.army = (name, moves)
+            siege.days = round(time) if days else None
+            army = by_name[name]
+            siege.artillery = army.regiments.get("artillery", 0)
+            siege.army_size = army.size
         elif reach:
-            siege.by_sea = province_map.coastal(siege.province)
+            siege.by_sea = siege.coastal
+
+
+def _sieging(campaign: Campaign, tag: str, sieges: list[SiegeTarget], terrain: Any) -> None:
+    """Each siege's length with the closest army's artillery, and its supply limit."""
+    country = campaign.country(tag) or {}
+    tech = country.get("technology") or {}
+    mil_tech = int(tech.get("mil_tech") or 0) if isinstance(tech, dict) else 0
+    ours = country.get("highest_possible_fort")
+    ours = int(ours) if isinstance(ours, int | float) else 0
+    for siege in sieges:
+        if terrain is not None:
+            siege.supply = supply_limit(campaign, siege.province, terrain, mil_tech, siege.coastal)
+        if not siege.fort_level:
+            continue
+        building = FORT_LEVELS.get(siege.fort, 0)
+        obsolete = max((ours - building) // 2, 0)
+        bonus = siege.artillery_bonus + obsolete - siege.fort_level - (2 if siege.coastal else 0)
+        siege.siege_days = siege_days(siege.fort_level, bonus, seed=siege.province)
+
+
+def _status_gain(total: int) -> int:
+    """Siege status a phase adds: 5-11 +1, 12-13 +2, 14-15 +3, 16-19 +2 (wiki, 1.24)."""
+    if total >= 16:
+        return 2
+    if total >= 14:
+        return 3
+    if total >= 12:
+        return 2
+    return 1 if total >= 5 else 0
+
+
+def march_days(
+    province_map: Any,
+    positions: dict[int, tuple[float, float]],
+    terrain: Any,
+    start: int,
+    limit: float = 365.0,
+) -> dict[int, float]:
+    """Days an army takes to march from ``start`` to each province by land (an estimate).
+
+    Each step costs the distance between the two cities times the terrain movement cost
+    of the province entered, at :data:`PIXELS_PER_DAY`.
+    """
+    best = {start: 0.0}
+    queue = [(0.0, start)]
+    while queue:
+        spent, here = heapq.heappop(queue)
+        if spent > best.get(here, float("inf")) or spent > limit:
+            continue
+        for there in province_map.neighbours.get(here, ()):
+            if not province_map.is_land(there) or here not in positions or there not in positions:
+                continue
+            cost = _movement_cost(terrain, there)
+            step = math.dist(positions[here], positions[there]) * cost / PIXELS_PER_DAY
+            total = spent + step
+            if total < best.get(there, float("inf")):
+                best[there] = total
+                heapq.heappush(queue, (total, there))
+    return best
+
+
+def _movement_cost(terrain: Any, province: int) -> float:
+    if terrain is None:
+        return 1.0
+    category = terrain.provinces.get(province)
+    return float(terrain.categories.get(category, {}).get("movement_cost", 1.0) or 1.0)
+
+
+def supply_limit(
+    campaign: Campaign, province: int, terrain: Any, mil_tech: int, coastal: bool
+) -> float:
+    """A province's supply limit for an enemy army, in thousands of men (an estimate)."""
+    data = campaign.province(province) or {}
+    category = terrain.provinces.get(province) if terrain is not None else None
+    base = DEFAULT_SUPPLY
+    if category:
+        base = float(terrain.categories.get(category, {}).get("supply_limit", base) or base)
+    dev = sum(float(data.get(k) or 0) for k in ("base_tax", "base_production", "base_manpower"))
+    efficiency = 0.02 * dev + (0.5 if coastal else 0.0)
+    efficiency += 0.5 * sum(1 for t in SUPPLY_TECHS if mil_tech >= t)
+    winter = data.get("winter")
+    if isinstance(winter, int | float):
+        efficiency -= 0.1 * winter
+    return round(base * max(1.0 + efficiency, 0.1), 1)
+
+
+def artillery_bonus(artillery: int, fort_level: int) -> int:
+    """The besieger's artillery bonus: one regiment per fort level for each +1, up to +5.
+
+    One artillery regiment always gives at least +1.
+    """
+    if artillery <= 0:
+        return 0
+    if fort_level <= 0:
+        return min(artillery, MAX_ARTILLERY_BONUS)
+    return max(1, min(artillery // fort_level, MAX_ARTILLERY_BONUS))
+
+
+def siege_days(fort_level: int, bonus: int, seed: int = 0) -> int:
+    """The median days a siege takes, simulated from the game's dice (D-097).
+
+    Each phase of 30 days rolls a d14 (a 1 is disease: no progress), adds the siege
+    status and ``bonus`` (artillery, obsolete fort, minus the fort level and a coast),
+    and reads the result: 20 or more surrenders, 16-19 +2 status, 14-15 +3, 12-13 +2,
+    5-11 +1. The status is capped at 12 plus the levels above a castle.
+    """
+    if fort_level <= 0:
+        return DAYS_PER_SIEGE_PHASE
+    cap = 12 + max(fort_level // 2 - 1, 0)
+    rolls = random.Random(seed)
+    phases = []
+    for _ in range(SIEGE_RUNS):
+        status, phase = 0, 0
+        while phase < 120:
+            phase += 1
+            roll = rolls.randint(1, 14)
+            if roll == 1:
+                continue
+            total = roll + status + bonus
+            if total >= 20:
+                break
+            status = min(status + _status_gain(total), cap)
+        phases.append(phase)
+    phases.sort()
+    return phases[len(phases) // 2] * DAYS_PER_SIEGE_PHASE
 
 
 def _covered(peace: PeaceOptions) -> list[ProvinceDemand]:
@@ -258,7 +455,10 @@ def _advice(
             lead = "All of the war leader's land is held. " + lead
         send = ""
         if first.army:
-            send = f"; {_moves(first.army)}"
+            send = f"; {_moves(first.army)}" + (
+                f", about {first.days:.0f} days" if first.days is not None and first.days else ""
+            )
+            send += _siege_note(first)
         elif first.by_sea:
             send = "; no army of yours reaches it by land: ship one there (it has a coast)"
         lines.append(f"{lead} {first.name} first: {first.why}{send}")
@@ -292,8 +492,9 @@ def render_war_plan(campaign: Campaign, plans: list[WarPlan]) -> str:
                 "",
                 "## Sieges, in order",
                 "",
-                "| # | Province | Owner | Why | Garrison | Dev | Winter | Closest army |",
-                "| --- | --- | --- | --- | --- | --- | --- | --- |",
+                "| # | Province | Owner | Why | Garrison | Dev | Winter | Closest army "
+                "| Fort / siege | Supply |",
+                "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
             ]
             for i, siege in enumerate(plan.sieges[:SIEGES_SHOWN], 1):
                 winter = "harsh" if siege.winter >= HARSH_WINTER else "mild" if siege.winter else ""
@@ -305,10 +506,22 @@ def render_war_plan(campaign: Campaign, plans: list[WarPlan]) -> str:
                     if siege.by_sea
                     else ""
                 )
+                if siege.army and siege.days:
+                    closest += f", ~{siege.days:.0f} days"
+                fort = ""
+                if siege.fort_level:
+                    fort = f"level {siege.fort_level}"
+                    if siege.siege_days is not None:
+                        fort += (
+                            f", ~{siege.siege_days / 30:.0f} months (art. +{siege.artillery_bonus})"
+                        )
+                supply = ""
+                if siege.supply is not None:
+                    supply = f"{siege.supply:.0f}" + (" (over)" if siege.over_supply else "")
                 lines.append(
                     f"| {i} | {siege.name} ({siege.province}) | {campaign.name(siege.owner)} "
                     f"| {siege.why} | {garrison} | {siege.development:.0f} | {winter} "
-                    f"| {closest} |"
+                    f"| {closest} | {fort} | {supply} |"
                 )
             if len(plan.sieges) > SIEGES_SHOWN:
                 lines.append(f"\n{len(plan.sieges) - SIEGES_SHOWN} more enemy provinces not held.")
@@ -337,11 +550,31 @@ def render_war_plan(campaign: Campaign, plans: list[WarPlan]) -> str:
         lines += [
             "",
             "_Move armies with prepare_action move_army (the game finds the path), make "
-            "peace with make_peace. Battles on the way, terrain and supply are not "
-            "computed._",
+            "peace with make_peace. Marching days, siege months and supply limits are "
+            "estimates from the map and the game's dice (no general's siege skill, no "
+            "blockade, no breaches); battles on the way are not computed._",
             "",
         ]
     return "\n".join(lines)
+
+
+def _siege_note(siege: SiegeTarget) -> str:
+    """``; a level 2 fort: about 6 months with 2 artillery (+1), 10 for +5; supply …``."""
+    parts = []
+    if siege.siege_days is not None and siege.fort_level:
+        months = siege.siege_days / 30
+        full = siege.fort_level * MAX_ARTILLERY_BONUS
+        parts.append(
+            f"a level {siege.fort_level} fort: about {months:.0f} months with "
+            f"{siege.artillery} artillery (+{siege.artillery_bonus}); {full} artillery "
+            "regiments give the full +5"
+        )
+    if siege.over_supply:
+        parts.append(
+            f"supply limit about {siege.supply:.0f} regiments, your army {siege.army_size}: "
+            "split it or it loses men to attrition"
+        )
+    return "".join(f"; {p}" for p in parts)
 
 
 def _moves(army: tuple[str, int], short: bool = False) -> str:

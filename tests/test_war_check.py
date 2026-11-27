@@ -1,7 +1,7 @@
 import pytest
 
 from chancellor.context.campaign import Campaign
-from chancellor.context.war_check import check_war, render_war_check
+from chancellor.context.war_check import call_to_arms, check_war, render_war_check
 from chancellor.game.localisation import Localisation
 from chancellor.save.parser import parse
 
@@ -71,7 +71,7 @@ def test_defenders_of_burgundy(campaign: Campaign):
     defenders = roles(check.defenders)
     assert defenders["BUR"] == (["target"], "certain")
     assert defenders["GEL"] == (["subject (vassal)"], "certain")
-    assert defenders["FRA"] == (["ally"], "likely")
+    assert defenders["FRA"] == (["ally (call to arms +30: a defensive war +30)"], "likely")
     assert defenders["ENG"] == (["guarantor"], "possible")
     assert "POL" not in defenders  # expired guarantee
 
@@ -81,7 +81,7 @@ def test_attackers_include_subjects_and_allies(campaign: Campaign):
     assert attackers["HAB"] == (["attacker"], "certain")
     assert attackers["LAN"] == (["subject (vassal)"], "certain")
     assert attackers["TRI"] == (["subject (tributary state)"], "possible")
-    assert attackers["CAS"] == (["ally"], "likely")
+    assert attackers["CAS"] == (["ally (call to arms +0)"], "likely")
 
 
 def test_ally_of_both_sides_is_neutral(campaign: Campaign):
@@ -155,7 +155,7 @@ def test_render(campaign: Campaign):
     text = render_war_check(campaign, check_war(campaign, "BUR"))
     assert text.startswith("# War check: Austria (HAB) vs Burgundy (BUR), 1475.6.21")
     assert "| Defenders | 3 | 6 | 52.0k | 6 | 67.0k |" in text
-    assert "| France (FRA) | ally | likely | 4 |" in text
+    assert "| France (FRA) | ally (call to arms +30: a defensive war +30) | likely | 4 |" in text
     assert "## Tied to both sides" in text
     assert "Likelihoods are estimates" in text
 
@@ -263,20 +263,52 @@ def test_coalition_risk_is_rendered(campaign: Campaign):
     ) in text
 
 
-def test_allies_with_low_opinion_or_trust_are_only_possible(campaign: Campaign):
-    campaign.country("CAS")["active_relations"] = {"HAB": {"cached_sum": 4}}
-    campaign.country("FRA")["active_relations"] = {"BUR": {"cached_sum": 90, "trust_value": 10}}
-    check = check_war(campaign, "BUR")
-    castile = next(p for p in check.attackers if p.tag == "CAS")
-    assert (castile.roles, castile.likelihood) == (["ally (low opinion +4)"], "possible")
-    france = next(p for p in check.defenders if p.tag == "FRA")
-    assert (france.roles, france.likelihood) == (["ally (low trust 10)"], "possible")
+def test_an_allys_answer_to_a_call_to_arms_is_scored(campaign: Campaign):
+    # Castile, called on offense: low trust, friendly towards Burgundy, in another war,
+    # exhausted and in debt: it will not come.
+    castile = campaign.country("CAS")
+    castile["active_relations"] = {
+        "HAB": {"trust_value": 30},
+        "BUR": {"attitude": "attitude_friendly"},
+    }
+    castile["war_exhaustion"] = 2.0
+    castile["estimated_monthly_income"] = 10.0
+    castile["loan"] = {"amount": 50.0}
+    answer = call_to_arms(campaign, "CAS", "HAB", "BUR", defensive=False)
+    assert answer.factors == [
+        ("friendly towards Burgundy", -60.0),
+        ("debt (5 months of income)", -50.0),
+        ("trust 30", -20.0),
+        ("war exhaustion 2.0", -20.0),
+    ]
+    assert answer.score == -150.0 and answer.likelihood == "unlikely"
+    member = next(p for p in check_war(campaign, "BUR").attackers if p.tag == "CAS")
+    assert member.likelihood == "unlikely"
+    assert member.roles == [
+        "ally (call to arms -150: friendly towards Burgundy -60, debt (5 months of income) "
+        "-50, trust 30 -20)"
+    ]
+    # On defense: +30, friendly towards the enemy -20, a quarter of the debt, exhaustion.
+    assert call_to_arms(campaign, "CAS", "HAB", "BUR", defensive=True).score == pytest.approx(-22.5)
 
 
-def test_well_disposed_allies_stay_likely(campaign: Campaign):
-    campaign.country("CAS")["active_relations"] = {"HAB": {"cached_sum": 74, "trust_value": 100}}
-    castile = next(p for p in check_war(campaign, "BUR").attackers if p.tag == "CAS")
-    assert (castile.roles, castile.likelihood) == (["ally"], "likely")
+def test_a_rival_of_the_enemy_and_a_good_ruler_bring_an_ally(campaign: Campaign):
+    campaign.country("CAS")["active_relations"] = {
+        "HAB": {"trust_value": 100},
+        "BUR": {"attitude": "attitude_rivalry"},
+    }
+    answer = call_to_arms(campaign, "CAS", "HAB", "BUR", defensive=False)
+    assert answer.score == 90.0 and answer.likelihood == "likely"
+    assert answer.describe() == "+90: trust 100 +50, rivalry towards Burgundy +40"
+
+
+def test_a_truce_with_the_enemy_blocks_the_call(campaign: Campaign):
+    campaign.country("CAS")["active_relations"] = {
+        "BUR": {"truce": True, "last_war": "1474.1.1", "last_warscore": 20}
+    }
+    answer = call_to_arms(campaign, "CAS", "HAB", "BUR", defensive=False)
+    assert answer.factors[0] == ("a truce with Burgundy", -1000.0)
+    assert answer.likelihood == "unlikely"
 
 
 def test_subject_types_use_the_game_names(campaign: Campaign):

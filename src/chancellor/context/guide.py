@@ -54,6 +54,12 @@ UI: dict[str, tuple[str, str]] = {
     "base_production": ("BASE_PRODUCTION", "Base Production"),
     "base_manpower": ("BASE_MANPOWER", "Base Manpower"),
     "fort_maintenance": ("EXPENSEFORTM", "Fort Maintenance"),
+    "estates": ("ESTATES_TITLE", "Estates"),
+    "add_privileges": ("MANAGE_ESTATE_PRIVILEGES", "Add Privileges"),
+    "grant_privilege": ("CONFIRM_GRANT_PRIVILEGE_TITLE", "Grant Privilege"),
+    "revoke_privilege": ("CONFIRM_REVOKE_PRIVILEGE_TITLE", "Revoke Privilege"),
+    "seize_land": ("seize_land", "Seize Land"),
+    "crown_land": ("CROWNLAND", "Crown Land"),
     "adm": ("adm_tech", "Administrative Technology"),
     "dip": ("dip_tech", "Diplomatic Technology"),
     "mil": ("mil_tech", "Military Technology"),
@@ -101,6 +107,8 @@ def steps(
     level: str | None = None,
     demands: list[str] | None = None,
     reparations: bool = False,
+    mode: str | None = None,
+    estate: str | None = None,
 ) -> list[str]:
     """The steps in the game for a recommendation, or none when it is not one action.
 
@@ -117,6 +125,8 @@ def steps(
         level: ``min`` or ``max``, for maintenance.
         demands: For ``make_peace``: the provinces to demand, by name (D-093).
         reparations: For ``make_peace``: add war reparations too.
+        mode: For ``send_merchant``: ``collect`` or ``steer``.
+        estate: For privileges: the estate's key.
     """
     tab = lambda name: f"{COUNTRY_SCREEN} → {ui(campaign, name)} tab"  # noqa: E731
     named = f"«{title(campaign, target)}»" if target else "it"
@@ -227,6 +237,49 @@ def steps(
             f"click {_province_name(campaign, target)} on the map (or find it with the map's "
             "search)",
             f"in the province window, click the + beside {ui(campaign, BASE[category])}",
+        ]
+    if kind in ("grant_privilege", "revoke_privilege") and target:
+        from chancellor.context.act import privilege_name  # act imports this module
+
+        estate_name = campaign.loc.get(estate or "", "") or "the estate"
+        name = privilege_name(campaign, target, estate or "")
+        if kind == "grant_privilege":
+            return [
+                tab("estates"),
+                f"under «{estate_name}», click {ui(campaign, 'add_privileges')}",
+                f"click «{name}» and {ui(campaign, 'grant_privilege')}",
+            ]
+        return [
+            tab("estates"),
+            f"under «{estate_name}», click the granted privilege «{name}» and "
+            f"{ui(campaign, 'revoke_privilege')}",
+        ]
+    if kind == "seize_land":
+        return [
+            tab("estates"),
+            f"beside {ui(campaign, 'crown_land')}, click {ui(campaign, 'seize_land')} and "
+            "confirm (every estate loses land and loyalty)",
+        ]
+    if kind in ("send_merchant", "recall_merchant") and target:
+        node = campaign.text(target)
+        found = [
+            "open the trade map mode (the map mode buttons at the bottom right)",
+            f"click the trade node «{node}» on the map",
+        ]
+        if kind == "recall_merchant":
+            return [*found, "in the node's window, click the recall button beside your merchant"]
+        how = (
+            "choose to collect from it"
+            if mode != "steer"
+            else "choose to steer trade, along the arrow towards your home node"
+        )
+        return [*found, f"in the node's window, click the send merchant button and {how}"]
+    if kind in ("mothball_fort", "reactivate_fort") and target:
+        word = "mothball" if kind == "mothball_fort" else "reactivate"
+        return [
+            f"click {_province_name(campaign, target)} on the map (or find it with the map's "
+            "search)",
+            f"in the province window, click the button beside the fort to {word} it",
         ]
     if kind == "save_game" and target:
         return save_steps(campaign, target)

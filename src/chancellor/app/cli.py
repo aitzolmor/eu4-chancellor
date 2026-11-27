@@ -9,6 +9,7 @@ from pathlib import Path
 
 from chancellor import __version__
 from chancellor.app.clipboard import ClipboardError, copy_to_clipboard
+from chancellor.app.state import state_dir
 from chancellor.config import Settings, load_settings, write_user_config
 from chancellor.context.ae import render_ae_section
 from chancellor.context.campaign import Campaign, CountryLookupError
@@ -288,6 +289,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="Delete cached game data (it is rebuilt automatically when needed).",
     )
 
+    shortcut = sub.add_parser(
+        "shortcut",
+        help="Put an «EU4 Chancellor» shortcut on the Desktop and in the Start menu (D-089).",
+        description=(
+            "The shortcut opens the panel without a console window, with the Chancellor's "
+            "icon, from this installation. Run it again after moving the installation."
+        ),
+    )
+    shortcut.add_argument("--no-desktop", action="store_true", help="Not on the Desktop.")
+    shortcut.add_argument("--no-start-menu", action="store_true", help="Not in the Start menu.")
+
     wiki_import = sub.add_parser(
         "wiki-import",
         help="Index pages exported from the game wiki (Special:Export XML files).",
@@ -333,6 +345,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _run_evals(args.files)
     if args.command == "drill":
         return _run_drills(args)
+    if args.command == "shortcut":
+        from chancellor.app.shortcut import create_shortcuts, shortcut_folders  # noqa: PLC0415
+
+        if sys.platform != "win32":
+            return _fail("Shortcuts are made on Windows only.")
+        folders = shortcut_folders(not args.no_desktop, not args.no_start_menu)
+        try:
+            made = create_shortcuts(state_dir(), folders)
+        except OSError as exc:
+            return _fail(str(exc))
+        for path in made:
+            print(f"Created {path}", file=sys.stderr)
+        return 0
     if args.command == "clear-cache":
         removed = clear_cache()
         print(f"Removed {removed} cached file(s) from {cache_dir()}.", file=sys.stderr)
@@ -461,6 +486,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 raise CliError(
                     f'The panel needs pywebview ({exc}). Install it with: pip install -e ".[ui]"'
                 ) from exc
+            except Exception as exc:
+                if sys.stderr is None:  # the shortcut has no console to show it (D-089)
+                    return _fail(f"The panel stopped: {exc}")
+                raise
             return 0
         if args.command == "mcp-config":
             from chancellor.app.mcp_server import (
@@ -842,11 +871,16 @@ def _write_stdout(text: str) -> None:
 def _use_utf8() -> None:
     """Make stdout and stderr UTF-8, even on consoles with a legacy code page."""
     for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
+        if stream is not None and hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
 
 
 def _fail(message: str) -> int:
+    if sys.stderr is None:  # started without a console (the shortcut, pythonw): show it
+        from chancellor.app.shortcut import alert  # noqa: PLC0415
+
+        alert(message)
+        return 1
     print(f"error: {message}", file=sys.stderr)
     return 1
 

@@ -253,16 +253,20 @@ questions (which tool it calls, and whether its answer has the key numbers).
 
 ## Desktop panel (early preview)
 
-A small window to keep beside the game, with your campaign at a glance: country, date,
-save, what needs attention (coalitions, truces ending, debt, a reform ready...),
-treasury, manpower, stability, monarch power and wars. It refreshes by itself when you
-save. Chat with the Chancellor in Claude Desktop next to it; the panel reads the
-same save.
+A small window to keep beside the game: what needs attention (coalitions, truces
+ending, debt, a reform ready...), your plan and goals, what changed since your last save,
+charts, and the autonomous mode's banner and diary while Claude plays. It refreshes by
+itself when you save. Chat with the Chancellor in Claude Desktop next to it; the panel
+reads the same save.
 
 ```bash
 pip install -e ".[ui]"
-chancellor app
+chancellor shortcut   # once: an «EU4 Chancellor» shortcut on the Desktop and in Start
+chancellor app        # or start it from a terminal
 ```
+
+The shortcut opens the panel like any game, without a console window, with the
+Chancellor's crown as its icon.
 
 With two screens, **Dock beside the game** puts the panel and Claude Desktop on the
 screen the game is not on, and **Undock** puts them back. With one screen, a small crown

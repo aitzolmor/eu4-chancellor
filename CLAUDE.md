@@ -67,6 +67,7 @@ chancellor chat             # talk to the Chancellor (needs ANTHROPIC_API_KEY; b
 chancellor mcp              # MCP server for Claude Desktop (stdio; never print to stdout)
 chancellor mcp-config       # Claude Desktop config entry with absolute paths
 chancellor app              # desktop panel (needs: pip install -e ".[ui]")
+chancellor shortcut         # «EU4 Chancellor» shortcut on the Desktop and in Start (no console)
 chancellor clear-cache      # drop cached game data (tests use a temp cache via conftest)
 chancellor wiki-import FILE.xml...  # index pages exported from the wiki (Special:Export)
 chancellor wiki-search coalition   # search the imported wiki

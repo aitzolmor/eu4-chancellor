@@ -103,6 +103,7 @@ flowchart LR
 | `game.power_rules` | The cost rules behind it, read from `defines.lua`, technologies, institutions, advisor types, idea groups, event and static modifiers | 4 |
 | `llm.cost` | Prices per model and the cost of a response from its usage, cache writes and reads included | 4 |
 | `app.hotkey` | System-wide shortcut: `parse_hotkey` (pure) and `GlobalHotkey` (`RegisterHotKey` on its own message-loop thread) | 4 |
+| `app.shortcut` | The «EU4 Chancellor» shortcut on the Desktop and in the Start menu: `pythonw -m chancellor.app.cli app`, the crown as a `.ico`, written through `WScript.Shell` (D-089) | 4 |
 | `app.icon_window` | The floating icon: `render_icon` (pure-Python, anti-aliased drawing) and `FloatingIcon` (native layered window, its own message loop, drag, click, right-click menu) | 4 |
 
 Every query follows the same pattern (D-009): a function takes a `Campaign` and returns

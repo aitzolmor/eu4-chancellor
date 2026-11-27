@@ -2358,3 +2358,48 @@ month, so the goal is 372 years away, and nothing else is due within two years (
 next technology in 28 months, the first truce in 31): the pace says to act, checking at
 least every six months.
 
+## D-089 — Start the panel like any game: a shortcut with its icon
+
+**Date:** 2026-11-27 · **Status:** Accepted (made on the user's PC)
+
+The panel started from a terminal (`chancellor app`), with a console window beside it.
+The user asked to start it like any game.
+
+- `chancellor shortcut` writes «EU4 Chancellor» on the Desktop (where Windows keeps it:
+  OneDrive here) and in the Start menu. It runs `pythonw.exe -m chancellor.app.cli app`
+  from the installation that made it, so no console opens; run it again after moving
+  the installation.
+- The icon is the floating icon's crown (`render_icon`), saved as a multi-size `.ico`
+  (16 to 256 pixels, straight alpha) in the app's state folder. Sizes from 64 pixels
+  are stored as PNG, as Windows' own icons are: with a 256-pixel BMP the Desktop showed
+  a blank icon although Windows loaded the file. The command then asks Explorer to
+  refresh its icon cache (`ie4uinit -show`).
+- The shortcut is written with Windows' own `WScript.Shell` through PowerShell: nothing
+  to install.
+- Without a console there is nowhere to print an error, so `_fail` and an unexpected
+  crash of the panel show a Windows message box instead.
+
+## D-090 — Economy actions for peaceful runs
+
+**Date:** 2026-11-27 · **Status:** Accepted (checked against a save; not clicked in game)
+
+On the user's Austria of 1559 the treasury grows by 0.3 ducats a month, and the pace
+(D-088) rightly says that waiting will not reach a savings goal; but the autonomous mode
+had no action to change the budget or grow the country in peace. Four kinds join
+`prepare_action`, each checked against the save, with steps in the game's words and a
+check on a later save:
+
+| Kind | Arguments | Checked first | Seen done when |
+| --- | --- | --- | --- |
+| `hire_advisor` | `category` adm, dip or mil | no advisor of that category yet | one advisor more |
+| `dismiss_advisor` | `category` | an advisor of that category | one advisor fewer |
+| `set_maintenance` | army or navy, `level` min or max | min only at peace (low maintenance at war costs morale); not already there | `land_maintenance` / `naval_maintenance` at 50% or 100% |
+| `develop_province` | a province (id or name), `category` (adm tax, dip production, mil manpower) | yours; the points for its development cost (`context.development`) | the base value one higher |
+
+The hired advisors and their categories come from the power report. On the save of
+1559: a military advisor cannot be hired (Hermann Trakl holds the post), the
+administrative one can be dismissed, army maintenance can be lowered at peace, and
+developing Vienna costs 101 administrative points of the 67 held.
+
+Not covered yet: estate privileges and interactions, merchants, mothballing forts.
+

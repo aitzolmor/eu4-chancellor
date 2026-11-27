@@ -380,8 +380,11 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
   save named "chancellor before <the action> <date>" before a war, a peace, a red line
   or (while autonomy runs) an even war, battle or coalition risk; verify_action says
   whether that save exists; save_game saves on demand
-- [ ] Economy actions for peaceful runs: hire and dismiss advisors, army maintenance at
-  peace, develop provinces, estate privileges and interactions, send merchants
+- [x] Economy actions (D-090): hire_advisor and dismiss_advisor (by category),
+  set_maintenance (army or navy to min or max; min only at peace), develop_province
+  (by category, checked against the development cost)
+- [ ] More economy actions: estate privileges and interactions, merchants (send one,
+  collect or steer), mothballing forts
 - [x] Resume in a fresh conversation (D-086): after 12 status checks or 6 game months
   in one conversation, autonomy_status asks Claude to pause, note its plan and have the
   player open a new conversation; there autonomy_resume gives the brief (goal, mode,
@@ -426,6 +429,12 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
   probe mod, the quarterly score otherwise; a peace to ask for or to seek
 - [x] Casus belli in the war check and the targets (D-051), from the probe mod's log
 - [ ] War score in the war check and the briefing, once a session at war confirms it
+
+- [x] Start the panel like any game (D-089): `chancellor shortcut` puts «EU4 Chancellor»
+  on the Desktop and in Start, opening the panel without a console
+- [ ] The shortcut's icon shows blank on the user's Desktop, although Windows loads the
+  `.ico` at every size and large sizes are PNG; try the icon in another folder, or an
+  `.exe` launcher carrying the icon (set aside on 2026-11-27)
 
 ## Ideas / later
 

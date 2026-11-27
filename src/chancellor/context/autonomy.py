@@ -94,14 +94,25 @@ class Pace:
         speed: The game speed, 1 (slowest) to 5 (fastest).
         wait: How much game time to let pass before pausing to check again.
         why: The reason, in a few words.
+        until: The date to pause on, when something pending sets it (D-088).
+        upcoming: The next dated things, as Markdown lines.
     """
 
     speed: int
     wait: str
     why: str
+    until: str | None = None
+    upcoming: list[str] = field(default_factory=list)
 
 
-def pace(at_war: bool, warnings: list[str], goal_waits: bool, events_unseen: bool = False) -> Pace:
+def pace(
+    at_war: bool,
+    warnings: list[str],
+    goal_waits: bool,
+    events_unseen: bool = False,
+    upcoming: list[Any] | None = None,
+    today: str | None = None,
+) -> Pace:
     """Pick the speed: slow while things move fast, fast while only time is needed.
 
     Args:
@@ -110,14 +121,48 @@ def pace(at_war: bool, warnings: list[str], goal_waits: bool, events_unseen: boo
         goal_waits: The goal only needs time (its measures are numbers that grow on
             their own, like the treasury or monarch power).
         events_unseen: An event was answered without get_event since the last check.
+        upcoming: What is pending, soonest first (``context.pending.Pending``): a calm
+            stretch runs until the first of them, not for a guess (D-088).
+        today: The game's date now, to cap a wait at :data:`MAX_WAIT_MONTHS`.
     """
+    lines = [
+        f"- {p.what}: {p.months / 12:.0f} years away at this rate"
+        if p.goal and p.months > GOAL_TOO_FAR_MONTHS
+        else f"- {p.date}: {p.what}"
+        for p in (upcoming or [])[:4]
+    ]
     if at_war:
         return Pace(2, "one or two weeks", "at war: battles and sieges move by the day")
     if warnings or events_unseen:
         return Pace(2, "two or three weeks", "a setback is close: watch it closely")
+    if upcoming:
+        first = upcoming[0]
+        speed = 5 if goal_waits else 4
+        goal = next((p for p in upcoming if p.goal), None)
+        if goal is not None and goal.months > GOAL_TOO_FAR_MONTHS:
+            why = (
+                f"at this rate the goal is {goal.months / 12:.0f} years away: waiting alone "
+                "will not reach it, act to speed it up"
+            )
+            return Pace(3, f"{MAX_WAIT_MONTHS} months at most", why, None, lines)
+        until = first.date
+        if today and _date_key(until) > _date_key(add_months(today, MAX_WAIT_MONTHS)):
+            until = add_months(today, MAX_WAIT_MONTHS)
+        return Pace(speed, f"until {until}", f"next: {first.what}", until, lines)
     if goal_waits:
         return Pace(5, "two or three months", "only time is needed for the goal")
     return Pace(3, "about a month", "nothing urgent")
+
+
+MAX_WAIT_MONTHS = 6  # never let more time than this pass unchecked (D-088)
+GOAL_TOO_FAR_MONTHS = 24  # a goal further than this needs action, not waiting
+
+
+def add_months(date: str, months: float) -> str:
+    """A game date ``months`` later; see :func:`chancellor.context.pending.add_months`."""
+    from chancellor.context.pending import add_months as add  # noqa: PLC0415
+
+    return add(date, months)
 
 
 # The run's diary (D-075): what each entry records.
@@ -594,9 +639,17 @@ def render_status(
             "",
             f"- Speed {pacing.speed} ({SPEEDS[pacing.speed]}): {pacing.why}. Set it with the "
             "keys '+' and '-' (one step a press), not the buttons.",
-            f"- Let about {pacing.wait} pass, then pause (Space) and call autonomy_status. "
-            "Pause at once if a window appears or a battle starts.",
+            (
+                f"- Run until {pacing.until} (the date shows at the top right), then pause "
+                "(Space) and call autonomy_status. Pause at once if a window appears or a "
+                "battle starts."
+                if pacing.until
+                else f"- Let about {pacing.wait} pass, then pause (Space) and call "
+                "autonomy_status. Pause at once if a window appears or a battle starts."
+            ),
         ]
+        if pacing.upcoming:
+            lines += ["- Coming up:", *(f"  {line}" for line in pacing.upcoming)]
     if fresh and state.running and not stop:
         lines += [
             "",

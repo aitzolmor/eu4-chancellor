@@ -2333,3 +2333,28 @@ if there is one from just before. The autosave is monthly at best.
   says whether the save was made first or skipped.
 - `save_game` (a name, optional) saves on demand and is checked the same way.
 
+## D-088 — Waiting exactly as long as needed
+
+**Date:** 2026-11-27 · **Status:** Accepted (checked on the user's newest save)
+
+The pace (D-085) let a calm stretch run "two or three months", a guess: too short and
+the run pays for checks where nothing happened, too long and something is missed. Most of
+what a run waits for has a date:
+
+- **The goal**, for a `metric` measure on the treasury or monarch power: at this month's
+  rate (the ledger's recurring income less expenses; the power report's monthly gain),
+  from the probe's figures when newer.
+- **Constructions**: buildings and regiments finish on the dates the save records.
+- **Truces** with neighbours and rivals end (estimated): a war becomes possible.
+- **Technology**: the next level of each category becomes affordable.
+
+`context.pending` lists them within two years (the goal however far), soonest first; a
+calm stretch then runs **until the first date**, at most six months, and the status
+shows the next four. When the goal is more than two years away at this rate, the pace
+says that waiting alone will not reach it and Claude should act.
+
+On the user's Austria of 1559 with a goal of 1,500 ducats: the treasury grows by 0.3 a
+month, so the goal is 372 years away, and nothing else is due within two years (the
+next technology in 28 months, the first truce in 31): the pace says to act, checking at
+least every six months.
+

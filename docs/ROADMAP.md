@@ -372,8 +372,10 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
 - [x] Pace (D-085): autonomy_status gives a speed (1-5) and how long to let the game run
   (slow at war, near a setback or after an unseen event; fast when the goal only needs
   time), set with the keys '+' and '-'; keys over clicks wherever a key exists
-- [ ] Pace from what is pending: the date power reaches the next technology, a building
-  or siege finishes, a truce ends, to wait exactly that long
+- [x] Pace from what is pending (D-088): the goal at this month's rate (treasury,
+  monarch power), constructions finishing, truces with neighbours and rivals ending, the
+  next technology affordable; a calm stretch runs until the first of them (six months at
+  most), and a goal years away says waiting alone will not reach it
 - [x] A named save before anything risky (D-087): prepare_action's steps begin with a
   save named "chancellor before <the action> <date>" before a war, a peace, a red line
   or (while autonomy runs) an even war, battle or coalition risk; verify_action says

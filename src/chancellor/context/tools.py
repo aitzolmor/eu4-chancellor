@@ -73,6 +73,7 @@ from chancellor.context.guide import save_steps
 from chancellor.context.ledger import read_ledger, render_budget
 from chancellor.context.missions import mission_tree, render_missions
 from chancellor.context.peace import peace_options, render_peace
+from chancellor.context.pending import pending as pending_dates
 from chancellor.context.power import power_report
 from chancellor.context.script import clean_text
 from chancellor.context.summarizer import summarize
@@ -1625,6 +1626,8 @@ class Toolbox:
                 warnings=warnings,
                 goal_waits=bool(kinds) and kinds <= {"metric"},
                 events_unseen=bool(unseen),
+                upcoming=self._pending(items, today, figures),
+                today=today,
             )
             return render_autonomy(
                 self.campaign,
@@ -1709,6 +1712,25 @@ class Toolbox:
         if added:
             save_autonomy(path, state)
         return warnings
+
+    def _pending(self, items: list[Any], today: str, live: dict[str, float] | None) -> list[Any]:
+        """What is pending for the player and when (D-088)."""
+        tag = self.campaign.player
+        ledger = read_ledger(self.campaign, tag)
+        balance = None
+        if ledger is not None and ledger.recurring_income is not None:
+            balance = ledger.recurring_income - (ledger.recurring_expenses or 0.0)
+        power = power_report(self.campaign, self._power_rules, tag) if self._power_rules else None
+        conditions = [i.measure.condition for i in items if i.measure.kind == "metric"]
+        return pending_dates(
+            self.campaign,
+            tag,
+            today=today,
+            goal_conditions=conditions,
+            monthly_balance=balance,
+            power=power,
+            live=live,
+        )
 
     def _save_names(self) -> set[str] | None:
         """The save files' names (without ``.eu4``), when the save folder is known."""

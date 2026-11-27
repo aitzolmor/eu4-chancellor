@@ -204,6 +204,7 @@ main {
 .war-table th:first-child, .war-table td:first-child { text-align: left; }
 .war-table th { color: var(--text-muted); font-weight: 500; }
 .war-table tr.total td { font-weight: 600; color: var(--text); }
+.war-table tr.theirs td:first-child { color: var(--danger); }
 .war-table td.why, .war-table th.why { text-align: left; }
 .war-table td.why { color: var(--text-secondary); }
 .chart { position: relative; margin: 0 0 14px; }

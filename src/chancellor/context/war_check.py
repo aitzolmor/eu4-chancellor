@@ -12,7 +12,7 @@ The result is structured (:class:`WarCheck`) so the chat agent can use it as a t
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Any, Literal
 
 from chancellor.context.campaign import Campaign, Grievance, Truce, as_list, count_regiments
 from chancellor.live.casus_belli import CasusBelliLookup, describe_against
@@ -390,7 +390,10 @@ def _grievance_list(campaign: Campaign, grievances: list[Grievance], limit: int 
 
 
 def render_war_check(
-    campaign: Campaign, check: WarCheck, casus_belli: CasusBelliLookup | None = None
+    campaign: Campaign,
+    check: WarCheck,
+    casus_belli: CasusBelliLookup | None = None,
+    qualities: dict[str, Any] | None = None,
 ) -> str:
     """Render a :class:`WarCheck` as Markdown.
 
@@ -399,6 +402,8 @@ def render_war_check(
         check: The war check.
         casus_belli: The probe mod's casus belli check (D-051); shown when the player is
             the attacker. ``None`` leaves casus belli out, as before the mod.
+        qualities: Each participant's military quality (D-092), to weigh the balance by
+            what a regiment is worth; ``None`` without the game files.
     """
     lines = [
         f"# War check: {campaign.label(check.attacker)} vs {campaign.label(check.target)}, "
@@ -438,6 +443,8 @@ def render_war_check(
         "",
         "Expected counts certain and likely participants; worst case adds possible ones.",
     ]
+    if qualities:
+        lines += ["", *_quality_section(campaign, check, qualities)]
     if check.coalition_risk:
         lines += [
             "",
@@ -481,6 +488,42 @@ def render_war_check(
 
 
 # --- helpers ---------------------------------------------------------------------------
+
+
+def _quality_section(campaign: Campaign, check: WarCheck, qualities: dict[str, Any]) -> list[str]:
+    """Military quality (D-092): what each regiment is worth, and the balance it gives."""
+    from chancellor.context.military import describe, side_strength  # noqa: PLC0415
+
+    lines = ["## Military quality", ""]
+    shown = [p for p in (*check.attackers, *check.defenders) if p.tag in qualities and p.regiments]
+    for p in sorted(shown, key=lambda p: -p.regiments)[:8]:
+        quality = qualities[p.tag]
+        lines.append(
+            f"- **{campaign.name(p.tag)}** (strength {quality.strength:.2f} a regiment): "
+            f"{describe(quality)}"
+        )
+    balance = []
+    for side, worst in (("attackers", False), ("defenders", True)):
+        members = [
+            p
+            for p in getattr(check, side)
+            if p.tag in qualities
+            and p.regiments
+            and (worst or p.likelihood in ("certain", "likely"))
+        ]
+        strength = side_strength(
+            [qualities[p.tag] for p in members], [p.regiments for p in members]
+        )
+        balance.append(sum(p.regiments for p in members) * strength)
+    if balance[1]:
+        lines += [
+            "",
+            f"Weighed by quality, the attackers' expected force against the defenders' worst "
+            f"case is **{balance[0] / balance[1]:.1f} to 1** (regiments × strength). Strength "
+            "multiplies discipline, morale, fire and shock damage, unit power and the best "
+            "general; reforms, privileges, terrain and unit pips are not counted.",
+        ]
+    return lines
 
 
 def _coalition(country: dict) -> list[str]:

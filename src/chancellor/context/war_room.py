@@ -54,13 +54,31 @@ def forces(campaign: Campaign, tag: str, kinds: dict[str, str] | None = None) ->
 
 
 def war_room(
-    campaign: Campaign, plan: WarPlan, kinds: dict[str, str] | None = None
+    campaign: Campaign,
+    plan: WarPlan,
+    kinds: dict[str, str] | None = None,
+    qualities: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """One war for the War tab, as plain values."""
+    """One war for the War tab, as plain values.
+
+    Args:
+        campaign: The loaded save.
+        plan: The war's plan.
+        kinds: Unit type → category, from the game files.
+        qualities: Each country's military quality (D-092), shown beside its forces.
+    """
     war = plan.war
     score = plan.peace.score
-    ours = [forces(campaign, t, kinds) for t in war.our_side if campaign.exists(t)]
-    theirs = [forces(campaign, t, kinds) for t in war.their_side if campaign.exists(t)]
+    ours = [
+        _with_quality(forces(campaign, t, kinds), qualities)
+        for t in war.our_side
+        if campaign.exists(t)
+    ]
+    theirs = [
+        _with_quality(forces(campaign, t, kinds), qualities)
+        for t in war.their_side
+        if campaign.exists(t)
+    ]
     advice = [_for_the_player(line) for line in plan.advice]
     sieges = []
     for siege in plan.sieges[:SIEGES_SHOWN]:
@@ -109,6 +127,21 @@ def war_room(
 def _total(side: list[dict[str, Any]]) -> dict[str, int]:
     keys = (*CATEGORIES, "regiments", "men", "fleet")
     return {k: sum(int(f[k]) for f in side) for k in keys}
+
+
+def _with_quality(entry: dict[str, Any], qualities: dict[str, Any] | None) -> dict[str, Any]:
+    """A country's forces with its quality: discipline, morale, tactics, siege, strength."""
+    quality = (qualities or {}).get(entry["tag"])
+    if quality is not None:
+        entry["quality"] = {
+            "discipline": round(quality.discipline, 3),
+            "morale": round(quality.morale, 2),
+            "tactics": round(quality.tactics, 2),
+            "siege": round(quality.siege_ability, 3),
+            "strength": round(quality.strength, 2),
+            "tradition": round(quality.army_tradition),
+        }
+    return entry
 
 
 def _for_the_player(line: str) -> str:

@@ -72,6 +72,7 @@ from chancellor.context.development import development_costs
 from chancellor.context.events import find_events, read_option, render_event
 from chancellor.context.guide import save_steps
 from chancellor.context.ledger import read_ledger, render_budget
+from chancellor.context.military import Quality, military_quality, side_strength
 from chancellor.context.missions import mission_tree, render_missions
 from chancellor.context.peace import peace_options, render_peace
 from chancellor.context.pending import pending as pending_dates
@@ -93,6 +94,7 @@ from chancellor.game.development_rules import DevelopmentRules
 from chancellor.game.events import EventLibrary
 from chancellor.game.imperial_reforms import ImperialReformLibrary
 from chancellor.game.localisation import Localisation
+from chancellor.game.military_rules import MilitaryRules
 from chancellor.game.missions import MissionLibrary
 from chancellor.game.modifiers import ModifierLibrary
 from chancellor.game.power_rules import PowerRules
@@ -1091,13 +1093,25 @@ class Toolbox:
                 wars=total,
                 kinds=self._unit_kinds,
                 province_map=self._province_map,
+                strengths=self.strengths([*w.our_side, *w.their_side])
+                if self.game_dir is not None
+                else None,
             )
             for w in wars
         ]
 
     def war_room(self) -> list[dict[str, Any]]:
         """The panel's War tab: each war's forces, score, peace and objectives (D-091)."""
-        return [war_room(self.campaign, plan, self._unit_kinds) for plan in self.war_plans()]
+        rooms = []
+        for plan in self.war_plans():
+            tags = [*plan.war.our_side, *plan.war.their_side]
+            qualities = (
+                {t: q for t in tags if (q := self.military_quality(t)) is not None}
+                if self.game_dir is not None
+                else None
+            )
+            rooms.append(war_room(self.campaign, plan, self._unit_kinds, qualities))
+        return rooms
 
     def _get_armies(self, args: dict[str, Any]) -> str:
         tag = self._tag(args.get("country"))
@@ -1129,10 +1143,15 @@ class Toolbox:
     def _check_war(self, args: dict[str, Any]) -> str:
         target = self._tag(args["target"])
         attacker = self._tag(args.get("attacker"))
+        report = check_war(self.campaign, target, attacker)
+        tags = [p.tag for p in (*report.attackers, *report.defenders)]
+        qualities = (
+            {t: q for t in tags if (q := self.military_quality(t)) is not None}
+            if self.game_dir is not None
+            else None
+        )
         text = render_war_check(
-            self.campaign,
-            check_war(self.campaign, target, attacker),
-            load_casus_belli(self.campaign, self.game_log),
+            self.campaign, report, load_casus_belli(self.campaign, self.game_log), qualities
         )
         if self.game_dir is None:
             return text
@@ -1555,8 +1574,55 @@ class Toolbox:
         ours = report.totals("attackers", worst_case=False).regiments
         theirs = report.totals("defenders", worst_case=True).regiments
         odds = ours / theirs if theirs else float(ours > 0) * 99.0
+        odds *= self._quality_ratio(report)  # what each regiment is worth (D-092)
         risk = report.coalition_risk.level if report.coalition_risk else None
         return {"odds": odds, "coalition": risk}
+
+    def military_quality(self, tag: str) -> Quality | None:
+        """A country's military quality (D-092), or ``None`` without the game files."""
+        if self.game_dir is None:
+            return None
+        cache = self.__dict__.setdefault("_qualities", {})
+        if tag not in cache:
+            cache[tag] = military_quality(
+                self.campaign,
+                tag,
+                self._military_rules,
+                advisor_types=self._advisor_types(tag),
+                modifiers=self._modifiers,
+            )
+        return cache[tag]
+
+    def _advisor_types(self, tag: str) -> list[str]:
+        if self._power_rules is None:
+            return []
+        from chancellor.context.power import _advisors  # noqa: PLC0415
+
+        people, _power = _advisors(
+            self.campaign, self.campaign.country(tag) or {}, self._power_rules
+        )
+        return [p.kind.replace(" ", "_") for p in people]
+
+    def strengths(self, tags: list[str]) -> dict[str, float]:
+        """Each country's strength per regiment (1.0 for all without the game files)."""
+        found = {}
+        for tag in tags:
+            quality = self.military_quality(tag)
+            found[tag] = quality.strength if quality is not None else 1.0
+        return found
+
+    def _quality_ratio(self, report: Any) -> float:
+        """Attackers' strength per regiment over the defenders' (1.0 when unknown)."""
+        if self.game_dir is None:
+            return 1.0
+        sides = []
+        for side in (report.attackers, report.defenders):
+            members = [p for p in side if p.regiments]
+            qualities = [self.military_quality(p.tag) for p in members]
+            if not members or any(q is None for q in qualities):
+                return 1.0
+            sides.append(side_strength(qualities, [p.regiments for p in members]))  # type: ignore[arg-type]
+        return sides[0] / sides[1] if sides[1] else 1.0
 
     def _battle_facts(self, before: dict[str, Any]) -> dict[str, Any]:
         """The moving army's regiments and the enemy's at its destination (D-071)."""
@@ -1568,7 +1634,16 @@ class Toolbox:
             for a in armies_of(self.campaign, foe)
             if a.location == before.get("to")
         )
-        return {"ours": ours.size if ours else 0, "enemy_there": there}
+        foes = [
+            a.tag
+            for foe in enemies_at_war(self.campaign, tag)
+            for a in armies_of(self.campaign, foe)
+            if a.location == before.get("to")
+        ]
+        strengths = self.strengths([tag, *foes])
+        theirs = sum(strengths[f] for f in foes) / len(foes) if foes else 1.0
+        quality = strengths[tag] / theirs if theirs else 1.0
+        return {"ours": ours.size if ours else 0, "enemy_there": there, "quality": quality}
 
     def _start_autonomy(self, args: dict[str, Any]) -> str:
         goal_id = int(args["goal"])
@@ -2026,6 +2101,10 @@ class Toolbox:
     @cached_property
     def _decisions(self) -> DecisionLibrary:
         return DecisionLibrary.load(self._game_dir())
+
+    @cached_property
+    def _military_rules(self) -> MilitaryRules:
+        return MilitaryRules.load(self._game_dir())
 
     @cached_property
     def _unit_kinds(self) -> dict[str, str] | None:

@@ -2429,3 +2429,39 @@ On the user's war against Poland in 1537 it shows +87, «Ask for peace now» wit
 side against 57, and the allies' forts left to besiege. It fits the panel at 420
 pixels wide.
 
+## D-092 — Military quality weighs every war decision
+
+**Date:** 2026-11-27 · **Status:** Accepted (estimates; not yet checked against the game's
+military screen)
+
+War decisions counted regiments; the user asked for discipline, army tradition, siege
+ability and the like to count. The save keeps army tradition, professionalism and the
+military technology level, not discipline, morale or siege ability, which the game sums
+from modifiers. `context.military` sums them the same way from the game files
+(`game.military_rules`):
+
+- **Discipline**: 100% plus ideas (national and groups, by the ideas taken, and the
+  bonus when complete), policies, advisors (the commandant's 5%) and the country's
+  active modifiers.
+- **Morale**: the military technology's land morale (summed to the country's level)
+  times one plus land morale from ideas, modifiers and army tradition (the static
+  modifier at 100 tradition, scaled down with it).
+- **Tactics**: the technology's tactics times discipline. **Siege ability**, **fire and
+  shock damage** and **infantry, cavalry and artillery power** are summed, with
+  professionalism's static modifier scaled by it.
+- **The best general**: the leader with the most pips (admirals left out).
+- **Strength per regiment** multiplies discipline, morale, damage, unit power (weighted
+  60/25/15) and 3% per fire or shock pip of the best general.
+
+Where it counts: `check_war` adds a *Military quality* section and the balance in
+regiments times strength; the autonomous mode's war odds and battle odds multiply by
+the ratio of the two sides' strength (a march on more regiments of a weaker army is no
+longer a red line, and the other way round); the war plan's "seek or avoid battle"
+compares strength; the war room shows each country's quality.
+
+On the user's war of 1537, Poland's regiments were worth more than Austria's (110%
+discipline, +20% infantry and +40% cavalry against 100–105%): Austria won by numbers.
+
+Not counted: government reforms, estate privileges, age abilities, religion, terrain,
+unit pips and generals' traits.
+

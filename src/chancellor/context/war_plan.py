@@ -108,6 +108,7 @@ def war_plan(
     wars: int = 1,
     kinds: dict[str, str] | None = None,
     province_map: Any = None,
+    strengths: dict[str, float] | None = None,
 ) -> WarPlan:
     """Plan one of the player's wars.
 
@@ -119,6 +120,8 @@ def war_plan(
         kinds: Unit type → category, from the game files.
         province_map: Which provinces touch (``game.province_map``), for the closest
             army to each siege (D-079).
+        strengths: Each country's strength per regiment (D-092): battles are weighed by
+            regiments times strength.
     """
     tag = campaign.player
     peace = peace_options(campaign, war, live=live, wars=wars)
@@ -133,7 +136,7 @@ def war_plan(
     retake = list(war.occupied_by_them)
     covered = _covered(peace)
     plan = WarPlan(war, peace, mine, theirs, sieges, retake, covered)
-    plan.advice = _advice(campaign, plan, ours)
+    plan.advice = _advice(campaign, plan, ours, strengths or {})
     return plan
 
 
@@ -214,7 +217,9 @@ def _covered(peace: PeaceOptions) -> list[ProvinceDemand]:
     return taken
 
 
-def _advice(campaign: Campaign, plan: WarPlan, our_side: list[Army]) -> list[str]:
+def _advice(
+    campaign: Campaign, plan: WarPlan, our_side: list[Army], strengths: dict[str, float]
+) -> list[str]:
     lines = []
     score = plan.peace.score
     if score is not None and score >= PEACE_AT and plan.covered:
@@ -233,7 +238,10 @@ def _advice(campaign: Campaign, plan: WarPlan, our_side: list[Army]) -> list[str
         largest = max(plan.theirs, key=lambda a: a.size)
         ours_total = sum(a.size for a in our_side)
         where = _name(campaign, largest.location)
-        if largest.size and ours_total >= BATTLE_ODDS * largest.size:
+        # Regiments times what each is worth (D-092), when the qualities are known.
+        ours_force = sum(a.size * strengths.get(a.tag, 1.0) for a in our_side)
+        their_force = largest.size * strengths.get(largest.tag, 1.0)
+        if largest.size and ours_force >= BATTLE_ODDS * their_force:
             lines.append(
                 f"Seek battle: their largest army ({largest.name}, {largest.size} regiments) is "
                 f"in {where}; your side has {ours_total} regiments"

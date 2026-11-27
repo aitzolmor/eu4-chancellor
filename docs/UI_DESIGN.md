@@ -136,7 +136,8 @@ alerts and numbers.
 Tabs: **Campaign** (the sections above), **War** (only while at war, D-091: for each
 war the score on a bar from -100 to +100, a box saying to ask for peace and what the
 score covers when it is time, what to do now, each side's forces country by country with
-totals, and the sieges in order with the closest army), **Charts** (D-045: the campaign's numbers
+totals, their quality (discipline, morale, tactics, siege, army tradition, strength;
+D-092), and the sieges in order with the closest army), **Charts** (D-045: the campaign's numbers
 over time, from the journal, and, below, development, regiments and income against the
 rivals, or up to three countries picked with *Compare with*, D-048 and D-049) and
 **Chat** (only while the API mode is on).

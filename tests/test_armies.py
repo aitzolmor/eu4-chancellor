@@ -144,7 +144,7 @@ def test_the_tools_list_armies_and_guard_a_march(tmp_path: Path):
     assert "Hueste" in toolbox.run("get_armies", {"country": "Castilla"})
     save(autonomy_path(context), start(1, "Take Badajoz", "desperate", "1445.1.1", None))
     text = toolbox.run("prepare_action", {"kind": "move_army", "target": "Rei", "to": "229"})
-    assert "marching on a larger enemy army (4 regiments against 5)" in text
+    assert "marching on a stronger enemy army (4 regiments against 5)" in text
     assert "ASK THE PLAYER" in text
 
 

@@ -529,9 +529,13 @@ def harms_of(kind: str, facts: dict[str, Any]) -> tuple[set[str], list[str]]:
         harms.add("mercenaries")
     if kind == "move_army" and facts.get("enemy_there"):
         ours, theirs = facts.get("ours") or 0, facts["enemy_there"]
-        odds = ours / theirs
+        quality = float(facts.get("quality") or 1.0)  # our strength per regiment over theirs
+        odds = ours / theirs * quality
         if odds < EVEN_ODDS:
-            red.append(f"marching on a larger enemy army ({ours} regiments against {theirs})")
+            weighed = f", quality x{quality:.2f}" if quality != 1.0 else ""
+            red.append(
+                f"marching on a stronger enemy army ({ours} regiments against {theirs}{weighed})"
+            )
         elif odds < SAFE_ODDS:
             harms.add("even_battle")
     if kind == "make_peace" and facts.get("terms") == "concede":

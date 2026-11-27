@@ -452,6 +452,30 @@ function renderWar(war) {
   card.append(el("h3", "", "Forces"));
   card.append(forcesTable("Your side", war.ours, war.totals.ours));
   card.append(forcesTable("Their side", war.theirs, war.totals.theirs));
+  const rated = [...war.ours, ...war.theirs].filter((f) => f.quality);
+  if (rated.length) {
+    card.append(el("h3", "", "Quality"));
+    const table = el("table", "war-table");
+    const head = el("tr");
+    for (const label of ["Country", "Disc.", "Morale", "Tactics", "Siege", "Trad.", "Strength"]) {
+      head.append(el("th", "", label));
+    }
+    table.append(head);
+    for (const f of rated) {
+      const q = f.quality;
+      const tr = el("tr", war.ours.includes(f) ? "ours" : "theirs");
+      tr.append(el("td", "", f.name));
+      tr.append(el("td", "", `${Math.round(q.discipline * 100)}%`));
+      tr.append(el("td", "", q.morale.toFixed(2)));
+      tr.append(el("td", "", q.tactics.toFixed(2)));
+      tr.append(el("td", "", `${q.siege >= 0 ? "+" : ""}${Math.round(q.siege * 100)}%`));
+      tr.append(el("td", "", String(q.tradition)));
+      tr.append(el("td", "", q.strength.toFixed(2)));
+      table.append(tr);
+    }
+    card.append(table);
+    card.append(el("p", "quiet", "Strength: what a regiment is worth (discipline × morale × damage × unit power × best general)."));
+  }
   if (war.sieges.length) {
     card.append(el("h3", "", "Sieges, in order"));
     const table = el("table", "war-table");

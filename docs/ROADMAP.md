@@ -367,6 +367,12 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
   `adjacencies.csv`; the war plan names each siege's closest army (moves by land) or
   that only a fleet gets there; targets without a border say whether an army can land
   by sea
+- [x] Military quality (D-092): discipline, morale, tactics, siege ability, damage, unit
+  power and the best general, from the game files; the war check's balance, the
+  autonomous mode's war and battle odds, the war plan's battle advice and the war room
+  weigh regiments by it
+- [ ] Military quality: government reforms, estate privileges, age abilities, religion,
+  unit pips and generals' traits; check discipline and morale against the game's screen
 - [ ] War plan: supply limits, fort levels against artillery, and marching days (not
   only moves)
 - [x] Pace (D-085): autonomy_status gives a speed (1-5) and how long to let the game run

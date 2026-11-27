@@ -425,3 +425,43 @@ def test_the_status_gives_the_pace_and_keys(tmp_path: Path):
     drill = Toolbox(campaign(), None, tmp_path / "d" / "player_context.json")
     goal = _goal(drill, "Save 900 ducats", 900)
     assert "## Pace" not in drill.run("start_autonomy", {"goal": goal, "drill": True})
+
+
+def test_a_long_conversation_hands_the_run_to_a_fresh_one(tmp_path: Path):
+    """D-086: screenshots stay in a conversation and are paid again at every step."""
+    from chancellor.context.autonomy import FRESH_AFTER_CHECKS  # noqa: PLC0415
+
+    context = tmp_path / "player_context.json"
+    toolbox = Toolbox(campaign(), None, context)
+    toolbox.run("start_autonomy", {"goal": _goal(toolbox, "Save 900 ducats", 900)})
+    toolbox.run("autonomy_note", {"text": "Plan: let time pass, raise stability at +1."})
+    toolbox.run("prepare_action", {"kind": "raise_stability", "why": "cheaper later"})
+    for _ in range(FRESH_AFTER_CHECKS - 2):
+        assert "fresh conversation" not in toolbox.run("autonomy_status", {})
+    text = toolbox.run("autonomy_status", {})
+    assert "## Time for a fresh conversation" in text
+    assert f"{FRESH_AFTER_CHECKS} checks in this conversation" in text
+    assert "«continúa el modo autónomo»" in text and "autonomy_resume" in text
+    # The new conversation: the brief, then the status, and the count starts again.
+    brief = toolbox.run("autonomy_resume", {})
+    assert brief.startswith("# Resuming the autonomous mode in a new conversation")
+    assert "- Goal #1: Save 900 ducats (prudent mode)" in brief
+    assert "- Your latest plan (1444.11.11): Plan: let time pass, raise stability at +1." in brief
+    assert "  - #1 Raise stability by one (prepared on 1444.11.11)" in brief
+    assert "# Autonomous mode: RUNNING" in brief and "## The loop" in brief
+    assert "fresh conversation" not in brief.split("---")[1]
+    state = load(autonomy_path(context))
+    assert (state.checks, state.diary[-1]["kind"]) == (0, "resume")
+
+
+def test_six_game_months_also_call_for_a_fresh_conversation(tmp_path: Path):
+    from chancellor.context.autonomy import fresh_conversation_due  # noqa: PLC0415
+
+    state = start(1, "x", "prudent", "1444.11.11", None)
+    assert fresh_conversation_due(state, "1445.4.1") is None
+    assert fresh_conversation_due(state, "1445.5.11") == "6 game months in this conversation"
+    state.conversation_from = "1445.5.1"
+    assert fresh_conversation_due(state, "1445.6.1") is None
+    # Without a run, resuming only says it is off.
+    off = Toolbox(campaign(), None, tmp_path / "player_context.json").run("autonomy_resume", {})
+    assert off.startswith("# Autonomous mode: off")

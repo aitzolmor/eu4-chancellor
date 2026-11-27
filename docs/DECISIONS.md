@@ -2293,3 +2293,26 @@ screenshot to aim, while a key costs nothing.
 Not yet: waiting exactly as long as what is pending needs (power for a technology, a
 building or a siege finishing, a truce ending).
 
+## D-086 — A long run moves to fresh conversations
+
+**Date:** 2026-11-27 · **Status:** Accepted
+
+The cost of the autonomous mode is mostly screenshots, and a screenshot stays in the
+conversation: every later step pays for it again until the conversation is compacted,
+which also loses detail. Keys over clicks (D-085) save a screenshot here and there; short
+conversations save the pile.
+
+- The state counts `autonomy_status` calls in the current conversation (`checks`) and
+  remembers when it took the run over (`conversation_from`). After 12 checks or 6 game
+  months, the status adds *Time for a fresh conversation*: finish the step, pause, write
+  the plan with `autonomy_note`, and tell the player to open a new conversation and
+  write «continúa el modo autónomo». Claude cannot open one itself.
+- In the new conversation `autonomy_resume` (the server's instructions say to call it
+  first there) gives a brief: the goal, mode and limit, how long it has run, the latest
+  plan from the diary, the actions prepared but not yet seen in a save, the last ten
+  diary entries, then the full status with the pace, warnings and loop. It notes the
+  resume in the diary and starts the count again.
+
+Not done: the brief does not carry what was on screen; Claude takes one screenshot to
+find the game again.
+

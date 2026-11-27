@@ -121,7 +121,11 @@ def pace(at_war: bool, warnings: list[str], goal_waits: bool, events_unseen: boo
 
 
 # The run's diary (D-075): what each entry records.
-DIARY_KINDS = ("start", "action", "verified", "progress", "event", "note", "stop")
+DIARY_KINDS = ("start", "action", "verified", "progress", "event", "note", "resume", "stop")
+# A fresh conversation every so often (D-086): screenshots stay in a conversation and are
+# paid again at every later step, so a long run is cheaper in short conversations.
+FRESH_AFTER_CHECKS = 12  # autonomy_status calls in one conversation
+FRESH_AFTER_MONTHS = 6  # game months in one conversation
 DIARY_KEPT = 300  # entries kept; the start is always kept
 DIARY_SHOWN = 6  # entries shown while it runs
 
@@ -195,6 +199,9 @@ class Autonomy:
             (:data:`DIARY_KINDS`; D-075).
         earlier_choices: Event choices already in the game log when it started, which
             are the player's, not the run's (D-083).
+        checks: ``autonomy_status`` calls since the run (or its latest resume) began in
+            this conversation (D-086).
+        conversation_from: The game date this conversation took the run over.
         updated: When it last changed (nanoseconds), for the panel.
     """
 
@@ -210,6 +217,8 @@ class Autonomy:
     drill: bool = False
     diary: list[dict[str, str]] = field(default_factory=list)
     earlier_choices: list[str] = field(default_factory=list)
+    checks: int = 0
+    conversation_from: str = ""
     updated: int = 0
 
     @property
@@ -309,6 +318,19 @@ def finish(state: Autonomy, status: str, reason: str) -> Autonomy:
 
 
 # --- stops -----------------------------------------------------------------------------
+
+
+def fresh_conversation_due(state: Autonomy, today: str) -> str | None:
+    """Why the run should move to a fresh conversation now, or ``None`` (D-086)."""
+    if state.checks >= FRESH_AFTER_CHECKS:
+        return f"{state.checks} checks in this conversation"
+    start = _date_key(state.conversation_from or state.started_on)
+    now = _date_key(today)
+    if len(start) == 3 and len(now) == 3:
+        months = (now[0] - start[0]) * 12 + now[1] - start[1]
+        if months >= FRESH_AFTER_MONTHS:
+            return f"{months} game months in this conversation"
+    return None
 
 
 def check_stop(
@@ -521,6 +543,7 @@ def render_status(
     live_date: str | None = None,
     warnings: list[str] | None = None,
     pacing: Pace | None = None,
+    fresh: str | None = None,
 ) -> str:
     """Markdown for ``autonomy_status``.
 
@@ -533,6 +556,7 @@ def render_status(
             the save and the progress uses them.
         warnings: Setbacks close to a stop (D-076), to turn back from.
         pacing: How fast and how long to let the game run next (D-085).
+        fresh: Why the run should move to a fresh conversation now (D-086).
     """
     if state is None:
         return (
@@ -573,6 +597,16 @@ def render_status(
             f"- Let about {pacing.wait} pass, then pause (Space) and call autonomy_status. "
             "Pause at once if a window appears or a battle starts.",
         ]
+    if fresh and state.running and not stop:
+        lines += [
+            "",
+            "## Time for a fresh conversation",
+            "",
+            f"- {fresh}: every screenshot in it is paid again at each step. Finish this "
+            "step, pause the game (Space), write your current plan with autonomy_note, then "
+            "tell the player to open a new conversation and write «continúa el modo "
+            "autónomo»; there you call autonomy_resume and carry on. Do not act further here.",
+        ]
     if warnings and state.running and not stop:
         lines += ["", "## Warnings", ""]
         lines += [f"- {w}: deal with it first, or the run stops" for w in warnings]
@@ -583,6 +617,41 @@ def render_status(
         rules = DRILL_LOOP if state.drill else LOOP
         lines += [f"{i}. {rule}" for i, rule in enumerate(rules, 1)]
     return "\n".join(lines) + "\n"
+
+
+RESUME_DIARY = 10  # diary entries in the brief
+
+
+def render_resume(state: Autonomy, status: str, unverified: list[str]) -> str:
+    """The brief that lets a fresh conversation carry a run on (D-086).
+
+    Args:
+        state: The running state.
+        status: ``autonomy_status``'s output now (progress, pace, warnings, loop).
+        unverified: The run's prepared actions not yet checked in a save.
+    """
+    plan = next((e for e in reversed(state.diary) if e["kind"] == "note"), None)
+    lines = [
+        "# Resuming the autonomous mode in a new conversation",
+        "",
+        "The earlier conversation is not here: this brief, the diary and the tools are "
+        "what you know. Carry on from them; do not redo what the diary says is done.",
+        "",
+        f"- Goal #{state.goal}: {state.goal_text} ({state.mode} mode"
+        + (f", until {state.until}" if state.until else "")
+        + (", a drill" if state.drill else "")
+        + ")",
+        f"- Running since {state.started_on}; {len(state.actions)} actions prepared so far",
+    ]
+    if plan:
+        lines.append(f"- Your latest plan ({plan['date']}): {plan['text']}")
+    if unverified:
+        lines.append("- Prepared but not yet seen in a save (verify_action after the next save):")
+        lines += [f"  - {item}" for item in unverified]
+    lines += ["", "## Diary (latest)", ""]
+    lines += [f"- {e['date']} · {e['kind']}: {e['text']}" for e in state.diary[-RESUME_DIARY:]]
+    lines += ["", "---", "", status]
+    return "\n".join(lines)
 
 
 def render_diary(state: Autonomy, last: int | None = None) -> list[str]:

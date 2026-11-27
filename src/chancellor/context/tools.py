@@ -42,7 +42,9 @@ from chancellor.context.autonomy import (
     AutonomyError,
     autonomy_path,
     check_setbacks,
+    fresh_conversation_due,
     last_progress,
+    render_resume,
 )
 from chancellor.context.autonomy import MODES as AUTONOMY_MODES
 from chancellor.context.autonomy import check_stop as check_autonomy_stop
@@ -644,6 +646,16 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         "input_schema": {"type": "object", "properties": {}, "additionalProperties": False},
     },
     {
+        "name": "autonomy_resume",
+        "description": (
+            "When the player asks you to carry on the autonomous mode in a new conversation "
+            "(«continúa el modo autónomo»): the brief of the run so far (goal, mode, your "
+            "latest plan, actions to verify, the latest diary) followed by the status and "
+            "the loop. Call it first in that conversation, then follow the loop."
+        ),
+        "input_schema": {"type": "object", "properties": {}, "additionalProperties": False},
+    },
+    {
         "name": "autonomy_note",
         "description": (
             "While playing on your own: write one line in the run's diary, which the player "
@@ -850,6 +862,7 @@ _SCHEMAS: dict[str, dict[str, _Field]] = {
     "autonomy_status": {},
     "stop_autonomy": {"reason": _Field(str)},
     "autonomy_note": {"text": _Field(str, required=True)},
+    "autonomy_resume": {},
     "get_trade": {"country": _Field(str)},
     "get_wars": {"country": _Field(str)},
     "get_armies": {"country": _Field(str)},
@@ -1558,6 +1571,9 @@ class Toolbox:
         done: bool | None = None
         live = load_figures(self.campaign, self.game_log)
         live_date = live.date if live else None
+        if state.running:
+            state.checks += 1  # this conversation's checks (D-086)
+            save_autonomy(path, state)
         if state.running or state.stop_requested:
             items = self.goal_progress(live).get(state.goal, [])
             if items:
@@ -1596,9 +1612,38 @@ class Toolbox:
                 events_unseen=bool(unseen),
             )
             return render_autonomy(
-                self.campaign, state, progress, None, live_date, warnings, pacing
+                self.campaign,
+                state,
+                progress,
+                None,
+                live_date,
+                warnings,
+                pacing,
+                fresh_conversation_due(state, today),
             )
         return render_autonomy(self.campaign, state, progress, None, live_date)
+
+    def _autonomy_resume(self, args: dict[str, Any]) -> str:
+        """Carry a run on in a fresh conversation: the brief, then the status (D-086)."""
+        path = autonomy_path(self.context_file)
+        state = load_autonomy(path)
+        if state is None or not state.running:
+            return self._autonomy_status({})
+        today = self._today()
+        state.checks, state.conversation_from = 0, today
+        note_autonomy(state, today, "resume", "Carried on in a new conversation")
+        save_autonomy(path, state)
+        status = self._autonomy_status({})
+        state = load_autonomy(path) or state
+        state.checks = 0  # the status above opened this conversation's count
+        save_autonomy(path, state)
+        store = {a.id: a for a in ActionStore(actions_path(self.context_file)).all()}
+        unverified = [
+            f"#{a.id} {a.title} (prepared on {a.prepared_on})"
+            for i in state.actions
+            if (a := store.get(i)) is not None and a.status == "prepared"
+        ]
+        return render_resume(state, status, unverified)
 
     def _autonomy_note(self, args: dict[str, Any]) -> str:
         path = autonomy_path(self.context_file)

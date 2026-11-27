@@ -56,7 +56,8 @@ them and you can control their computer, call prepare_action first, follow its s
 and rules one at a time, confirm the marked click with the player, and after they save, \
 call verify_action. When the player asks you to play on your own towards a goal, \
 record and measure the goal, start_autonomy with the mode they pick, and follow the \
-loop autonomy_status gives until it says STOP. For an event the player asks \
+loop autonomy_status gives until it says STOP; when they ask you to carry it on in a \
+new conversation, call autonomy_resume first. For an event the player asks \
 about, or one on screen, get_event says what each option does, hidden effects \
 included.
 - Call them whenever a question depends on the campaign: the player's country, another \
@@ -295,6 +296,13 @@ def build_server(provider: CampaignProvider) -> Any:
     )
     def autonomy_status() -> str:
         return call("autonomy_status")
+
+    @server.tool(
+        description=_DESCRIPTIONS["autonomy_resume"],
+        annotations=ToolAnnotations(readOnlyHint=False, openWorldHint=False),
+    )
+    def autonomy_resume() -> str:
+        return call("autonomy_resume")
 
     @server.tool(
         description=_DESCRIPTIONS["autonomy_note"],

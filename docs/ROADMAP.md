@@ -378,8 +378,10 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
   "chancellor before …" so the player can load it if it goes wrong
 - [ ] Economy actions for peaceful runs: hire and dismiss advisors, army maintenance at
   peace, develop provinces, estate privileges and interactions, send merchants
-- [ ] Resume after compaction: a brief (goal, mode, the diary's latest entries, the
-  plan under way) so a long run carries on the same after the conversation is compacted
+- [x] Resume in a fresh conversation (D-086): after 12 status checks or 6 game months
+  in one conversation, autonomy_status asks Claude to pause, note its plan and have the
+  player open a new conversation; there autonomy_resume gives the brief (goal, mode,
+  the latest plan, actions to verify, the diary) and the status
 - [ ] Exact peace terms: make_peace names the provinces to demand, from the war plan,
   instead of "choose what to demand"
 - [x] First live autonomous run (2026-11-24, Austria 1540.7 to 1541.9, prudent, "save

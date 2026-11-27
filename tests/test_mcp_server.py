@@ -134,6 +134,7 @@ def test_server_lists_every_tool(provider):
         "autonomy_status",  # ends it when it must stop
         "stop_autonomy",
         "autonomy_note",  # the run's diary (D-075)
+        "autonomy_resume",  # a fresh conversation (D-086)
     }
     assert tools["update_player_context"].annotations.destructive_hint is False
     assert set(tools["check_war"].input_schema["required"]) == {"target"}

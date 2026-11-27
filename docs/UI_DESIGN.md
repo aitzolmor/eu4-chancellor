@@ -133,7 +133,10 @@ There is no footer: everything the player does not need while playing lives in t
 menu, so the overlay panel (about 350 px high on one screen) keeps its room for the
 alerts and numbers.
 
-Tabs: **Campaign** (the sections above), **War** (only while at war, D-091: for each
+Tabs: **Campaign** (the sections above), **Roadmap** (D-094: the steps Claude drew up
+for the campaign, in order, the current one framed in gold, each with why, the year it
+should be done by, a progress bar and its measures; late steps marked; before there is
+one, how to ask Claude for it), **War** (only while at war, D-091: for each
 war the score on a bar from -100 to +100, a box saying to ask for peace and what the
 score covers when it is time, what to do now, each side's forces country by country with
 totals, their quality (discipline, morale, tactics, siege, army tradition, strength;

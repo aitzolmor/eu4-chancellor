@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 from functools import cached_property
 from pathlib import Path
 from typing import Any
@@ -74,7 +75,7 @@ from chancellor.context.guide import save_steps
 from chancellor.context.ledger import read_ledger, render_budget
 from chancellor.context.military import Quality, military_quality, side_strength
 from chancellor.context.missions import mission_tree, render_missions
-from chancellor.context.peace import peace_options, render_peace
+from chancellor.context.peace import best_deal, peace_options, render_peace
 from chancellor.context.pending import pending as pending_dates
 from chancellor.context.power import power_report
 from chancellor.context.script import clean_text
@@ -133,6 +134,13 @@ from chancellor.player.journal import (
     take_snapshot,
     trend_data,
 )
+from chancellor.player.roadmap import Roadmap, RoadmapError
+from chancellor.player.roadmap import from_dict as roadmap_from
+from chancellor.player.roadmap import render as render_roadmap
+from chancellor.player.roadmap import statuses as roadmap_statuses
+from chancellor.player.roadmap import to_dict as roadmap_dict
+from chancellor.player.roadmap import validate as validate_roadmap
+from chancellor.player.roadmap import view as roadmap_view
 from chancellor.player.watches import (
     Watch,
     WatchError,
@@ -182,6 +190,34 @@ class ToolInputError(ValueError):
 _COUNTRY = {
     "type": "string",
     "description": "Country tag (e.g. 'BUR') or name in the game's language (e.g. 'Borgoña').",
+}
+
+MEASURE_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "kind": {
+            "type": "string",
+            "enum": ["mission", "formable", "provinces", "country", "metric"],
+        },
+        "key": {"type": "string"},
+        "count": {"type": "integer"},
+        "subjects": {"type": "boolean"},
+        "state": {"type": "string", "enum": ["subject", "gone"]},
+        "condition": {
+            "type": "object",
+            "properties": {
+                "metric": {"type": "string"},
+                "op": {"type": "string", "enum": [">=", "<=", "is"]},
+                "value": {"type": ["number", "boolean"]},
+                "country": {"type": "string"},
+                "other": {"type": "string"},
+            },
+            "required": ["metric", "op", "value"],
+            "additionalProperties": False,
+        },
+    },
+    "required": ["kind"],
+    "additionalProperties": False,
 }
 
 TOOL_DEFINITIONS: list[dict[str, Any]] = [
@@ -428,36 +464,61 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                 "goal": {"type": "integer", "description": "The goal's id (#n)."},
                 "measures": {
                     "type": "array",
+                    "items": MEASURE_SCHEMA,
+                },
+            },
+            "required": ["goal", "measures"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "get_roadmap",
+        "description": (
+            "The campaign's roadmap: the steps towards the player's goals in order, each "
+            "measured on this save (done, current, late), as the panel's Roadmap tab shows "
+            "it. Read it when the player asks what is next in the long run or how the plan "
+            "is going; with none, it says how to draw one up."
+        ),
+        "input_schema": {"type": "object", "properties": {}, "additionalProperties": False},
+    },
+    {
+        "name": "set_roadmap",
+        "description": (
+            "Draw up or update the campaign's roadmap (replaces the whole of it; the panel's "
+            "Roadmap tab shows it). Use it when the player asks for a plan of the campaign, "
+            "built from their goals (get_player_context), the missions (get_missions), the "
+            "formable nations (get_decisions) and where to expand (get_expansion_targets). "
+            "3 to 8 steps in order, each a big step (a war, an alliance, a formable, a "
+            "region), with `why`, the year it should be done `by`, and how it is measured: "
+            "`goal` (a recorded goal's id, whose measures count) and/or `measures` (as in "
+            "track_goal). Mark `done` a step no measure shows once it is. When updating, keep "
+            "the steps that still hold. Tell the player what changed."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "summary": {
+                    "type": "string",
+                    "description": "Where the roadmap leads, in a sentence or two.",
+                },
+                "steps": {
+                    "type": "array",
                     "items": {
                         "type": "object",
                         "properties": {
-                            "kind": {
-                                "type": "string",
-                                "enum": ["mission", "formable", "provinces", "country", "metric"],
-                            },
-                            "key": {"type": "string"},
-                            "count": {"type": "integer"},
-                            "subjects": {"type": "boolean"},
-                            "state": {"type": "string", "enum": ["subject", "gone"]},
-                            "condition": {
-                                "type": "object",
-                                "properties": {
-                                    "metric": {"type": "string"},
-                                    "op": {"type": "string", "enum": [">=", "<=", "is"]},
-                                    "value": {"type": ["number", "boolean"]},
-                                    "country": {"type": "string"},
-                                    "other": {"type": "string"},
-                                },
-                                "required": ["metric", "op", "value"],
-                                "additionalProperties": False,
-                            },
+                            "title": {"type": "string"},
+                            "why": {"type": "string"},
+                            "by": {"type": "integer", "description": "In-game year."},
+                            "goal": {"type": "integer", "description": "A goal's id (#n)."},
+                            "measures": {"type": "array", "items": MEASURE_SCHEMA},
+                            "done": {"type": "boolean"},
                         },
-                        "required": ["kind"],
+                        "required": ["title"],
                         "additionalProperties": False,
                     },
                 },
             },
-            "required": ["goal", "measures"],
+            "required": ["steps"],
             "additionalProperties": False,
         },
     },
@@ -545,29 +606,27 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "name": "prepare_action",
         "description": (
-            "Before carrying out an action in the game for the player with computer use "
-            "(only when they asked you to do it): checks it against the save (is the "
-            "mission still open and complete, is there power or money enough), gives the "
-            "numbered steps with the game's own button names, marks the click to confirm "
-            "with the player, and the rules for acting. Kinds, as get_recommendations "
-            "names them: complete_mission (target: mission key), form_nation (decision "
-            "key), buy_technology (adm, dip or mil), buy_idea, raise_stability, repay_loan, "
-            "core_province (province id), declare_war (country); and for playing on "
-            "your own: take_loan, build_building (province id, with `building`: "
-            "marketplace, temple, workshop...), offer_alliance and royal_marriage "
-            "(country), make_peace (the enemy war leader, with `terms`: demand, "
-            "white_peace or concede); armies: recruit_regiment (province id, with "
-            "`unit`: infantry, cavalry or artillery), hire_mercenaries (province id, the "
-            "capital if omitted), move_army (the army's name or id from get_armies, with "
-            "`to`: the destination province id); diplomacy: improve_relations, set_rival "
-            "and annex_subject (country), fabricate_claim (province id), "
-            "choose_idea_group (the group's key, such as quality_ideas); save_game (a "
-            "name, optional); economy: hire_advisor and dismiss_advisor (`category`), "
-            "set_maintenance (army or navy, with `level` min or max; min only at peace), "
-            "develop_province (a province, with `category`: adm tax, dip production, mil "
-            "manpower). Before a war, a peace or a red line the steps begin with a "
-            "named save to come back to. Afterwards, once the player saved, call "
-            "verify_action."
+            "Before carrying out an action in the game for the player with computer use (only "
+            "when they asked you to do it): checks it against the save (is the mission still open "
+            "and complete, is there power or money enough), gives the numbered steps with the "
+            "game's own button names, marks the click to confirm with the player, and the rules "
+            "for acting. Kinds, as get_recommendations names them: complete_mission (target: "
+            "mission key), form_nation (decision key), buy_technology (adm, dip or mil), "
+            "buy_idea, raise_stability, repay_loan, core_province (province id), declare_war "
+            "(country); and for playing on your own: take_loan, build_building (province id, with "
+            "`building`: marketplace, temple, workshop...), offer_alliance and royal_marriage "
+            "(country), make_peace (the enemy war leader, with `terms`: demand, white_peace or "
+            "concede; a demand names the exact provinces); armies: recruit_regiment (province id, "
+            "with `unit`: infantry, cavalry or artillery), hire_mercenaries (province id, the "
+            "capital if omitted), move_army (the army's name or id from get_armies, with `to`: "
+            "the destination province id); diplomacy: improve_relations, set_rival and "
+            "annex_subject (country), fabricate_claim (province id), choose_idea_group (the "
+            "group's key, such as quality_ideas); save_game (a name, optional); economy: "
+            "hire_advisor and dismiss_advisor (`category`), set_maintenance (army or navy, with "
+            "`level` min or max; min only at peace), develop_province (a province, with "
+            "`category`: adm tax, dip production, mil manpower). Before a war, a peace or a red "
+            "line the steps begin with a named save to come back to. Afterwards, once the player "
+            "saved, call verify_action."
         ),
         "input_schema": {
             "type": "object",
@@ -585,6 +644,15 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                     "description": "For build_building: the building's key (marketplace...).",
                 },
                 "terms": {"type": "string", "enum": list(PEACE_TERMS)},
+                "demands": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": (
+                        "For make_peace with demands: the provinces to demand (ids or "
+                        "names). Omitted: the occupied provinces the war score covers, war "
+                        "goal and claims first, then war reparations."
+                    ),
+                },
                 "unit": {"type": "string", "enum": list(UNIT_CATEGORIES)},
                 "to": {
                     "type": "string",
@@ -872,6 +940,7 @@ _SCHEMAS: dict[str, dict[str, _Field]] = {
         "target": _Field(str),
         "building": _Field(str),
         "terms": _Field(str),
+        "demands": _Field(list),
         "unit": _Field(str),
         "to": _Field(str),
         "why": _Field(str),
@@ -904,6 +973,8 @@ _SCHEMAS: dict[str, dict[str, _Field]] = {
         "goal": _Field(int, required=True),
         "measures": _Field(list, required=True),
     },
+    "get_roadmap": {},
+    "set_roadmap": {"summary": _Field(str), "steps": _Field(list, required=True)},
     "update_player_context": {
         "action": _Field(str, required=True),
         "kind": _Field(str),
@@ -1131,6 +1202,20 @@ class Toolbox:
         options = [peace_options(self.campaign, w, live=live, wars=len(wars)) for w in wars]
         return render_peace(self.campaign, options)
 
+    def _peace_deal(self, enemy: str, demands: list[Any]) -> Any:
+        """The demands of a peace with ``enemy``: the ones asked for, or the best (D-093)."""
+        wars = war_reports(self.campaign, self.campaign.player)
+        war = next((w for w in wars if enemy in w.their_side), None)
+        if war is None:
+            return None
+        live = load_war_score(self.campaign, self.game_log).data
+        options = peace_options(self.campaign, war, live=live, wars=len(wars))
+        try:
+            wanted = [self.campaign.resolve_province(str(d)) for d in demands]
+            return best_deal(options, wanted or None)
+        except (ProvinceLookupError, ValueError) as exc:
+            raise ToolInputError(str(exc)) from exc
+
     def _get_budget(self, args: dict[str, Any]) -> str:
         tag = self._tag(args.get("country"))
         return render_budget(self.campaign, read_ledger(self.campaign, tag))
@@ -1237,9 +1322,15 @@ class Toolbox:
         store = PlayerContextStore(self.context_file)
         view = store.view(self._save_key())
         goals = [e for e in (view.campaign.entries if view.campaign else []) if e.track]
-        if not goals:
-            return {}
         measures = {g.id: [m for m in map(measure_from, g.track) if m] for g in goals}
+        return self.measure_progress(measures, live)
+
+    def measure_progress(
+        self, measures: dict[Any, list[Measure]], live: LiveFigures | None = None
+    ) -> dict[Any, list[GoalProgress]]:
+        """Measures on this save, by whatever key groups them (a goal, a roadmap step)."""
+        if not measures:
+            return {}
         kinds = {m.kind for ms in measures.values() for m in ms}
         missions: dict[str, Any] = {}
         decisions: dict[str, Any] = {}
@@ -1282,6 +1373,62 @@ class Toolbox:
             ]
             for goal_id, items in measures.items()
         }
+
+    def _roadmap_status(self) -> tuple[Any, list[Any]]:
+        """The campaign's roadmap and each step's status on this save (D-094)."""
+        view = PlayerContextStore(self.context_file).view(self._save_key())
+        roadmap = roadmap_from(view.campaign.roadmap if view.campaign else None)
+        if roadmap is None:
+            return None, []
+        entries = view.campaign.entries if view.campaign else []
+        goals = {e.id: e for e in entries if e.kind == "goal"}
+        measures: dict[Any, list[Measure]] = {}
+        for number, step in enumerate(roadmap.steps):
+            own = [m for m in map(measure_from, step.measures) if m]
+            goal = goals.get(step.goal) if step.goal is not None else None
+            linked = [m for m in map(measure_from, goal.track) if m] if goal else []
+            measures[number] = own + linked
+        progress = self.measure_progress(measures)
+        year = int(self.campaign.date.split(".")[0])
+        found = roadmap_statuses(
+            roadmap, [progress.get(n, []) for n in range(len(roadmap.steps))], year
+        )
+        return roadmap, found
+
+    def roadmap(self) -> dict[str, Any] | None:
+        """The panel's Roadmap tab (D-094): the steps and how far each is, or ``None``."""
+        roadmap, found = self._roadmap_status()
+        return roadmap_view(roadmap, found)
+
+    def _get_roadmap(self, args: dict[str, Any]) -> str:
+        roadmap, found = self._roadmap_status()
+        return render_roadmap(self.campaign.label(self.campaign.player), roadmap, found)
+
+    def _set_roadmap(self, args: dict[str, Any]) -> str:
+        try:
+            summary, steps, measures = validate_roadmap(args.get("summary"), args["steps"])
+        except RoadmapError as exc:
+            raise ToolInputError(str(exc)) from exc
+        key = self._save_key()
+        store = PlayerContextStore(self.context_file)
+        view = store.view(key)
+        entries = view.campaign.entries if view.campaign else []
+        goals = {e.id for e in entries if e.kind == "goal"}
+        for number, (step, items) in enumerate(zip(steps, measures, strict=True), 1):
+            if step.goal is not None and step.goal not in goals:
+                raise ToolInputError(
+                    f"Step {number}: no goal #{step.goal} in this campaign (get_player_context)."
+                )
+            for measure in items:
+                self._check_measure(measure)
+            step.measures = [measure_dict(m) for m in items]
+        roadmap = Roadmap(summary, steps, self.campaign.date, date.today().isoformat())
+        store.set_roadmap(key, roadmap_dict(roadmap))
+        roadmap_now, found = self._roadmap_status()
+        return (
+            render_roadmap(self.campaign.label(self.campaign.player), roadmap_now, found)
+            + "\nSaved: it shows in the panel's Roadmap tab.\n"
+        )
 
     def _create_watch(self, args: dict[str, Any]) -> str:
         raw = args["conditions"]
@@ -1478,6 +1625,8 @@ class Toolbox:
             extra |= {"building": building or None, "building_cost": costs.get(building)}
         if kind == "make_peace":
             extra["terms"] = args.get("terms")
+            if (args.get("terms") or "demand") == "demand" and target:
+                extra["deal"] = self._peace_deal(str(target), args.get("demands") or [])
         if kind == "recruit_regiment":
             extra["unit"] = args.get("unit")
         if kind == "move_army":
@@ -1808,15 +1957,15 @@ class Toolbox:
         started = _date_key(state.started_on)
         warnings = []
         added = False
-        for date, event_id, option in choices:
-            key = f"{date}|{event_id}|{option}"
-            if key in seen or not date or _date_key(date) < started:
+        for day, event_id, option in choices:
+            key = f"{day}|{event_id}|{option}"
+            if key in seen or not day or _date_key(day) < started:
                 continue
             text = self._describe_choice(event_id, option)
             if event_id not in checked:
                 text += "; NOT checked with get_event first"
                 warnings.append(f"an event was answered unseen: {text}")
-            note_autonomy(state, date, "event", text, choice=key)
+            note_autonomy(state, day, "event", text, choice=key)
             seen.add(key)
             added = True
         if added:

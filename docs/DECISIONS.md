@@ -2465,3 +2465,54 @@ discipline, +20% infantry and +40% cavalry against 100–105%): Austria won by n
 Not counted: government reforms, estate privileges, age abilities, religion, terrain,
 unit pips and generals' traits.
 
+## D-093 — A peace names the provinces it demands
+
+**Date:** 2026-11-27 · **Status:** Accepted
+
+`prepare_action make_peace` with demands said "choose what to demand": the model, or the
+autonomous mode, had to work out the deal on the peace screen itself, where a wrong
+click costs the war's gains. Now the deal is computed (`context.peace.best_deal`):
+
+- **Without `demands`**: the occupied provinces the war score covers, in the order
+  `get_peace_options` sorts them (war goal, claims and cores, development), then war
+  reparations (10) when that much is left. Provinces not occupied are left out: the AI
+  does not give up a fort it still holds. The war plan's "what the score covers now"
+  is the same list.
+- **With `demands`** (province ids or names): those provinces, which must be demandable
+  in that war (occupied, claimed or the war goal); the deal is checked against the war
+  score, and the action is not possible when it does not fit.
+- The steps name the provinces to add and whether to add reparations; the title says
+  what is demanded; `verify_action` says how many of the demanded provinces became the
+  player's (fewer means the deal changed on the peace screen).
+- `get_peace_options` ends with the suggested deal.
+
+The MCP server's `prepare_action` had not passed `category` and `level` (the economy
+actions, D-090), so Claude Desktop could not call them; a test now checks every MCP
+tool takes the arguments its definition lists.
+
+Not yet: the aggressive expansion of unclaimed provinces in the deal (the war check
+estimates it), subject releases and the other treaties.
+
+## D-094 — A roadmap for the campaign
+
+**Date:** 2026-11-27 · **Status:** Accepted
+
+The panel's Campaign tab lists the player's goals, which say where to go, not the way.
+The user asked for a roadmap tab: Claude draws up the steps from the player's goals,
+the missions, the formable nations and the targets, and the tab shows how far each is.
+
+- **Claude writes it** with `set_roadmap` (3 to 8 steps, at most 12; it replaces the whole
+  roadmap): a title, why, the year it should be done `by`, and how it is measured, by
+  a recorded goal (`goal`, whose measures count) or its own `measures` (the goal
+  measures of D-061: missions, formables, provinces, countries, metrics). A step no
+  measure can show is marked `done` by Claude. Planning needs judgement, so the tool
+  stores what the model decided rather than computing a plan.
+- **Measured on every save**, like goals: a step is done when marked or when all its
+  measures are met; the first step not done is the current one; a step past its year
+  and not done is late. `get_roadmap` reads it.
+- **Stored with the campaign's context** (`CampaignRecord.roadmap`), so it follows the
+  campaign across saves and campaign ids the way goals do.
+- **The Roadmap tab** is always there (the War tab only at war): the summary, the steps
+  with their state, a progress bar and the measures; with no roadmap, how to ask
+  Claude for one.
+

@@ -92,6 +92,7 @@ class CampaignRecord:
             id, or the country and first date.
         compare: Countries the player picked to compare with in the charts (D-049);
             empty means their rivals.
+        roadmap: The campaign's roadmap (D-094), as plain values; empty if none.
     """
 
     tag: str
@@ -102,6 +103,7 @@ class CampaignRecord:
     watches: list[Watch] = field(default_factory=list)
     key: str = ""
     compare: list[str] = field(default_factory=list)
+    roadmap: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -224,6 +226,12 @@ class PlayerContextStore:
         self._save(data)
         return chosen
 
+    def set_roadmap(self, key: SaveKey, roadmap: dict[str, Any]) -> None:
+        """Replace the campaign's roadmap (D-094)."""
+        data = self._load()
+        self._campaign_for_write(data, key).roadmap = dict(roadmap)
+        self._save(data)
+
     def campaign_key(self, key: SaveKey) -> str:
         """The stable key of the save's campaign, recording the campaign if it is new.
 
@@ -326,6 +334,7 @@ class PlayerContextStore:
                 watches=[from_dict(w) for w in c.get("watches", []) if isinstance(w, dict)],
                 key=str(c.get("key") or _default_key(c)),
                 compare=[str(t) for t in c.get("compare", []) if t],
+                roadmap=dict(c.get("roadmap") or {}),
             )
             for c in raw.get("campaigns", [])
             if isinstance(c, dict)

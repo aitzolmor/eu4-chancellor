@@ -99,6 +99,8 @@ def steps(
     to: str | None = None,
     category: str | None = None,
     level: str | None = None,
+    demands: list[str] | None = None,
+    reparations: bool = False,
 ) -> list[str]:
     """The steps in the game for a recommendation, or none when it is not one action.
 
@@ -113,6 +115,8 @@ def steps(
         to: For ``move_army``: the destination province id.
         category: ``adm``, ``dip`` or ``mil``, for advisors and development (D-090).
         level: ``min`` or ``max``, for maintenance.
+        demands: For ``make_peace``: the provinces to demand, by name (D-093).
+        reparations: For ``make_peace``: add war reparations too.
     """
     tab = lambda name: f"{COUNTRY_SCREEN} → {ui(campaign, name)} tab"  # noqa: E731
     named = f"«{title(campaign, target)}»" if target else "it"
@@ -244,6 +248,24 @@ def steps(
             f"click a province of {campaign.name(target)} next to yours",
             f"click {ui(campaign, 'fabricate_claim')} (it sends a diplomat)",
         ]
+    if kind == "make_peace" and target and (demands or reparations):
+        found = [
+            f"click any province of {campaign.name(target)} on the map, then its flag to open "
+            f"its {ui(campaign, 'diplomacy')}",
+            f"click {ui(campaign, 'sue_for_peace')}",
+        ]
+        if demands:
+            found.append(
+                "on the peace screen, add exactly these provinces (click each one on the map "
+                f"or in the list): {', '.join(demands)}"
+            )
+        if reparations:
+            found.append("add war reparations")
+        found.append(
+            "check that the total war score is the one given and that the AI's answer is "
+            "positive, then send it"
+        )
+        return found
     if kind == "make_peace" and target:
         return [
             f"click any province of {campaign.name(target)} on the map, then its flag to open "

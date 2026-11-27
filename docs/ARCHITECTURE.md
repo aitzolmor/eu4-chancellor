@@ -69,6 +69,7 @@ flowchart LR
 | `wiki.wikitext` | Wiki pages to plain sections: headings, the game version each was checked for, no markup (D-032) | 4 |
 | `player.context` | The player's context per campaign: goals, wants and limits, decisions, notes; matched by campaign id or by country and date; a JSON file in the game's user folder (D-039) | 4 |
 | `player.goals` | Goal progress: a recorded goal's measures (missions, decisions, provinces, countries, watch metrics) read from each save (D-061) | 4 |
+| `player.roadmap` | The campaign's roadmap: steps Claude drew up (`set_roadmap`), each measured like a goal on every save (done, current, late); stored with the campaign's context (D-094) | 4 |
 | `player.watches` | Watches: the player's "tell me when ..." as conditions on metrics read from the save, checked on every save, firing once (D-041) | 4 |
 | `live.war_score` | The probe mod's latest war score against each enemy war leader, trusted only for the save's country and date (D-063) | 4 |
 | `live.casus_belli` | The probe mod's latest casus belli check, trusted only for the save's country and date; words for the war check and targets (D-051) | 4 |

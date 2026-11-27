@@ -51,7 +51,10 @@ besiege, battle or not, when to ask for peace) and get_armies, and before advisi
 peace, \
 get_peace_options (what each demand costs); for income and \
 expenses, get_budget. For what to do next, get_recommendations, then weigh its options \
-with the player's goals. When the player asks you to do something in the game for \
+with the player's goals. For a plan of the whole campaign, get_roadmap; when the player \
+asks for one, draw it up with set_roadmap from their goals, the missions, the formable \
+nations and the expansion targets, and update it as steps are met or plans change. When \
+the player asks you to do something in the game for \
 them and you can control their computer, call prepare_action first, follow its steps \
 and rules one at a time, confirm the marked click with the player, and after they save, \
 call verify_action. When the player asks you to play on your own towards a goal, \
@@ -113,6 +116,17 @@ class GoalMeasure(TypedDict):
     subjects: NotRequired[bool]
     state: NotRequired[Literal["subject", "gone"]]
     condition: NotRequired[WatchCondition]
+
+
+class RoadmapStep(TypedDict):
+    """One step of the campaign's roadmap (D-094)."""
+
+    title: str
+    why: NotRequired[str]
+    by: NotRequired[int]
+    goal: NotRequired[int]
+    measures: NotRequired[list[GoalMeasure]]
+    done: NotRequired[bool]
 
 
 @dataclass
@@ -262,6 +276,9 @@ def build_server(provider: CampaignProvider) -> Any:
         unit: str | None = None,
         to: str | None = None,
         why: str | None = None,
+        demands: list[str] | None = None,
+        category: str | None = None,
+        level: str | None = None,
     ) -> str:
         return call(
             "prepare_action",
@@ -272,6 +289,9 @@ def build_server(provider: CampaignProvider) -> Any:
             unit=unit,
             to=to,
             why=why,
+            demands=demands,
+            category=category,
+            level=level,
         )
 
     @server.tool(
@@ -376,6 +396,19 @@ def build_server(provider: CampaignProvider) -> Any:
     )
     def track_goal(goal: int, measures: list[GoalMeasure]) -> str:
         return call("track_goal", goal=goal, measures=[dict(m) for m in measures])
+
+    @server.tool(description=_DESCRIPTIONS["get_roadmap"], annotations=read_only)
+    def get_roadmap() -> str:
+        return call("get_roadmap")
+
+    @server.tool(
+        description=_DESCRIPTIONS["set_roadmap"],
+        annotations=ToolAnnotations(
+            readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False
+        ),
+    )
+    def set_roadmap(steps: list[RoadmapStep], summary: str | None = None) -> str:
+        return call("set_roadmap", steps=[dict(s) for s in steps], summary=summary)
 
     @server.tool(
         description=(

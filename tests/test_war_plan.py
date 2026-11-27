@@ -5,7 +5,9 @@ from pathlib import Path
 
 import pytest
 
+from chancellor.context.act import prepare, verify
 from chancellor.context.campaign import Campaign
+from chancellor.context.peace import best_deal
 from chancellor.context.tools import Toolbox, ToolInputError
 from chancellor.context.war_plan import render_war_plan, war_plan
 from chancellor.context.wars import war_reports
@@ -112,3 +114,58 @@ def test_the_report_and_the_tool(tmp_path: Path):
     assert "You are not at war." in Toolbox(peaceful, None, tmp_path / "pc.json").run(
         "get_war_plan", {}
     )
+
+
+def test_a_peace_demands_the_provinces_the_score_covers(tmp_path: Path):
+    campaign, plan = _plan(60)
+    deal = best_deal(plan.peace)
+    assert [p.name for p in deal.provinces] == ["Vilnius"] and deal.reparations
+    assert deal.spent == pytest.approx(29.2) and deal.fits
+    assert [p.name for p in deal.aggressive] == ["Vilnius"]  # no claim on it
+    assert deal.describe(campaign) == "Vilnius (19.2), war reparations (10): 29.2 of 60 war score"
+    # Barlad, the war goal, can be asked for although it is not held; Krakow cannot.
+    chosen = best_deal(plan.peace, [1, 4])
+    assert [p.name for p in chosen.provinces] == ["Barlad", "Vilnius"] and chosen.fits
+    with pytest.raises(ValueError, match="Not demandable"):
+        best_deal(plan.peace, [3])
+    assert best_deal(_plan(60, "last_warscore_quarter=60 => ")[1].peace) is None
+
+    prepared = prepare(campaign, "make_peace", "POL", terms="demand", deal=deal)
+    assert prepared.possible
+    assert prepared.action.title == "Make peace with Polonia, demanding Vilnius and war reparations"
+    assert prepared.action.before["demands"] == [4]
+    assert (
+        "add exactly these provinces (click each one on the map or in the list): Vilnius"
+        in (prepared.steps[2])
+    )
+    assert prepared.steps[3] == "add war reparations"
+    too_much = best_deal(_plan(20)[1].peace, [1, 4])
+    assert not prepare(campaign, "make_peace", "POL", deal=too_much).possible
+
+    # After the peace: Vilnius is Austria's.
+    after = Campaign(
+        {"player": "HAB", "date": "1538.1.1"},
+        parse(
+            WORLD.replace("SCORE", "60")
+            .replace('-4={ name="Vilnius" owner="LIT"', '-4={ name="Vilnius" owner="HAB"')
+            .split("active_war=")[0]
+        ),
+        Localisation(NAMES),
+    )
+    assert verify(after, prepared.action) == (
+        True,
+        "the war is over; 1 of 1 demanded provinces are yours",
+    )
+
+    toolbox = Toolbox(campaign, None, tmp_path / "player_context.json")
+    text = toolbox.run("prepare_action", {"kind": "make_peace", "target": "Polonia"})
+    assert "demanding Vilnius and war reparations" in text
+    asked = toolbox.run(
+        "prepare_action", {"kind": "make_peace", "target": "POL", "demands": ["Barlad"]}
+    )
+    assert "demanding Barlad and war reparations" in asked
+    with pytest.raises(ToolInputError, match="Not demandable"):
+        toolbox.run(
+            "prepare_action", {"kind": "make_peace", "target": "POL", "demands": ["Krakow"]}
+        )
+    assert "**Suggested deal**: Vilnius (19.2)" in toolbox.run("get_peace_options", {})

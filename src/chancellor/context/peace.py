@@ -29,6 +29,7 @@ PROVINCE_COST = 0.8  # war score per development, as the 1.37 peace screen shows
 RELEASE_SUBJECT = 0.4  # share of the subject's province costs
 MAX_RELEASE_SUBJECT = 100.0  # MAX_PEACE_COST_CANCEL_SUBJECT
 MAX_DEAL = 100.0  # MAX_WARSCORE
+REPARATIONS = 10.0  # PEACE_COST_WAR_REPARATIONS
 FIXED = (
     ("War reparations (10% of their income for 10 years)", 10.0),
     ("Annul their treaties with a country", 10.0),
@@ -88,6 +89,84 @@ class PeaceOptions:
     provinces: list[ProvinceDemand] = field(default_factory=list)
     releases: list[tuple[str, str, float]] = field(default_factory=list)
     development: dict[str, tuple[float, float]] = field(default_factory=dict)
+
+
+@dataclass
+class Deal:
+    """The demands one peace makes (D-093).
+
+    Attributes:
+        provinces: The provinces demanded, in the order to add them.
+        reparations: Whether war reparations are added with what is left.
+        budget: The war score a deal can spend (the score, 100 at most), if known.
+    """
+
+    provinces: list[ProvinceDemand]
+    reparations: bool
+    budget: float | None
+
+    @property
+    def spent(self) -> float:
+        """The war score the demands cost."""
+        return round(
+            sum(p.cost for p in self.provinces) + (REPARATIONS if self.reparations else 0), 1
+        )
+
+    @property
+    def aggressive(self) -> list[ProvinceDemand]:
+        """The provinces demanded without a claim or core (more aggressive expansion)."""
+        return [p for p in self.provinces if not p.justified]
+
+    @property
+    def fits(self) -> bool:
+        """Whether the war score covers the demands."""
+        return self.budget is not None and self.spent <= self.budget
+
+    def describe(self, campaign: Campaign) -> str:
+        """One line: ``Vilnius (17.6), war reparations (10): 27.6 of 60``."""
+        parts = [f"{p.name} ({p.cost:.1f})" for p in self.provinces]
+        if self.reparations:
+            parts.append(f"war reparations ({REPARATIONS:.0f})")
+        budget = f" of {self.budget:.0f}" if self.budget is not None else ""
+        return f"{', '.join(parts) or 'nothing'}: {self.spent:.1f}{budget} war score"
+
+
+def best_deal(options: PeaceOptions, wanted: list[int] | None = None) -> Deal | None:
+    """The demands to make now, or ``None`` when the war score is unknown.
+
+    Without ``wanted``, the occupied provinces the war score covers, in the order of
+    :func:`peace_options` (war goal, claims and cores, development), then war
+    reparations with what is left. The AI does not give up a fort it still holds, so
+    provinces not occupied are left out.
+
+    Args:
+        options: What the war allows, from :func:`peace_options`.
+        wanted: Province ids the caller chose instead; they are kept even when the score
+            does not cover them (the deal then does not fit).
+
+    Raises:
+        ValueError: If a wanted province cannot be demanded in this war.
+    """
+    budget = max(min(options.score, MAX_DEAL), 0.0) if options.score is not None else None
+    if wanted:
+        by_id = {p.province: p for p in options.provinces}
+        missing = [w for w in wanted if w not in by_id]
+        if missing:
+            raise ValueError(
+                "Not demandable in this war (not occupied, claimed or the war goal): "
+                + ", ".join(str(m) for m in missing)
+            )
+        chosen = [by_id[w] for w in wanted]
+        left = (budget or 0.0) - sum(p.cost for p in chosen)
+        return Deal(chosen, budget is not None and left >= REPARATIONS, budget)
+    if budget is None:
+        return None
+    left, chosen = budget, []
+    for demand in options.provinces:
+        if demand.occupied and demand.cost <= left:
+            chosen.append(demand)
+            left -= demand.cost
+    return Deal(chosen, left >= REPARATIONS, budget)
 
 
 def province_cost(development_points: float) -> float:
@@ -178,6 +257,7 @@ def render_peace(campaign: Campaign, all_options: list[PeaceOptions], listed: in
         return "\n".join([*lines, "At peace."]) + "\n"
     for options in all_options:
         war = options.war
+        deal = best_deal(options)
         leader = war.their_side[0] if war.their_side else "?"
         budget = (
             f"{options.score:+.0f} against {campaign.name(leader)} ({options.source})"
@@ -223,6 +303,12 @@ def render_peace(campaign: Campaign, all_options: list[PeaceOptions], listed: in
             if len(options.provinces) > listed:
                 lines.append(f"\n{len(options.provinces) - listed} more provinces not shown.")
         lines += ["", "Treaties: " + "; ".join(f"{name} {cost:.0f}" for name, cost in FIXED) + "."]
+        if deal is not None and deal.provinces:
+            lines += [
+                "",
+                f"**Suggested deal**: {deal.describe(campaign)} (prepare_action make_peace "
+                "demands these unless you pass `demands`).",
+            ]
         lines.append("")
     lines.append(
         "_Costs as the 1.37 peace screen shows them: a province 0.8 × its development; a "

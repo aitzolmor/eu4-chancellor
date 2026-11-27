@@ -72,6 +72,7 @@
   <!-- Only while the API chat is on: the campaign view or the chat. -->
   <nav id="tabs" class="tabs" role="tablist">
     <button id="tab-campaign" type="button" role="tab" aria-selected="true" aria-controls="content">Campaign</button>
+    <button id="tab-roadmap" type="button" role="tab" aria-selected="false" aria-controls="roadmap">Roadmap</button>
     <button id="tab-war" type="button" role="tab" aria-selected="false" aria-controls="war" hidden>War</button>
     <button id="tab-charts" type="button" role="tab" aria-selected="false" aria-controls="charts">Charts</button>
     <button id="tab-chat" type="button" role="tab" aria-selected="false" aria-controls="chat" hidden>Chat</button>
@@ -106,6 +107,12 @@
     </section>
 
   </main>
+
+  <!-- The campaign's roadmap (D-094): the steps Claude drew up, measured on every save. -->
+  <section id="roadmap" class="roadmap" role="tabpanel" aria-labelledby="tab-roadmap" hidden>
+    <p id="roadmap-loading" class="quiet">Reading the roadmap…</p>
+    <div id="roadmap-body"></div>
+  </section>
 
   <!-- The war room (D-091): shown only while the country is at war. -->
   <section id="war" class="war" role="tabpanel" aria-labelledby="tab-war" hidden>

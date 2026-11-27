@@ -210,6 +210,7 @@ def prepare(
     level: str | None = None,
     hired: dict[str, str] | None = None,
     development_cost: int | None = None,
+    deal: Any = None,
 ) -> Prepared:
     """Check an action against the save and work out how to confirm it later.
 
@@ -235,6 +236,8 @@ def prepare(
         level: For ``set_maintenance``: ``min`` or ``max``.
         hired: The advisors hired now, category → name (the power report's).
         development_cost: For ``develop_province``: the cost of one point there.
+        deal: For ``make_peace`` with demands: the :class:`~chancellor.context.peace.Deal`
+            to make (D-093); without it the player chooses on the peace screen.
 
     Raises:
         ActionError: If the kind is not supported or a required target is missing.
@@ -370,6 +373,25 @@ def prepare(
             "white_peace": f"Make a white peace with {campaign.name(enemy)}",
             "concede": f"Make peace with {campaign.name(enemy)}, conceding",
         }[chosen]
+        if chosen == "demand" and deal is not None:
+            demanded = ", ".join(p.name for p in deal.provinces)
+            extra = " and war reparations" if deal.reparations else ""
+            checks.append(
+                (
+                    bool(deal.provinces or deal.reparations),
+                    "the war score covers a demand"
+                    if deal.provinces or deal.reparations
+                    else "the war score covers no occupied province yet: fight on, or a "
+                    "white peace",
+                )
+            )
+            if deal.provinces or deal.reparations:
+                checks.append((deal.fits, f"the demands fit: {deal.describe(campaign)}"))
+                what = demanded + extra if demanded else "war reparations"
+                title = f"Make peace with {campaign.name(enemy)}, demanding {what}"
+            before["demands"] = [p.province for p in deal.provinces]
+            if deal.aggressive:
+                before["aggressive"] = [p.province for p in deal.aggressive]
     elif kind == "recruit_regiment":
         province = need(target, "the province id")
         category = need(unit, "the unit: infantry, cavalry or artillery")
@@ -527,6 +549,8 @@ def prepare(
         to=to,
         category=category,
         level=level,
+        demands=[p.name for p in deal.provinces] if kind == "make_peace" and deal else None,
+        reparations=bool(deal and deal.reparations) if kind == "make_peace" else False,
     )
     return Prepared(action, checks, steps)
 
@@ -654,7 +678,21 @@ def verify(campaign: Campaign, action: Action) -> tuple[bool | None, str]:
         return value > was, f"{str(before.get('field')).replace('_', ' ')} {was:g} → {value:g}"
     if action.kind == "make_peace":
         done = not _at_war(campaign, tag, str(action.target))
-        return done, "the war is over" if done else "still at war with it"
+        demands = [int(p) for p in before.get("demands") or []]
+        if not done:
+            return False, "still at war with it"
+        if not demands:
+            return True, "the war is over"
+        gained = [p for p in demands if (campaign.province(p) or {}).get("owner") == tag]
+        names = ", ".join(
+            str((campaign.province(p) or {}).get("name") or p) for p in demands if p not in gained
+        )
+        missing = f" (not {names}: the deal changed on the peace screen)" if names else ""
+        return (
+            True,
+            f"the war is over; {len(gained)} of {len(demands)} demanded provinces are "
+            f"yours{missing}",
+        )
     done = _at_war(campaign, tag, str(action.target))
     return done, "at war with it" if done else "not at war with it"
 

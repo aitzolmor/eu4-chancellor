@@ -135,6 +135,7 @@ def test_server_lists_every_tool(provider):
         "stop_autonomy",
         "autonomy_note",  # the run's diary (D-075)
         "autonomy_resume",  # a fresh conversation (D-086)
+        "set_roadmap",  # the campaign's roadmap (D-094)
     }
     assert tools["update_player_context"].annotations.destructive_hint is False
     assert set(tools["check_war"].input_schema["required"]) == {"target"}
@@ -146,6 +147,16 @@ def test_server_lists_every_tool(provider):
     assert set(condition["required"]) == {"metric", "op", "value"}
     assert condition["properties"]["op"]["enum"] == [">=", "<=", "is"]
     assert "country" in condition["properties"] and "other" in condition["properties"]
+
+
+def test_every_tool_takes_the_arguments_its_definition_lists(provider):
+    # prepare_action once left out `category` and `level`: the economy actions could not
+    # be called from Claude Desktop.
+    tools = {tool.name: tool for tool in run(build_server(provider[0]).list_tools())}
+    for definition in TOOL_DEFINITIONS:
+        listed = set(definition["input_schema"].get("properties", {}))
+        taken = set(tools[definition["name"]].input_schema.get("properties", {}))
+        assert taken == listed, definition["name"]
 
 
 def test_server_calls_tools(provider):

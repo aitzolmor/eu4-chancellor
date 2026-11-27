@@ -29,13 +29,12 @@ from typing import Any
 
 from chancellor.context.armies import Army, armies_of
 from chancellor.context.campaign import Campaign, as_list
-from chancellor.context.peace import PeaceOptions, ProvinceDemand, peace_options
+from chancellor.context.peace import PeaceOptions, ProvinceDemand, best_deal, peace_options
 from chancellor.context.wars import WarReport
 
 BATTLE_ODDS = 1.5  # our regiments to their largest army's for seeking battle
 HARSH_WINTER = 2  # a province's ``winter`` from which attrition is worth avoiding
 PEACE_AT = 50.0  # from this war score a peace with demands is worth asking for
-MAX_SCORE = 100.0
 SIEGES_SHOWN = 10
 
 
@@ -206,15 +205,8 @@ def _distances(province_map: Any, armies: list[Army], sieges: list[SiegeTarget])
 
 def _covered(peace: PeaceOptions) -> list[ProvinceDemand]:
     """The occupied provinces the war score covers now, war goal and justified first."""
-    if peace.score is None or peace.score <= 0:
-        return []
-    left = min(peace.score, MAX_SCORE)
-    taken = []
-    for demand in peace.provinces:  # already sorted: war goal, justified, development
-        if demand.occupied and demand.cost <= left:
-            taken.append(demand)
-            left -= demand.cost
-    return taken
+    deal = best_deal(peace)
+    return deal.provinces if deal is not None else []
 
 
 def _advice(

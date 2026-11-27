@@ -193,6 +193,17 @@ class PanelApi:
         except (RuntimeError, OSError, KeyError, ValueError) as exc:
             return {"ok": False, "error": str(exc) or exc.__class__.__name__}
 
+    def roadmap(self) -> dict[str, Any]:
+        """The campaign's roadmap for the Roadmap tab (D-094): ``None`` until Claude drew one.
+
+        Returns:
+            ``{"ok": True, "roadmap": {...} | None}`` or ``{"ok": False, "error": "..."}``.
+        """
+        try:
+            return {"ok": True, "roadmap": self._provider.toolbox().roadmap()}
+        except (RuntimeError, OSError, KeyError, ValueError) as exc:
+            return {"ok": False, "error": str(exc) or exc.__class__.__name__}
+
     def set_compare(self, countries: list[str]) -> dict[str, Any]:
         """Pick the countries the Charts tab compares with; an empty list means rivals.
 

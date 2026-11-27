@@ -395,8 +395,12 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
   in one conversation, autonomy_status asks Claude to pause, note its plan and have the
   player open a new conversation; there autonomy_resume gives the brief (goal, mode,
   the latest plan, actions to verify, the diary) and the status
-- [ ] Exact peace terms: make_peace names the provinces to demand, from the war plan,
-  instead of "choose what to demand"
+- [x] Exact peace terms (D-093): make_peace names the provinces to demand (the occupied
+  ones the war score covers, war goal and claims first, then war reparations, or the
+  ones passed in `demands`), checks the deal fits the score and verifies which provinces
+  changed hands
+- [ ] Peace demands: weigh the aggressive expansion of unclaimed provinces in the deal
+  (and the autonomous mode's AE limits), and releases and other treaties
 - [x] First live autonomous run (2026-11-24, Austria 1540.7 to 1541.9, prudent, "save
   600 ducats"): goal reached, autonomy ended itself; it moved armies to beat a revolt
   in Poznan, answered events and kept a diary. Findings: move_army ids guessed wrong
@@ -452,9 +456,10 @@ would earn their place:
 - **War room**, while at war (built: D-091, the panel's War tab): each side's armies
   (infantry, cavalry, artillery), navies and totals; the war score; when to ask for
   peace and what to demand; the war's objectives in order, from get_war_plan.
-- **Roadmap**, at peace: Claude draws up a roadmap for the campaign by itself (from the
-  player's goals, the missions, the formables and the targets) and the tab shows how
-  each step is being met, with the goals' progress.
+- **Roadmap** (built: D-094, the panel's Roadmap tab): Claude draws up a roadmap for the
+  campaign (`set_roadmap`, from the player's goals, the missions, the formables and the
+  targets) and the tab shows how each step is being met, with the goals' progress.
+  Pending: the autonomous mode following the roadmap's current step.
 
 Other ideas on the table: Windows notifications instead of a panel to look at (a watch
 fires, the autonomous mode stops, a truce ends, a coalition forms).

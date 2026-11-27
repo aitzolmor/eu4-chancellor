@@ -166,6 +166,7 @@ function render(status) {
   $("tab-war").hidden = !atWar;
   if (!atWar && currentTab === "war") showTab("campaign");
   if (atWar && currentTab === "war") loadWarRoom();
+  if (currentTab === "roadmap") loadRoadmap();
 
   show("ready");
 }
@@ -380,16 +381,18 @@ let currentTab = "campaign";
 function showTab(name) {
   if (name === "chat" && chat.mode !== "api") name = "campaign";
   currentTab = name;
-  for (const tab of ["campaign", "war", "charts", "chat"]) {
+  for (const tab of ["campaign", "roadmap", "war", "charts", "chat"]) {
     $(`tab-${tab}`).setAttribute("aria-selected", String(tab === name));
   }
   $("content").hidden = name !== "campaign";
   $("war").hidden = name !== "war";
+  $("roadmap").hidden = name !== "roadmap";
   $("charts").hidden = name !== "charts";
   $("chat").hidden = name !== "chat";
   if (name === "chat") $("chat-input").focus();
   if (name === "charts") loadCharts();
   if (name === "war") loadWarRoom();
+  if (name === "roadmap") loadRoadmap();
 }
 
 // --- The war room (D-091) --------------------------------------------------------------
@@ -514,6 +517,65 @@ async function loadWarRoom() {
   }
 }
 
+// --- The roadmap (D-094) ---------------------------------------------------------------
+const STEP_LABEL = { done: "Done", current: "Now", next: "Later" };
+
+function renderStep(step, number) {
+  const item = el("li", `step ${step.state}${step.late ? " late" : ""}`);
+  const head = el("div", "step-head");
+  head.append(el("span", "step-mark", step.state === "done" ? "✓" : String(number)));
+  head.append(el("span", "step-title", step.title));
+  const tags = [STEP_LABEL[step.state]];
+  if (step.by) tags.push(`by ${step.by}`);
+  if (step.late) tags.push("late");
+  head.append(el("span", "step-tags", tags.join(" · ")));
+  item.append(head);
+  if (step.why) item.append(el("p", "step-why", step.why));
+  if (step.state !== "done" && step.share !== null) {
+    const bar = el("div", "step-bar");
+    const fill = el("span");
+    fill.style.width = `${Math.round(step.share * 100)}%`;
+    bar.append(fill);
+    item.append(bar);
+  }
+  if (step.progress.length) {
+    const list = el("ul", "step-progress");
+    for (const p of step.progress) list.append(el("li", p.done ? "done" : "", (p.done ? "✓ " : "") + p.text));
+    item.append(list);
+  } else if (step.marked) {
+    item.append(el("p", "step-why", "Marked done by Claude."));
+  } else if (step.state !== "done") {
+    item.append(el("p", "step-why", "Not measured: Claude marks it done when it is."));
+  }
+  return item;
+}
+
+async function loadRoadmap() {
+  $("roadmap-loading").hidden = false;
+  try {
+    const result = await window.pywebview.api.roadmap();
+    if (!result.ok) {
+      setText("roadmap-loading", `Roadmap unavailable: ${result.error}`);
+      return;
+    }
+    $("roadmap-loading").hidden = true;
+    const body = $("roadmap-body");
+    body.replaceChildren();
+    const roadmap = result.roadmap;
+    if (!roadmap) {
+      body.append(el("p", "quiet", "No roadmap yet. Ask Claude: “Draw up a roadmap for this campaign”: it plans the steps from your goals, the missions, the formable nations and where to expand, and they show here, measured on every save."));
+      return;
+    }
+    if (roadmap.summary) body.append(el("p", "roadmap-summary", roadmap.summary));
+    body.append(el("p", "quiet", `${roadmap.done} of ${roadmap.steps.length} steps done · drawn up on ${roadmap.game_date}`));
+    const list = el("ol", "steps");
+    roadmap.steps.forEach((step, index) => list.append(renderStep(step, index + 1)));
+    body.append(list);
+  } catch (error) {
+    setText("roadmap-loading", `Roadmap unavailable: ${error}`);
+  }
+}
+
 let trends = null;
 let compareOptions = null;
 
@@ -610,6 +672,7 @@ $("tab-campaign").addEventListener("click", () => showTab("campaign"));
 $("tab-chat").addEventListener("click", () => showTab("chat"));
 $("tab-charts").addEventListener("click", () => showTab("charts"));
 $("tab-war").addEventListener("click", () => showTab("war"));
+$("tab-roadmap").addEventListener("click", () => showTab("roadmap"));
 
 function setBusy(busy) {
   $("chat-send").disabled = busy;

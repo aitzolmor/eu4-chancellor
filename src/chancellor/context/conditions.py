@@ -642,6 +642,10 @@ class Evaluator:
             return _is(self.campaign.celestial_emperor == this, value)
         if key == "is_excommunicated":
             return _is(bool(c.get("excommunicated")), value)
+        if key == "is_imperial_ban_allowed":
+            # The Empire's first reform allows the ban (``imperial_ban_allowed = yes``).
+            passed = {str(r) for r in as_list(self.campaign.empire.get("passed_reform"))}
+            return _is(bool(passed & {"reichsreform", "emperor_reichsreform"}), value)
         if key == "is_in_coalition_war" and not self.campaign.wars_of(this):
             return _is(False, value)
         other = self._tag(value, this) if isinstance(value, str) else None

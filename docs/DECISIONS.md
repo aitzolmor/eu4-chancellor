@@ -2801,3 +2801,74 @@ For the portfolio's sake, two gaps in the code:
   `tests/fixtures/austria_1535_trimmed.txt` (the 1535 save, Austria and Poland, 132 KB)
   backs tests on real numbers: the briefing, the war check, the armies, the CLI's JSON.
 
+## D-108 — Packaged executables
+
+**Date:** 2026-11-27 · **Status:** Accepted (built and run on the developer's machine; not
+yet tried on a computer without Python)
+
+To start the Chancellor like any game, without installing Python, PyInstaller builds one
+folder, `dist/EU4 Chancellor/` (67 MB), from `packaging/eu4_chancellor.spec`: one
+analysis of `packaging/launcher.py`, two programs sharing the same files.
+
+- `EU4 Chancellor.exe` is windowed and opens the panel when started with no arguments.
+- `chancellor.exe` is a console program: every CLI command, and the MCP server, which
+  talks over standard input and output (a windowed program has none).
+
+`chancellor.app.frozen.command` says how to start the Chancellor again from this
+installation, the executables when frozen and `python -m chancellor.app.cli` otherwise,
+so `mcp-config` writes `chancellor.exe mcp` and `shortcut` points at `EU4
+Chancellor.exe`. The panel's page is bundled under `chancellor/app/web`; every
+`chancellor` module, pywebview's and the MCP SDK's are collected (the SDK's `mcp.cli`
+left out: it needs `typer`). `python packaging/build_exe.py` writes the crown icon first
+and runs PyInstaller (the `build` extra).
+
+Checked on the build machine: `chancellor.exe war-check` on the trimmed fixture,
+`chancellor.exe mcp` answering `initialize`, listing 34 tools and reading the newest save
+over stdio, and `EU4 Chancellor.exe` starting with its floating icon (one screen).
+
+## D-109 — Checked against the game: morale, tactics, technology, calls to arms, casus belli
+
+**Date:** 2026-11-29 · **Status:** Accepted (from the user's screenshots, 1567 save)
+
+The first comparison with the game's own screens (Austria, 1567.9.3):
+
+- **Matched already**: discipline 120%, siege ability +44.1%, army tradition, cavalry
+  power, estates' loyalty and land, the grantable privileges, the inland forts.
+- **Morale** was 3.83 against the game's 4.72. Missing: the static modifiers scaled by
+  the country's value (`prestige` +10% land morale at 100 prestige, `power_projection`
+  +10% at 100), now read from `common/static_modifiers` with `legitimacy`,
+  `over_extension` and `member_in_hre`; and the crusade: a Catholic country at war with
+  the Pope's `crusade_target` gets +10% (not in the game files; from the tooltip). Now
+  4.73.
+- **Tactics** lacked the base 0.5 the tooltip shows: (0.5 + 1.25) × 1.2 = 2.10.
+- **Technology costs** came out 611 / 461 / 684 against 611 / 431 / 714. The neighbour
+  bonus is -5% per level the most advanced neighbour is ahead (-10%, -15%, -5% with
+  neighbours 2, 3 and 1 levels ahead), not one -5%; and estate privileges have
+  `penalties` as well as `benefits` (Control over monetary policy, +5%). Now exact.
+- **Calls to arms**: the window showed every ally refusing, each with "fighting
+  another war -1000" (the wiki's -20 was wrong), "diplomatic reputation +47" (+5 a
+  point; the caller's ruler's skill is not a factor), war exhaustion -5 a point, debt
+  -10 for Spain's four months of income (-2.5 a month on offense too) and "a distant
+  war" (-21 for Brandenburg, -244 for the Mamluks, none for Spain and the Palatinate,
+  which border France). The distance is fitted on the nearest provinces' cities:
+  nothing up to 107 map pixels, then -1.12 a pixel.
+- **Diplomatic reputation** (9.46 in the game's tooltip) sums the country's sources and
+  three things the tooltip showed: legitimacy scales around 50 (100 gives half the
+  static modifier's +2), the Emperor gets each passed imperial reform's `emperor`
+  modifiers (Reichsregiment +1, Gemeiner Pfennig +1) and not `member_in_hre`, and an
+  estate privilege's `conditional_modifier` counts when its trigger holds (Religious
+  diplomats +1). Now 9.46.
+- **Casus belli** against France: Conquest and Humiliate rival matched; the imperial
+  ban and its incident ("Veto imperial", "Campaña imperial") were missing for want of
+  `is_imperial_ban_allowed`, true once the Empire's first reform passed. Now all four.
+
+- **Coring** came out 132 for Konstantinopel against 117, and the tooltip for Molise
+  showed «Control sobre política monetaria +5%»: that privilege's `all_power_cost`
+  raises coring too, and the claim on Konstantinopel is permanent, given by the Balkan
+  mission's `give_claims = { region = balkan_region }`, a scripted effect that ends in
+  `add_permanent_claim`. Now 117, and Molise's 103 follows the same rule.
+
+On the 1535 evaluation, Spain and the Mamluks are too far from Poland to come and Riga
+is only possible, and Widin costs 31 to core (a permanent claim and the +5%); the
+expected values changed accordingly. The cache format is 14.
+

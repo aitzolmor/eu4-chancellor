@@ -279,9 +279,9 @@ def render_power(report: PowerReport) -> str:
     )
     lines += [
         "",
-        "_Costs follow the game's rules (checked against its tooltip); technology cost "
-        "changes from idea group bonuses, policies, government reforms and estate privileges "
-        'are not counted yet. "Can buy it in" saves every point for that technology and '
+        "_Costs follow the game's rules (checked against its tooltip); with the game files "
+        "they count ideas, policies, government reforms and estate privileges (D-105). "
+        '"Can buy it in" saves every point for that technology and '
         "lets its ahead-of-time penalty shrink as its year approaches, so it can be sooner "
         "than the game's own estimate, which keeps today's cost._",
     ]
@@ -354,15 +354,23 @@ def _tech_cost(
         share = sum(found.get(stat, 0.0) for stat in stats)
         if share:
             parts.append((name, round(share, 4)))
-    neighbours = [
-        t
-        for t in as_list(country.get("neighbours"))
-        if isinstance(t, str) and _tech_level(campaign, t, category) > current
-    ]
-    if neighbours:
-        # One bonus, however many neighbours have it: the game showed -5% for Austria with
-        # eleven neighbours ahead in one category and five in another.
-        parts.append(("a neighbour already has it", rules.define("NEIGHBOURBONUS")))
+    levels_ahead = max(
+        (
+            _tech_level(campaign, t, category) - current
+            for t in as_list(country.get("neighbours"))
+            if isinstance(t, str)
+        ),
+        default=0,
+    )
+    if levels_ahead > 0:
+        # -5% per level the most advanced neighbour is ahead, not per neighbour: the game
+        # showed -10%, -15% and -5% for Austria in 1567 with its best neighbours 2, 3 and
+        # 1 levels ahead (31, 33 and 7 neighbours with the next level; D-109).
+        bonus = max(
+            levels_ahead * rules.define("NEIGHBOURBONUS"), rules.define("NEIGHBOURBONUS_CAP")
+        )
+        levels = "level" if levels_ahead == 1 else "levels"
+        parts.append((f"a neighbour is {levels_ahead} {levels} ahead", bonus))
     base = rules.define("PS_ADVANCE_TECH")
     factor = max(1 + sum(share for _, share in parts), 0.1)
     return TechCost(

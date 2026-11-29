@@ -30,8 +30,9 @@ T = TypeVar("T")
 # 5: scripted effects in the game rules (D-057); 6: defined texts in the localisation;
 # 7: built-in government attributes (`heir = yes`); 10: privileges' conditions (D-098);
 # 11: military rules from reforms, privileges, ages, religions, traits, units (D-104);
-# 12: absolutism (D-105)
-CACHE_FORMAT = 12
+# 12: absolutism (D-105); 13: static modifiers, privileges' penalties (D-109);
+# 14: privileges' conditional modifiers, all_power_cost in coring (D-109)
+CACHE_FORMAT = 14
 _SUFFIX = ".pickle"
 
 

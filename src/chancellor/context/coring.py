@@ -283,6 +283,21 @@ def _round(value: float) -> int:
     return math.floor(value + 0.5 + 1e-9)
 
 
+def _claim_scope(call: Any, geography: dict[str, frozenset[int]]) -> frozenset[int]:
+    """The provinces a ``give_claims`` call names (``region``, ``area``, ``province``...)."""
+    if not isinstance(call, dict):
+        return frozenset()
+    found: set[int] = set()
+    for key in ("region", "area", "group"):
+        if str(call.get(key)) in geography:
+            found |= geography[str(call.get(key))]
+    for key in ("province", "id"):
+        value = call.get(key)
+        if isinstance(value, int):
+            found.add(value)
+    return frozenset(found)
+
+
 _EVERY_PROVINCE = ("every_province", "all_province", "random_province", "every_owned_province")
 
 
@@ -317,6 +332,11 @@ def _claims_in(
             continue
         if scope is not None and "add_permanent_claim" in item:
             found |= scope
+        # The scripted effects missions use: give_claims = { region = balkan_region }
+        # ends in add_permanent_claim over that region (D-109).
+        for key in ("give_claims", "give_area_claims", "give_province_claims"):
+            for call in as_list(item.get(key)):
+                found |= _claim_scope(call, geography)
         for key, value in item.items():
             inner = None
             if key.lstrip("-").isdigit():

@@ -32,7 +32,9 @@ from chancellor.save.parser import parse
 TERRITORY_FACTOR = 0.5
 DEVELOPMENT_CAP = 30.0
 MODIFIER_FLOOR = -0.8
-CORE_STATS = ("core_creation", "local_core_creation")
+# all_power_cost too: the game's tooltip put «Control sobre política monetaria +5%»
+# (its all_power_cost) among the coring changes (D-109).
+CORE_STATS = ("core_creation", "local_core_creation", "all_power_cost")
 
 # Values of game version 1.37, used when the game files cannot be read.
 DEFAULT_DEFINES: dict[str, float] = {

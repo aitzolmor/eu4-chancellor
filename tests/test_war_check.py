@@ -275,21 +275,41 @@ def test_an_allys_answer_to_a_call_to_arms_is_scored(campaign: Campaign):
     castile["estimated_monthly_income"] = 10.0
     castile["loan"] = {"amount": 50.0}
     answer = call_to_arms(campaign, "CAS", "HAB", "BUR", defensive=False)
+    # As the 1.37 declare-war window weighs them (D-109): -2.5 a month of debt and -5 a
+    # point of war exhaustion, on offense too.
     assert answer.factors == [
         ("friendly towards Burgundy", -60.0),
-        ("debt (5 months of income)", -50.0),
         ("trust 30", -20.0),
-        ("war exhaustion 2.0", -20.0),
+        ("debt (5 months of income)", -12.5),
+        ("war exhaustion 2.0", -10.0),
     ]
-    assert answer.score == -150.0 and answer.likelihood == "unlikely"
+    assert answer.score == -102.5 and answer.likelihood == "unlikely"
     member = next(p for p in check_war(campaign, "BUR").attackers if p.tag == "CAS")
     assert member.likelihood == "unlikely"
     assert member.roles == [
-        "ally (call to arms -150: friendly towards Burgundy -60, debt (5 months of income) "
-        "-50, trust 30 -20)"
+        "ally (call to arms -102: friendly towards Burgundy -60, trust 30 -20, debt (5 months "
+        "of income) -12)"
     ]
-    # On defense: +30, friendly towards the enemy -20, a quarter of the debt, exhaustion.
-    assert call_to_arms(campaign, "CAS", "HAB", "BUR", defensive=True).score == pytest.approx(-22.5)
+    # On defense: +30, friendly towards the enemy -20, the debt, exhaustion.
+    assert call_to_arms(campaign, "CAS", "HAB", "BUR", defensive=True).score == pytest.approx(-12.5)
+
+
+def test_another_war_reputation_and_distance_weigh_the_call(campaign: Campaign, monkeypatch):
+    campaign.country("CAS")["active_relations"] = {"HAB": {"trust_value": 100}}
+    answer = call_to_arms(
+        campaign, "CAS", "HAB", "BUR", defensive=False, reputation=9.4, distance=325.0
+    )
+    # The 1567 window for the Mamluks: reputation +47, a distant war -244.
+    assert ("Austria's diplomatic reputation +9.4", 47.0) in answer.factors
+    assert ("a distant war", pytest.approx(-244.16)) in answer.factors
+    assert call_to_arms(campaign, "CAS", "HAB", "BUR", defensive=False, distance=36.0).factors == [
+        ("trust 100", 50.0)
+    ]  # a neighbour of the enemy: no distance
+    monkeypatch.setattr(
+        campaign, "wars_of", lambda tag: [{"name": "Other"}] if tag == "CAS" else []
+    )
+    blocked = call_to_arms(campaign, "CAS", "HAB", "BUR", defensive=False)
+    assert ("fighting another war", -1000.0) in blocked.factors
 
 
 def test_a_rival_of_the_enemy_and_a_good_ruler_bring_an_ally(campaign: Campaign):

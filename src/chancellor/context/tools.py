@@ -8,6 +8,7 @@ caching.
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -68,6 +69,7 @@ from chancellor.context.campaign import (
     CountryLookupError,
     ProvinceLookupError,
     _date_key,
+    as_list,
 )
 from chancellor.context.casus_belli import lookup_or_save
 from chancellor.context.conditions import Evaluator
@@ -1335,13 +1337,49 @@ class Toolbox:
         """
         if self.game_dir is None:
             return None
+        evaluator = Evaluator(self.campaign, self._rules, tag, self._missions)
         return country_effects(
             self.campaign,
             tag,
             self._military_rules,
             advisor_types=self._advisor_types(tag),
             modifiers=self._modifiers if active else None,
+            imperial=self._imperial_reforms,
+            holds=evaluator.country,
         )
+
+    def _call_to_arms_inputs(self) -> dict[str, Any]:
+        """Diplomatic reputation and map distances for allies' calls to arms (D-109)."""
+        if self.game_dir is None:
+            return {}
+        reputations: dict[str, float] = {}
+        distances: dict[tuple[str, str], float | None] = {}
+
+        def reputation(tag: str) -> float | None:
+            if tag not in reputations:
+                effects = self._effects(tag, active=True) or []
+                reputations[tag] = total(effects, "diplomatic_reputation")[0]
+            return reputations[tag]
+
+        def distance(one: str, other: str) -> float | None:
+            if (one, other) not in distances:
+                distances[(one, other)] = self._nearest(one, other)
+            return distances[(one, other)]
+
+        return {"reputation": reputation, "distance": distance}
+
+    def _nearest(self, one: str, other: str) -> float | None:
+        """Map pixels between two countries' nearest provinces (``None`` if unknown)."""
+        positions = self._positions or {}
+
+        def cities(tag: str) -> list[tuple[float, float]]:
+            owned = as_list((self.campaign.country(tag) or {}).get("owned_provinces"))
+            return [positions[p] for p in owned if isinstance(p, int) and p in positions]
+
+        mine, theirs = cities(one), cities(other)
+        if not mine or not theirs:
+            return None
+        return min(math.dist(a, b) for a in mine for b in theirs)
 
     def _extra_efficiency(self, tag: str) -> float:
         """Administrative efficiency beyond technology's: absolutism, reforms... (D-105)."""
@@ -1409,7 +1447,7 @@ class Toolbox:
     def _check_war(self, args: dict[str, Any]) -> str:
         target = self._tag(args["target"])
         attacker = self._tag(args.get("attacker"))
-        report = check_war(self.campaign, target, attacker)
+        report = check_war(self.campaign, target, attacker, **self._call_to_arms_inputs())
         tags = [p.tag for p in (*report.attackers, *report.defenders)]
         qualities = (
             {t: q for t in tags if (q := self.military_quality(t)) is not None}
@@ -1922,7 +1960,9 @@ class Toolbox:
         """What the autonomous mode's guard needs to know about an action (D-070)."""
         if kind != "declare_war" or not target:
             return {}
-        report = check_war(self.campaign, str(target), self.campaign.player)
+        report = check_war(
+            self.campaign, str(target), self.campaign.player, **self._call_to_arms_inputs()
+        )
         ours = report.totals("attackers", worst_case=False).regiments
         theirs = report.totals("defenders", worst_case=True).regiments
         odds = ours / theirs if theirs else float(ours > 0) * 99.0

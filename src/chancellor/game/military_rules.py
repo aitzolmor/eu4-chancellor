@@ -90,6 +90,11 @@ class MilitaryRules:
         personalities: General's trait → its effects.
         unit_pips: Unit type → its pips (offensive and defensive morale, fire, shock).
         absolutism: The ``absolutism`` static modifier at 100 absolutism (D-105).
+        statics: Every static modifier (``prestige``, ``power_projection``,
+            ``legitimacy``, ``over_extension``, ``member_in_hre``...), at full value (D-109).
+        privilege_conditions: Estate privilege → its ``conditional_modifier`` blocks,
+            ``(trigger, effects)``: «Religious diplomats» gives its +1 diplomatic
+            reputation that way.
     """
 
     tech_morale: list[float] = field(default_factory=list)
@@ -106,6 +111,10 @@ class MilitaryRules:
     personalities: dict[str, Effects] = field(default_factory=dict)
     unit_pips: dict[str, int] = field(default_factory=dict)
     absolutism: Effects = field(default_factory=dict)
+    statics: dict[str, Effects] = field(default_factory=dict)
+    privilege_conditions: dict[str, list[tuple[dict[str, Any], Effects]]] = field(
+        default_factory=dict
+    )
 
     @classmethod
     def load(cls, game_dir: Path) -> MilitaryRules:
@@ -156,14 +165,33 @@ class MilitaryRules:
                 rules.professionalism = _effects(document["high_army_professionalism"], set())
             if isinstance(document.get("absolutism"), dict):
                 rules.absolutism = _effects(document["absolutism"], set())
+            for key, block in document.items():
+                if isinstance(block, dict):
+                    rules.statics[key] = _effects(block, set())
         for document in _documents(common / "government_reforms"):
             for key, block in document.items():
                 if isinstance(block, dict) and isinstance(block.get("modifiers"), dict):
                     rules.reforms[key] = _effects(block["modifiers"], set())
         for document in _documents(common / "estate_privileges"):
             for key, block in document.items():
-                if isinstance(block, dict) and isinstance(block.get("benefits"), dict):
-                    rules.privileges[key] = _effects(block["benefits"], set())
+                if not isinstance(block, dict):
+                    continue
+                # Benefits and penalties alike: «Control over monetary policy» costs +5%
+                # technology (its penalty), as the game's tooltip showed (D-109).
+                found: Effects = {}
+                for part in ("benefits", "penalties"):
+                    for stat, value in _effects(block.get(part) or {}, set()).items():
+                        found[stat] = found.get(stat, 0.0) + value
+                if found:
+                    rules.privileges[key] = found
+                conditional = [
+                    (part.get("trigger") or {}, _effects(part.get("modifier") or {}, set()))
+                    for part in get_all(block, "conditional_modifier")
+                    if isinstance(part, dict) and isinstance(part.get("modifier"), dict)
+                ]
+                conditional = [(t, e) for t, e in conditional if e and isinstance(t, dict)]
+                if conditional:
+                    rules.privilege_conditions[key] = conditional
         for document in _documents(common / "ages"):
             for age in document.values():
                 abilities = age.get("abilities") if isinstance(age, dict) else None

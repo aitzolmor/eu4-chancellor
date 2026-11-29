@@ -61,7 +61,7 @@ def test_quality_adds_up_ideas_policies_advisors_modifiers_tradition_and_technol
     assert q.discipline == pytest.approx(1.15)
     # Technology to level 2: 2.5 morale; ideas 10%, modifier 5%, tradition 40 → 10%.
     assert q.morale == pytest.approx(2.5 * 1.25)
-    assert q.tactics == pytest.approx(0.75 * 1.15)
+    assert q.tactics == pytest.approx((0.5 + 0.75) * 1.15)  # base 0.5 (D-109)
     # Portugal's idea 1 (10%), tradition 2%, professionalism 10%.
     assert q.siege_ability == pytest.approx(0.22)
     assert q.stats["infantry_power"] == pytest.approx(0.1) and q.stats[

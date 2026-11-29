@@ -56,8 +56,10 @@ the chat agent as a tool (D-009).
 - [x] War check: AI willingness to answer calls to arms (D-095), scored from the wiki's
   factors the save holds (trust, attitudes, defensive war, truces, other wars, war
   exhaustion, debt, the caller's ruler's diplomacy)
-- [ ] Calls to arms: diplomatic reputation, the AI's view of the war's odds and distance;
-  check the scores against the declare-war window's answers
+- [x] Calls to arms checked against the declare-war window (D-109): another war -1000,
+  diplomatic reputation +5 a point, war exhaustion -5, debt -2.5 a month, a distant war
+- [x] Diplomatic reputation matches the game's tooltip (9.46, D-109)
+- [ ] Calls to arms: a stability hit (-50 a point) and the AI's view of the odds
 - [x] `chancellor world`: great powers, rankings, alliance networks, major wars, unions, HRE
 - [x] Structured return types (dataclasses) shared by CLI rendering and agent tools
   (D-107): briefings are a `Briefing` of keyed sections; `--json` prints the structured
@@ -384,7 +386,10 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
   weigh regiments by it
 - [x] Military quality (D-104): government reforms, estate privileges, age abilities,
   religion, the best general's trait, unit pips and damage taken
-- [ ] Military quality: check discipline and morale against the game's screen
+- [x] Military quality checked against the game's screens (D-109, 1567 save):
+  discipline 120%, morale 4.73 (game 4.72), tactics 2.10, siege +44%
+- [x] Coring checked against the game (D-109): Konstantinopel 117 (a permanent claim
+  from `give_claims`), Molise 103 (Control over monetary policy +5%)
 - [x] War plan (D-097): marching days (map positions and terrain), fort levels against
   the closest army's artillery with the siege's length simulated from the game's dice,
   and supply limits against the army's size
@@ -490,7 +495,11 @@ Other ideas on the table: Windows notifications instead of a panel to look at (a
 fires, the autonomous mode stops, a truce ends, a coalition forms).
 
 - Ironman support via a token file
-- Package as a single executable
+- [x] Package as executables (D-108): `python packaging/build_exe.py` builds
+  `dist/EU4 Chancellor/` with `EU4 Chancellor.exe` (the panel) and `chancellor.exe`
+  (the CLI and the MCP server); no Python needed
+- [ ] Releases: the packaged folder zipped on GitHub, and a check on a computer without
+  Python
 
 ### Idea: other models, and no need for a paid Claude plan (2026-11-16)
 

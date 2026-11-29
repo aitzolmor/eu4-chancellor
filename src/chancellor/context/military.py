@@ -34,6 +34,7 @@ from chancellor.game.military_rules import MilitaryRules
 # A regiment's weight in an army by kind, for the unit power bonuses.
 UNIT_SHARES = {"infantry_power": 0.6, "cavalry_power": 0.25, "artillery_power": 0.15}
 GENERAL_PIP = 0.03  # strength per fire or shock pip of the best general (an estimate)
+BASE_TACTICS = 0.5  # the game's tooltip: «Base: 0.50» before technology (D-109)
 UNIT_PIP = 0.02  # strength per pip of the country's unit types (an estimate; D-104)
 _UNIT_KINDS = {"infantry": "infantry_power", "cavalry": "cavalry_power",
                "artillery": "artillery_power"}  # fmt: skip
@@ -163,7 +164,8 @@ def military_quality(
     base_tactics = sum(rules.tech_tactics[: level + 1])
     quality.discipline = 1.0 + totals.get("discipline", 0.0)
     quality.morale = base_morale * (1.0 + totals.get("land_morale", 0.0))
-    quality.tactics = (base_tactics + totals.get("military_tactics", 0.0)) * quality.discipline
+    tactics = BASE_TACTICS + base_tactics + totals.get("military_tactics", 0.0)
+    quality.tactics = tactics * quality.discipline
     quality.siege_ability = totals.get("siege_ability", 0.0)
     quality.stats = totals
     quality.general = general

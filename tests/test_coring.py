@@ -153,7 +153,7 @@ def test_rules_are_read_from_the_game_files(tmp_path: Path):
     assert rules.idea_groups == {"adm_ideas": IdeaGroup(0.0, [0.0, -0.25], -0.05)}
     assert rules.war_exhaustion == 0.04
     assert rules.corruption_power_cost == 0.9
-    assert rules.modifiers == {"overextension": 0.5}
+    assert rules.modifiers == {"overextension": 0.5, "corruption": 0.9}  # all_power_cost (D-109)
     assert rules.government_reforms == {"strong_duchies": 0.05}
     assert rules.privileges == {"land": -0.1}
 
@@ -203,4 +203,19 @@ def test_permanent_claims_come_from_completed_missions():
             return type("M", (), {"effect": effect})() if name == "hab_carniola" else None
 
     geography = {"carniola_area": frozenset({4751}), "veneto_area": frozenset({111, 1774})}
+    assert permanent_claims(c, "HAB", Missions(), geography) == {4751}  # Celje, claimed
+
+
+def test_give_claims_in_a_mission_gives_permanent_claims():
+    world = WORLD.replace(
+        "core_provinces={ 134 }", 'core_provinces={ 134 } completed_missions={ "hab_crusade" }'
+    )
+    c = Campaign({"player": "HAB", "date": "1492.2.2"}, parse(world), Localisation())
+
+    class Missions:
+        def mission(self, name):
+            effect = {"give_claims": {"region": "balkan_region"}}
+            return type("M", (), {"effect": effect})() if name == "hab_crusade" else None
+
+    geography = {"balkan_region": frozenset({4751, 111})}
     assert permanent_claims(c, "HAB", Missions(), geography) == {4751}  # Celje, claimed

@@ -348,3 +348,11 @@ def test_unlocked_privileges_disasters_and_lowercase_logic(evaluator):
     )
     assert check(evaluator, "not = { has_disaster = religious_turmoil }") is False
     assert check(evaluator, f"is_or_was_tag = {evaluator.root}") is True
+
+
+def test_the_imperial_ban_needs_the_empires_first_reform(evaluator):
+    empire = evaluator.campaign.empire
+    empire["passed_reform"] = ["emperor_reichsreform"]
+    assert check(evaluator, "is_imperial_ban_allowed = yes") is True
+    empire["passed_reform"] = []
+    assert check(evaluator, "is_imperial_ban_allowed = yes") is False

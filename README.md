@@ -62,6 +62,23 @@ any folder. `chancellor setup --check` only shows what it finds; `--game-dir` an
 `--user-dir` override it. Environment variables and a `.env` in the current folder (see
 `.env.example`) still win over that file, which is handy for development.
 
+### Without Python: the packaged folder
+
+The folder `EU4 Chancellor` holds two programs that need no Python: `EU4
+Chancellor.exe` opens the panel, and `chancellor.exe` runs every command below (and the
+server Claude Desktop starts). Put the folder anywhere, then once:
+
+```powershell
+& ".\EU4 Chancellor\chancellor.exe" setup
+& ".\EU4 Chancellor\chancellor.exe" shortcut
+& ".\EU4 Chancellor\chancellor.exe" mcp-config
+```
+
+`shortcut` puts the panel on the Desktop and in Start; `mcp-config` prints the entry for
+Claude Desktop, pointing to `chancellor.exe`. To build the folder from the source:
+`pip install -e ".[ui,build]"`, then `python packaging/build_exe.py` (it lands in
+`dist/EU4 Chancellor`).
+
 ## Usage
 
 ```bash

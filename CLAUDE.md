@@ -70,6 +70,7 @@ chancellor mcp-config       # Claude Desktop config entry with absolute paths
 chancellor app              # desktop panel (needs: pip install -e ".[ui]")
 chancellor shortcut         # «EU4 Chancellor» shortcut on the Desktop and in Start (no console)
 chancellor trim-save SAVE --countries HAB,POL --out tests/fixtures/x.txt  # a test fixture
+python packaging/build_exe.py  # dist/EU4 Chancellor/: the panel and CLI as .exe (needs .[ui,build])
 chancellor summary --json   # structured output (also country, war-check, world)
 chancellor clear-cache      # drop cached game data (tests use a temp cache via conftest)
 chancellor wiki-import FILE.xml...  # index pages exported from the wiki (Special:Export)

@@ -115,6 +115,7 @@ flowchart LR
 | `game.power_rules` | The cost rules behind it, read from `defines.lua`, technologies, institutions, advisor types, idea groups, event and static modifiers | 4 |
 | `llm.cost` | Prices per model and the cost of a response from its usage, cache writes and reads included | 4 |
 | `app.hotkey` | System-wide shortcut: `parse_hotkey` (pure) and `GlobalHotkey` (`RegisterHotKey` on its own message-loop thread) | 4 |
+| `app.frozen` | Running from the packaged executables: which program starts the panel, the CLI or the MCP server, and the windowed entry point (D-108) | 6 |
 | `app.notify` | Windows notifications through PowerShell's toast API, for a fired watch or the autonomous mode stopping (D-106) | 6 |
 | `save.trim` | Trim a real save to a small text fixture: chosen countries, their provinces, wars and diplomacy (`chancellor trim-save`; D-107) | 6 |
 | `plain` | Plain values (dicts, lists) from the structured results, for `--json` (D-107) | 6 |

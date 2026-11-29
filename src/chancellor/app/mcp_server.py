@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import contextlib
 import json
-import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,6 +23,7 @@ from typing import Any, Literal, NotRequired
 
 from typing_extensions import TypedDict
 
+from chancellor.app.frozen import command
 from chancellor.config import Settings
 from chancellor.context.campaign import Campaign, CountryLookupError
 from chancellor.context.tools import TOOL_DEFINITIONS, Toolbox, ToolInputError
@@ -454,11 +454,14 @@ def desktop_config(settings: Settings, executable: str | None = None) -> dict[st
         env["EU4_GAME_DIR"] = str(settings.game_dir)
     if settings.language:
         env["EU4_LANGUAGE"] = settings.language
+    program, args = command("mcp")  # the packaged chancellor.exe when frozen (D-108)
+    if executable:
+        program, args = Path(executable), ["-m", "chancellor.app.cli", "mcp"]
     return {
         "mcpServers": {
             SERVER_NAME: {
-                "command": executable or sys.executable,
-                "args": ["-m", "chancellor.app.cli", "mcp"],
+                "command": str(program),
+                "args": args,
                 "env": env,
             }
         }

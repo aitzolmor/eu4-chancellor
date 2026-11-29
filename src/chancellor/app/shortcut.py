@@ -18,6 +18,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from chancellor.app.frozen import command
+
 NAME = "EU4 Chancellor"
 ICON_SIZES = (16, 24, 32, 48, 64, 96, 128, 256)
 PNG_FROM = 256  # sizes stored as PNG rather than BMP: only the largest, as Windows' own
@@ -39,11 +41,12 @@ class Launch:
 
 
 def launch() -> Launch:
-    """How to start the panel without a console window, from this installation."""
-    python = Path(sys.executable)
-    windowless = python.with_name("pythonw.exe")
-    target = windowless if windowless.is_file() else python
-    return Launch(target, "-m chancellor.app.cli app", Path.home())
+    """How to start the panel without a console window, from this installation.
+
+    ``pythonw -m chancellor.app.cli app``, or the packaged ``EU4 Chancellor.exe`` (D-108).
+    """
+    target, args = command("app", windowed=True)
+    return Launch(target, subprocess.list2cmdline(args), Path.home())
 
 
 def icon_bytes(sizes: tuple[int, ...] = ICON_SIZES) -> bytes:

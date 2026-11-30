@@ -54,7 +54,8 @@ def test_the_war_check_on_real_numbers():
 
 
 def test_the_cli_prints_json(capsys):
-    assert main(["war-check", "Polonia", "--save", str(FIXTURE), "--json"]) == 0
+    # The tag, not the name: CI has no game files to read names from.
+    assert main(["war-check", "POL", "--save", str(FIXTURE), "--json"]) == 0
     data = json.loads(capsys.readouterr().out)
     assert data["target"] == "POL" and data["attackers"][0]["tag"] == "HAB"
 

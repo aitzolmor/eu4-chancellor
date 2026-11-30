@@ -48,8 +48,8 @@ Miracast, which Windows treats as an extended display). The game's window is nev
 moved or resized: EU4 draws at its own resolution and ignores outside resizing (D-022).
 
 **Two screens** (preferred when available): EU4 keeps its whole screen; the Chancellor
-panel and Claude Desktop are docked side by side on the other one (panel a third,
-Claude Desktop the rest). *Dock beside the game* (in the panel's menu) arranges them;
+panel and Claude Desktop are docked side by side on the other one (panel 60%,
+Claude Desktop 40%, D-110; it docks by itself at start, D-106). *Dock beside the game* (in the panel's menu) arranges them;
 *Undock* puts them back.
 
 The app follows a screen appearing or dropping while it runs (D-027): when the second
@@ -136,11 +136,16 @@ alerts and numbers.
 Tabs: **Campaign** (the sections above), **Roadmap** (D-094: the steps Claude drew up
 for the campaign, in order, the current one framed in gold, each with why, the year it
 should be done by, a progress bar and its measures; late steps marked; before there is
-one, how to ask Claude for it), **War** (only while at war, D-091: for each
-war the score on a bar from -100 to +100, a box saying to ask for peace and what the
-score covers when it is time, what to do now, each side's forces country by country with
-totals, their quality (discipline, morale, tactics, siege, army tradition, strength;
-D-092), and the sieges in order with the closest army), **Charts** (D-045: the campaign's numbers
+one, a «Draw up a roadmap» button that sends Claude Desktop the request and waits for
+the tab to fill in, D-110), **Claude** (while the autonomous mode runs and after a run,
+D-110: its whole diary, newest first, each decision with the reason Claude gave apart,
+events and their choices, its notes, checks and the roadmap's steps), **War** (only
+while at war, D-091, laid out for the wide panel without scrolling, D-110: the score on
+a bar from -100 to +100, a box saying to ask for peace and what the score covers;
+in two columns, your side against theirs as split bars (regiments by kind, men, ships,
+discipline, morale, and the force, regiments × strength), one table of every country at
+war sortable by any column (forces and quality; the first 14, or all), then what to do
+and the sieges in order with the closest army), **Charts** (D-045: the campaign's numbers
 over time, from the journal, and, below, development, regiments and income against the
 rivals, or up to three countries picked with *Compare with*, D-048 and D-049) and
 **Chat** (only while the API mode is on).

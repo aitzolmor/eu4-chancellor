@@ -384,18 +384,20 @@ let currentTab = "campaign";
 function showTab(name) {
   if (name === "chat" && chat.mode !== "api") name = "campaign";
   currentTab = name;
-  for (const tab of ["campaign", "roadmap", "war", "charts", "chat"]) {
+  for (const tab of ["campaign", "roadmap", "claude", "war", "charts", "chat"]) {
     $(`tab-${tab}`).setAttribute("aria-selected", String(tab === name));
   }
   $("content").hidden = name !== "campaign";
   $("war").hidden = name !== "war";
   $("roadmap").hidden = name !== "roadmap";
+  $("claude").hidden = name !== "claude";
   $("charts").hidden = name !== "charts";
   $("chat").hidden = name !== "chat";
   if (name === "chat") $("chat-input").focus();
   if (name === "charts") loadCharts();
   if (name === "war") loadWarRoom();
   if (name === "roadmap") loadRoadmap();
+  if (name === "claude") loadClaudeLog();
 }
 
 // --- The war room (D-091) --------------------------------------------------------------
@@ -406,22 +408,112 @@ function el(tag, className, text) {
   return node;
 }
 
-function forcesTable(title, side, total) {
-  const table = el("table", "war-table");
+// The two sides side by side (D-110): each measure as one bar split between them.
+const COMPARED = [
+  ["Regiments", (t) => t.regiments, (v) => number.format(v)],
+  ["Infantry", (t) => t.infantry, (v) => number.format(v)],
+  ["Cavalry", (t) => t.cavalry, (v) => number.format(v)],
+  ["Artillery", (t) => t.artillery, (v) => number.format(v)],
+  ["Men", (t) => t.men, thousands],
+  ["Ships", (t) => t.fleet, (v) => number.format(v)],
+  ["Discipline", (t) => t.discipline, (v) => `${Math.round(v * 100)}%`],
+  ["Morale", (t) => t.morale, (v) => v.toFixed(2)],
+  ["Force", (t) => t.force, (v) => number.format(Math.round(v))],
+];
+
+function sideComparison(totals) {
+  const box = el("div", "compare");
+  const head = el("div", "compare-row compare-head");
+  head.append(el("span", "ours", "Your side"), el("span", "", ""), el("span", "theirs", "Their side"));
+  box.append(head);
+  for (const [label, get, format] of COMPARED) {
+    const ours = get(totals.ours);
+    const theirs = get(totals.theirs);
+    if (ours === null || ours === undefined || theirs === null || theirs === undefined) continue;
+    const row = el("div", "compare-row");
+    row.append(el("span", "ours", format(ours)));
+    const middle = el("div", "compare-bar");
+    const share = ours + theirs > 0 ? (ours / (ours + theirs)) * 100 : 50;
+    const fill = el("span");
+    fill.style.width = `${share}%`;
+    middle.append(fill, el("em", "", label));
+    row.append(middle, el("span", "theirs", format(theirs)));
+    if (label === "Force") row.classList.add("compare-force");
+    box.append(row);
+  }
+  box.append(el("p", "quiet", "Force: regiments × strength, what a regiment is worth (discipline, morale, damage, unit power and pips, the best general)."));
+  return box;
+}
+
+// One table of every country at war, sortable by any column (D-110).
+const COUNTRY_COLUMNS = [
+  { key: "name", label: "Country", text: true, value: (f) => f.name },
+  { key: "infantry", label: "Inf", value: (f) => f.infantry },
+  { key: "cavalry", label: "Cav", value: (f) => f.cavalry },
+  { key: "artillery", label: "Art", value: (f) => f.artillery },
+  { key: "men", label: "Men", value: (f) => f.men, format: thousands },
+  { key: "fleet", label: "Ships", value: (f) => f.fleet },
+  { key: "discipline", label: "Disc.", value: (f) => f.quality?.discipline, format: (v) => `${Math.round(v * 100)}%` },
+  { key: "morale", label: "Morale", value: (f) => f.quality?.morale, format: (v) => v.toFixed(2) },
+  { key: "tactics", label: "Tact.", value: (f) => f.quality?.tactics, format: (v) => v.toFixed(2) },
+  { key: "siege", label: "Siege", value: (f) => f.quality?.siege, format: (v) => `${v >= 0 ? "+" : ""}${Math.round(v * 100)}%` },
+  { key: "tradition", label: "Trad.", value: (f) => f.quality?.tradition },
+  { key: "strength", label: "Str.", value: (f) => f.quality?.strength, format: (v) => v.toFixed(2) },
+  { key: "force", label: "Force", value: (f) => f.force ?? f.regiments, format: (v) => number.format(Math.round(v)) },
+];
+const COUNTRIES_SHOWN = 14;
+const warSort = { key: "force", descending: true, all: false };
+
+function countriesTable(war, redraw) {
+  const rows = [
+    ...war.ours.map((f) => ({ ...f, side: "ours" })),
+    ...war.theirs.map((f) => ({ ...f, side: "theirs" })),
+  ];
+  const column = COUNTRY_COLUMNS.find((c) => c.key === warSort.key) || COUNTRY_COLUMNS[0];
+  rows.sort((a, b) => {
+    const x = column.value(a);
+    const y = column.value(b);
+    if (x === undefined || x === null) return 1;
+    if (y === undefined || y === null) return -1;
+    const order = column.text ? String(x).localeCompare(String(y)) : x - y;
+    return warSort.descending ? -order : order;
+  });
+  const wrap = el("div", "countries");
+  const table = el("table", "war-table sortable");
   const head = el("tr");
-  for (const label of [title, "Inf", "Cav", "Art", "Men", "Ships"]) head.append(el("th", "", label));
+  for (const c of COUNTRY_COLUMNS) {
+    const mark = c.key === warSort.key ? (warSort.descending ? " ▼" : " ▲") : "";
+    const th = el("th", c.key === warSort.key ? "sorted" : "", c.label + mark);
+    th.title = "Sort by this column";
+    th.addEventListener("click", () => {
+      warSort.descending = warSort.key === c.key ? !warSort.descending : !c.text;
+      warSort.key = c.key;
+      redraw();
+    });
+    head.append(th);
+  }
   table.append(head);
-  const row = (name, f, className) => {
-    const tr = el("tr", className);
-    tr.append(el("td", "", name));
-    for (const key of ["infantry", "cavalry", "artillery"]) tr.append(el("td", "", number.format(f[key])));
-    tr.append(el("td", "", thousands(f.men)));
-    tr.append(el("td", "", number.format(f.fleet)));
+  const shown = warSort.all ? rows : rows.slice(0, COUNTRIES_SHOWN);
+  for (const f of shown) {
+    const tr = el("tr", f.side);
+    for (const c of COUNTRY_COLUMNS) {
+      const v = c.value(f);
+      const text = v === undefined || v === null ? "–" : c.format ? c.format(v) : c.text ? v : number.format(v);
+      tr.append(el("td", "", text));
+    }
     table.append(tr);
-  };
-  for (const f of side) row(f.name, f, "");
-  if (side.length > 1) row("Total", total, "total");
-  return table;
+  }
+  wrap.append(table);
+  if (rows.length > COUNTRIES_SHOWN) {
+    const more = el("button", "link-button", warSort.all ? "Show the first " + COUNTRIES_SHOWN : `Show all ${rows.length}`);
+    more.type = "button";
+    more.addEventListener("click", () => {
+      warSort.all = !warSort.all;
+      redraw();
+    });
+    wrap.append(more);
+  }
+  return wrap;
 }
 
 function scoreBar(score) {
@@ -438,6 +530,7 @@ function scoreBar(score) {
 
 function renderWar(war) {
   const card = el("article", "war-card");
+  const draw = () => card.replaceWith(renderWar(war));  // re-sort in place
   card.append(el("h2", "", war.name));
   const score = el("div", "war-score");
   const value = war.score === null ? "?" : signed(war.score);
@@ -451,39 +544,15 @@ function renderWar(war) {
     peace.append(document.createTextNode(`The score covers: ${names.join(", ")}.`));
     card.append(peace);
   }
-  card.append(el("h3", "", "What to do"));
+  const grid = el("div", "war-grid");
+  const left = el("div", "war-column");
+  const right = el("div", "war-column");
+  left.append(el("h3", "", "What to do"));
   const advice = el("ol");
   for (const line of war.advice) advice.append(el("li", "", line));
-  card.append(advice);
-  card.append(el("h3", "", "Forces"));
-  card.append(forcesTable("Your side", war.ours, war.totals.ours));
-  card.append(forcesTable("Their side", war.theirs, war.totals.theirs));
-  const rated = [...war.ours, ...war.theirs].filter((f) => f.quality);
-  if (rated.length) {
-    card.append(el("h3", "", "Quality"));
-    const table = el("table", "war-table");
-    const head = el("tr");
-    for (const label of ["Country", "Disc.", "Morale", "Tactics", "Siege", "Trad.", "Strength"]) {
-      head.append(el("th", "", label));
-    }
-    table.append(head);
-    for (const f of rated) {
-      const q = f.quality;
-      const tr = el("tr", war.ours.includes(f) ? "ours" : "theirs");
-      tr.append(el("td", "", f.name));
-      tr.append(el("td", "", `${Math.round(q.discipline * 100)}%`));
-      tr.append(el("td", "", q.morale.toFixed(2)));
-      tr.append(el("td", "", q.tactics.toFixed(2)));
-      tr.append(el("td", "", `${q.siege >= 0 ? "+" : ""}${Math.round(q.siege * 100)}%`));
-      tr.append(el("td", "", String(q.tradition)));
-      tr.append(el("td", "", q.strength.toFixed(2)));
-      table.append(tr);
-    }
-    card.append(table);
-    card.append(el("p", "quiet", "Strength: what a regiment is worth (discipline × morale × damage × unit power × best general)."));
-  }
+  left.append(advice);
   if (war.sieges.length) {
-    card.append(el("h3", "", "Sieges, in order"));
+    left.append(el("h3", "", "Sieges, in order"));
     const table = el("table", "war-table");
     const head = el("tr");
     for (const label of ["Province", "Why", "Closest army"]) {
@@ -497,8 +566,14 @@ function renderWar(war) {
       tr.append(el("td", "", s.closest || "–"));
       table.append(tr);
     }
-    card.append(table);
+    left.append(table);
   }
+  right.append(el("h3", "", "Your side against theirs"));
+  right.append(sideComparison(war.totals));
+  right.append(el("h3", "", "Countries (click a column to sort)"));
+  right.append(countriesTable(war, draw));
+  grid.append(right, left);
+  card.append(grid);
   return card;
 }
 
@@ -553,6 +628,46 @@ function renderStep(step, number) {
   return item;
 }
 
+// An empty roadmap: one button asks Claude Desktop for it, then the tab fills in (D-110).
+let roadmapWaiting = false;
+let roadmapTimer = null;
+
+function roadmapAsk() {
+  const box = el("div", "roadmap-ask");
+  if (roadmapWaiting) {
+    box.append(el("p", "", "Claude is drawing up the roadmap… it shows here as soon as it is saved."));
+    return box;
+  }
+  box.append(el("p", "quiet", "No roadmap yet. Claude plans the steps from your goals, the missions, the formable nations and where to expand; they show here, measured on every save."));
+  const button = el("button", "primary-button", "Draw up a roadmap");
+  button.type = "button";
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    const result = await window.pywebview.api.ask_claude("roadmap");
+    if (!result.ok) {
+      status(result.error, "negative");
+      button.disabled = false;
+      return;
+    }
+    roadmapWaiting = true;
+    clearInterval(roadmapTimer);
+    // Poll until Claude saves it (a few minutes at most).
+    let tries = 0;
+    roadmapTimer = setInterval(() => {
+      tries += 1;
+      if (!roadmapWaiting || tries > 100) {
+        clearInterval(roadmapTimer);
+        roadmapWaiting = false;
+      }
+      if (currentTab === "roadmap") loadRoadmap();
+    }, 3000);
+    loadRoadmap();
+  });
+  box.append(button);
+  box.append(el("p", "quiet", "The request appears in Claude Desktop as if you had typed it."));
+  return box;
+}
+
 async function loadRoadmap() {
   $("roadmap-loading").hidden = false;
   try {
@@ -566,9 +681,10 @@ async function loadRoadmap() {
     body.replaceChildren();
     const roadmap = result.roadmap;
     if (!roadmap) {
-      body.append(el("p", "quiet", "No roadmap yet. Ask Claude: “Draw up a roadmap for this campaign”: it plans the steps from your goals, the missions, the formable nations and where to expand, and they show here, measured on every save."));
+      body.append(roadmapAsk());
       return;
     }
+    roadmapWaiting = false;
     if (roadmap.summary) body.append(el("p", "roadmap-summary", roadmap.summary));
     body.append(el("p", "quiet", `${roadmap.done} of ${roadmap.steps.length} steps done · drawn up on ${roadmap.game_date}`));
     const list = el("ol", "steps");
@@ -676,6 +792,7 @@ $("tab-chat").addEventListener("click", () => showTab("chat"));
 $("tab-charts").addEventListener("click", () => showTab("charts"));
 $("tab-war").addEventListener("click", () => showTab("war"));
 $("tab-roadmap").addEventListener("click", () => showTab("roadmap"));
+$("tab-claude").addEventListener("click", () => showTab("claude"));
 
 function setBusy(busy) {
   $("chat-send").disabled = busy;
@@ -797,9 +914,52 @@ function showDiary(entries) {
   list.scrollTop = list.scrollHeight;
 }
 
+// --- Claude's decisions (D-110) ---------------------------------------------------------
+const KIND_LABEL = {
+  start: "Start", action: "Decision", event: "Event", note: "Reasoning", verified: "Checked",
+  progress: "Progress", roadmap: "Roadmap", resume: "Resumed", stop: "Stop",
+};
+let claudeTabOpened = false;
+
+function claudeEntry(entry) {
+  const item = el("li", `claude-entry kind-${entry.kind}`);
+  const head = el("div", "claude-head");
+  head.append(el("span", "claude-kind", KIND_LABEL[entry.kind] || entry.kind), el("span", "claude-date", entry.date));
+  item.append(head);
+  // An action's line ends with ". Why: …" (the reason Claude gave): shown apart.
+  const [what, why] = entry.text.split(/\.\s+Why:\s+/);
+  item.append(el("p", "claude-what", what));
+  if (why) item.append(el("p", "claude-why", why));
+  if (entry.kind === "verified") item.classList.add(entry.done === "yes" ? "done" : "not-done");
+  return item;
+}
+
+async function loadClaudeLog() {
+  const result = await window.pywebview.api.autonomy_log();
+  if (!result.ok) return;
+  const state = result.state;
+  const list = $("claude-entries");
+  list.replaceChildren();
+  if (!state) {
+    $("claude-summary").textContent = "Claude has not played on its own yet.";
+    return;
+  }
+  const playing = state.running ? "Playing now" : `Stopped: ${state.reason || state.status}`;
+  $("claude-summary").textContent = `${playing}. Goal #${state.goal}: ${state.goal_text} (${state.mode} mode). ${state.summary}.`;
+  for (const entry of [...result.diary].reverse()) list.append(claudeEntry(entry));
+}
+
 function showAutonomy(state) {
   lastAutonomy = state;
   const running = Boolean(state?.running);
+  // The Claude tab while it plays and after, with the run's decisions (D-110).
+  $("tab-claude").hidden = !(running || state?.entries);
+  if (running && !claudeTabOpened) {
+    claudeTabOpened = true;
+    showTab("claude");
+  } else if (!$("tab-claude").hidden && currentTab === "claude") {
+    loadClaudeLog();
+  }
   const report = Boolean(state && !running && state.entries && closedReport() !== String(state.updated));
   document.body.classList.toggle("autonomous", running);
   const box = $("autonomy");

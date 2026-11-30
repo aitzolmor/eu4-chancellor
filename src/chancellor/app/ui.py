@@ -109,6 +109,7 @@ class PanelApi:
         self._autonomy_file: Path | None = None  # set by run_panel (D-070)
         self._notify: Callable[[str, str], Any] | None = None  # Windows notifications (D-106)
         self._seen_watches: set[int] | None = None  # fired before the app started: no toast
+        self._language: str | None = None  # the game's language, for the panel's requests
 
     def status(self) -> dict[str, Any]:
         """The current campaign's key facts, or an error message for the page.
@@ -482,6 +483,25 @@ class PanelApi:
         except (DockError, OSError):
             return
 
+    def ask_claude(self, kind: str) -> dict[str, Any]:
+        """Send Claude Desktop one of the panel's requests (D-110): ``roadmap`` for now.
+
+        The message appears in Claude Desktop as if the player typed it: Claude Desktop
+        takes no message from other programs, and only the paid API could answer unseen.
+
+        Returns:
+            ``{"ok": True}`` or ``{"ok": False, "error": "<message>"}``.
+        """
+        prompt = PANEL_PROMPTS.get(kind)
+        if prompt is None:
+            return {"ok": False, "error": f"Unknown request {kind!r}."}
+        language = self._language or "the game's language"
+        try:
+            self._get_docker().send_to_chat(prompt.format(language=language))
+        except (DockError, OSError) as exc:
+            return {"ok": False, "error": str(exc)}
+        return {"ok": True}
+
     def chat_mode(self) -> dict[str, Any]:
         """The chat mode in use and the API budget, for the menu and the header badge.
 
@@ -532,6 +552,19 @@ class PanelApi:
         """
         state = load_autonomy(self._autonomy_file) if self._autonomy_file else None
         return {"ok": True, "autonomy": _autonomy_detail(state)}
+
+    def autonomy_log(self) -> dict[str, Any]:
+        """The whole diary of the autonomous run, for the Claude tab (D-110).
+
+        Returns:
+            ``{"ok": True, "state": {...} | None, "diary": [{date, kind, text, ...}]}``.
+        """
+        state = load_autonomy(self._autonomy_file) if self._autonomy_file else None
+        diary = [
+            {k: str(v) for k, v in entry.items() if k in DIARY_FIELDS}
+            for entry in (state.diary if state else [])
+        ]
+        return {"ok": True, "state": _autonomy_detail(state), "diary": diary}
 
     def stop_autonomy(self) -> dict[str, Any]:
         """The player's *Stop*: Claude reads it before its next action and stops.
@@ -630,6 +663,7 @@ def run_panel(settings: Settings, load: Callable[[Path], Campaign]) -> None:
     api._side = load_overlay_side() or "right"
     api._chat = ApiChat(settings, api._provider.toolbox)
     api._notify = notify if settings.notifications else None
+    api._language = settings.language
     panel = webview.create_window(
         WINDOW_TITLE,
         url=str(WEB_DIR / "index.html"),
@@ -714,6 +748,21 @@ def _on_closing(api: PanelApi) -> bool:
 
 
 LAYOUT_CHANGED_SCRIPT = "window.dispatchEvent(new CustomEvent('layout-changed'))"
+
+
+DIARY_FIELDS = ("date", "kind", "text", "action", "done", "progress", "step", "choice")
+
+
+# What the panel's buttons ask Claude Desktop (D-110).
+PANEL_PROMPTS = {
+    "roadmap": (
+        "Draw up a roadmap for this campaign with set_roadmap: read my goals "
+        "(get_player_context), the missions (get_missions), the formable nations "
+        "(get_decisions) and where to expand (get_expansion_targets), then save 3 to 8 "
+        "steps in order, each with why, the year to reach it by and how it is measured. "
+        "It shows in the panel's Roadmap tab. Reply briefly, in {language}."
+    ),
+}
 
 
 def _autonomy_detail(state: Autonomy | None) -> dict[str, Any] | None:

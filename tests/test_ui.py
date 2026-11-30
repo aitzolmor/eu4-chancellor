@@ -429,3 +429,35 @@ def test_the_panel_docks_by_itself_once_claude_desktop_is_there(monkeypatch):
 
 def test_the_page_follows_a_dock_at_start():
     assert 'addEventListener("layout-changed"' in (WEB_DIR / "panel.js").read_text("utf-8")
+
+
+def test_the_roadmap_button_asks_claude_desktop_in_the_games_language():
+    sent = []
+    api = PanelApi(_Provider())
+    api._language = "spanish"
+    api._docker = type("D", (), {"send_to_chat": lambda self, text: sent.append(text)})()
+    assert api.ask_claude("roadmap") == {"ok": True}
+    assert "set_roadmap" in sent[0] and sent[0].endswith("in spanish.")
+    assert api.ask_claude("poem")["ok"] is False
+
+
+def test_the_claude_tab_gets_the_whole_diary(tmp_path: Path):
+    from chancellor.context.autonomy import note, save, start
+
+    path = tmp_path / "autonomy.json"
+    state = start(2, "Save 300 ducats", "prudent", "1567.9.3", None)
+    for day in range(1, 12):
+        note(state, f"1567.10.{day}", "action", f"Action {day}. Why: reason {day}", action=str(day))
+    save(path, state)
+    api = PanelApi(_Provider())
+    api._autonomy_file = path
+    result = api.autonomy_log()
+    assert result["ok"] and result["state"]["goal"] == 2
+    assert len(result["diary"]) == 11  # every action, not the banner's last 8
+    assert result["diary"][-1] == {
+        "date": "1567.10.11",
+        "kind": "action",
+        "text": "Action 11. Why: reason 11",
+        "action": "11",
+    }
+    assert 'id="tab-claude"' in (WEB_DIR / "index.html").read_text("utf-8")

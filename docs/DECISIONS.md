@@ -2872,3 +2872,29 @@ On the 1535 evaluation, Spain and the Mamluks are too far from Poland to come an
 is only possible, and Widin costs 31 to core (a permanent claim and the +5%); the
 expected values changed accordingly. The cache format is 14.
 
+## D-110 — A wider panel: the War tab without scrolling, a Claude tab, a roadmap button
+
+**Date:** 2026-11-30 · **Status:** Accepted
+
+From the user's first autonomous session with the new tools (every action of the test
+block worked; Claude only missed that the mercenary list scrolls, so the steps say so):
+
+- **60/40**: docked, the panel takes 60% of the second screen and Claude Desktop 40%
+  (a third before); on one screen the panel is the top 60% of the overlay column.
+- **War tab** for that width, no scroll bar at 1150×1000: your side against theirs as
+  split bars (regiments by kind, men, ships, discipline and morale weighted by
+  regiments, and the force: regiments × strength, what the war check compares; the
+  `war_room` totals carry them), then one table of every country at war, both sides
+  marked by colour, sortable by any column (first 14 rows, or all), beside what to do
+  and the sieges.
+- **Claude tab**: shows while the autonomous mode runs and after a run, and opens once
+  when a run starts. It reads the whole diary (`PanelApi.autonomy_log`; the banner keeps
+  the last 8): decisions with the reason Claude gave set apart (an action's "Why:"),
+  events and the choices noted, checks, roadmap steps, newest first.
+- **Roadmap button**: an empty Roadmap tab offers «Draw up a roadmap». Claude Desktop
+  takes no message from other programs and only the paid API could answer unseen (an
+  opt-in the user keeps off), so `Docker.send_to_chat` does what the player would: the
+  request goes on the clipboard, Claude Desktop comes forward and Ctrl+V and Enter send
+  it; the tab says Claude is at it and polls until the roadmap is saved. The request is
+  in English and asks for a reply in the game's language.
+

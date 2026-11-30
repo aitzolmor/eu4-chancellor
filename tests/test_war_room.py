@@ -47,6 +47,8 @@ def test_the_war_room_has_the_score_peace_advice_forces_and_sieges(tmp_path: Pat
     assert [f["name"] for f in room["ours"]] == ["Austria"]
     assert [f["name"] for f in room["theirs"]] == ["Polonia", "Lituania"]
     assert room["totals"]["theirs"]["regiments"] == 2
+    # Without the game files no quality: the force counts each regiment as 1 (D-110).
+    assert room["totals"]["ours"]["force"] == 3.0 and room["totals"]["ours"]["discipline"] is None
     assert [s["name"] for s in room["sieges"]] == ["Barlad", "Poznan", "Krakow", "Viazma"]
     assert room["sieges"][3]["harsh_winter"] and room["sieges"][1]["garrison"] == 2000
     assert (room["held_by_us"], room["held_by_them"]) == (1, 1)

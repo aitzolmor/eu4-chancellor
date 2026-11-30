@@ -351,7 +351,9 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
   march; recruits; the enemy's at war), and the actions recruit_regiment,
   hire_mercenaries and move_army, with a guardrail for marching on enemy armies
 - [x] Check in game: an army's `path` while it marches (2026-11-24: as assumed)
-- [ ] Check in game: the mercenary steps
+- [x] Check in game: the mercenary steps (2026-11-30): it worked, but Claude first
+  offered only the three companies in view; the list scrolls to about ten. The steps now
+  say to scroll it
 - [x] Events (D-072): `get_event` finds the window's event by its title and reads out
   each option (hidden effects, events fired next, costs, red lines, the AI's weight),
   with the mode's verdict while autonomy runs
@@ -477,6 +479,31 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
   one); check on the Desktop
 
 ## Ideas / later
+
+### Idea: the panel in several languages (2026-11-30, the user's)
+
+- [ ] Let the player choose the panel's language: English, French or Spanish. The
+  panel's own texts (tabs, headings, buttons, notes) would come from one table per
+  language; names from the game already follow the game's language. Not scheduled yet.
+
+### Ideas from the first autonomous session with the new tools (2026-11-30, the user's)
+
+Every action of block 2 worked in the game (privilege, merchant, the fort refused at
+war, mercenaries after scrolling their list). Ideas from watching it play:
+
+- [x] **No scrolling in the panel**: the War tab is worth reading but needs the scroll
+  bar. Docked, give the panel 60% of the second screen and Claude Desktop 40% (it was
+  the other way round), and use the room.
+- [x] **War tab**: tables sortable by any column (the countries with most or least
+  discipline...), and a side-by-side comparison of the player's side against the
+  enemy's (regiments by kind, ships, manpower, quality, regiments times strength).
+- [x] **A tab for the autonomous mode** while it runs: Claude's decisions and the
+  reasons it gave (actions, event choices, notes), as they happen.
+- [x] **Roadmap button**: an empty Roadmap tab offers «Draw up a roadmap»; pressing it
+  asks Claude Desktop for one and the tab fills in by itself. Unseen if possible;
+  otherwise like the early quick questions (the prompt pasted into Claude Desktop).
+  Built (D-110): it cannot be unseen (Claude Desktop takes no message from other
+  programs; only the paid API could answer unseen), so the button pastes and sends it.
 
 ### Idea: a war room and a roadmap tab for the panel (2026-11-27, the user's)
 

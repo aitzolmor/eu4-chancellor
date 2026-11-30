@@ -124,15 +124,35 @@ def war_room(
     }
 
 
-def _total(side: list[dict[str, Any]]) -> dict[str, int]:
+def _total(side: list[dict[str, Any]]) -> dict[str, Any]:
+    """A side's sums, and its quality weighted by each country's regiments (D-110).
+
+    ``force`` is regiments times strength, what the war check compares; discipline,
+    morale and strength are the side's averages per regiment. Countries without a
+    quality count at strength 1 for the force and are left out of the averages.
+    """
     keys = (*CATEGORIES, "regiments", "men", "fleet")
-    return {k: sum(int(f[k]) for f in side) for k in keys}
+    found: dict[str, Any] = {k: sum(int(f[k]) for f in side) for k in keys}
+    rated = [f for f in side if f.get("quality") and f["regiments"]]
+    weight = sum(f["regiments"] for f in rated)
+    for stat in ("discipline", "morale", "strength"):
+        found[stat] = (
+            round(sum(f["quality"][stat] * f["regiments"] for f in rated) / weight, 3)
+            if weight
+            else None
+        )
+    found["force"] = round(
+        sum(f["regiments"] * (f["quality"]["strength"] if f.get("quality") else 1.0) for f in side),
+        1,
+    )
+    return found
 
 
 def _with_quality(entry: dict[str, Any], qualities: dict[str, Any] | None) -> dict[str, Any]:
     """A country's forces with its quality: discipline, morale, tactics, siege, strength."""
     quality = (qualities or {}).get(entry["tag"])
     if quality is not None:
+        entry["force"] = round(entry["regiments"] * quality.strength, 1)
         entry["quality"] = {
             "discipline": round(quality.discipline, 3),
             "morale": round(quality.morale, 2),

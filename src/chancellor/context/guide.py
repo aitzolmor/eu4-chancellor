@@ -174,7 +174,10 @@ def steps(
         if kind == "recruit_regiment" and unit in ("infantry", "cavalry", "artillery"):
             last = f"click {ui(campaign, unit)}"
         else:
-            last = f"open its {ui(campaign, 'mercenaries')} list and hire a company you can afford"
+            last = (
+                f"open its {ui(campaign, 'mercenaries')} list, scroll it to the end (it holds "
+                "more companies than it shows at first) and hire one you can afford"
+            )
         return [
             f"click {place} on the map (or find it with the map's search)",
             f"in the province window, click {ui(campaign, 'recruit')}",

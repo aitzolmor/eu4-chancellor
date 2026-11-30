@@ -73,6 +73,7 @@
   <nav id="tabs" class="tabs" role="tablist">
     <button id="tab-campaign" type="button" role="tab" aria-selected="true" aria-controls="content">Campaign</button>
     <button id="tab-roadmap" type="button" role="tab" aria-selected="false" aria-controls="roadmap">Roadmap</button>
+    <button id="tab-claude" type="button" role="tab" aria-selected="false" aria-controls="claude" hidden>Claude</button>
     <button id="tab-war" type="button" role="tab" aria-selected="false" aria-controls="war" hidden>War</button>
     <button id="tab-charts" type="button" role="tab" aria-selected="false" aria-controls="charts">Charts</button>
     <button id="tab-chat" type="button" role="tab" aria-selected="false" aria-controls="chat" hidden>Chat</button>
@@ -112,6 +113,12 @@
   <section id="roadmap" class="roadmap" role="tabpanel" aria-labelledby="tab-roadmap" hidden>
     <p id="roadmap-loading" class="quiet">Reading the roadmap…</p>
     <div id="roadmap-body"></div>
+  </section>
+
+  <!-- Claude's decisions while it plays (D-110): the whole diary of the run. -->
+  <section id="claude" class="claude-log" role="tabpanel" aria-labelledby="tab-claude" hidden>
+    <p id="claude-summary" class="quiet"></p>
+    <ol id="claude-entries" class="claude-entries"></ol>
   </section>
 
   <!-- The war room (D-091): shown only while the country is at war. -->

@@ -39,10 +39,13 @@ from chancellor.app.layout import Docker, DockError, enable_dpi_awareness
 from chancellor.app.mcp_server import CampaignProvider
 from chancellor.app.notify import notify
 from chancellor.app.state import (
+    PANEL_LANGUAGES,
     load_icon_place,
     load_overlay_side,
+    load_panel_language,
     save_icon_place,
     save_overlay_side,
+    save_panel_language,
 )
 from chancellor.config import Settings
 from chancellor.context.alerts import campaign_alerts
@@ -51,6 +54,7 @@ from chancellor.context.autonomy import load as load_autonomy
 from chancellor.context.campaign import Campaign, CountryLookupError
 from chancellor.context.status import campaign_status
 from chancellor.game.imperial_reforms import ImperialReformLibrary
+from chancellor.game.localisation import detect_language
 from chancellor.player.charts import read_request, request_path
 from chancellor.player.context import context_path
 from chancellor.save.loader import find_current_save
@@ -64,10 +68,12 @@ WINDOW_SIZE = (440, 860)
 MIN_SIZE = (320, 300)  # small enough for the overlay's top 40% on a 1400 px screen
 ICON_SIZE = 64
 SIDES = ("left", "right")  # where the overlay can open on one screen
+# The game's localisation languages the panel speaks too (D-111); others get English.
+GAME_LANGUAGES = {"spanish": "es", "french": "fr", "english": "en"}
 SCREEN_CHECK_SECONDS = 2.0  # how often the app looks for screens appearing or dropping
 PDX_TOOLS_URL = "https://pdx.tools/"
 CHART_CHECK_SECONDS = 1.0  # how often the app looks for a show_chart request (D-068)
-BACKGROUND = "#0f1726"  # matches the page, so the window does not flash white
+BACKGROUND = "#323437"  # matches the page, so the window does not flash white
 
 
 class PanelApi:
@@ -370,6 +376,29 @@ class PanelApi:
                 return {"ok": False, "error": str(exc)}
         return {"ok": True, "side": side}
 
+    def panel_language(self) -> dict[str, Any]:
+        """The language of the panel's own words (D-111).
+
+        The player's choice when saved, otherwise the game's language when the panel has
+        it (French or Spanish), otherwise English.
+
+        Returns:
+            ``{"ok": True, "language": "en" | "fr" | "es"}``.
+        """
+        chosen = load_panel_language() or GAME_LANGUAGES.get(self._language or "", "en")
+        return {"ok": True, "language": chosen}
+
+    def set_panel_language(self, code: str) -> dict[str, Any]:
+        """Choose the language of the panel's own words, and remember it.
+
+        Returns:
+            ``{"ok": True, "language": code}`` or ``{"ok": False, "error": "<message>"}``.
+        """
+        if code not in PANEL_LANGUAGES:
+            return {"ok": False, "error": f"Unknown language '{code}'."}
+        save_panel_language(code)
+        return {"ok": True, "language": code}
+
     def quit(self) -> dict[str, Any]:
         """Close the app (the floating icon's "Close Chancellor" menu).
 
@@ -663,7 +692,9 @@ def run_panel(settings: Settings, load: Callable[[Path], Campaign]) -> None:
     api._side = load_overlay_side() or "right"
     api._chat = ApiChat(settings, api._provider.toolbox)
     api._notify = notify if settings.notifications else None
-    api._language = settings.language
+    api._language = settings.language or (
+        detect_language(settings.save_dir.parent) if settings.save_dir else None
+    )
     panel = webview.create_window(
         WINDOW_TITLE,
         url=str(WEB_DIR / "index.html"),

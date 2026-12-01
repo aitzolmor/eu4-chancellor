@@ -1,7 +1,7 @@
 """Small pieces of the desktop app's state kept between sessions.
 
-Where the floating icon was left, the side of the screen the overlay opens on, and the
-running total spent on the API (:mod:`chancellor.app.budget`).
+Where the floating icon was left, the side of the screen the overlay opens on, the
+panel's language and the running total spent on the API (:mod:`chancellor.app.budget`).
 
 Stored as JSON next to the game-data cache, not inside it, so ``chancellor
 clear-cache`` does not forget them. A missing or unreadable file means "nothing saved":
@@ -65,6 +65,20 @@ def load_overlay_side() -> str | None:
 def save_overlay_side(side: str) -> None:
     """Remember the overlay side. Failing to write is not an error."""
     _write("overlay_side", side)
+
+
+PANEL_LANGUAGES = ("en", "fr", "es")
+
+
+def load_panel_language() -> str | None:
+    """The language the player chose for the panel (``en``, ``fr`` or ``es``), if saved."""
+    code = _read().get("panel_language")
+    return code if code in PANEL_LANGUAGES else None
+
+
+def save_panel_language(code: str) -> None:
+    """Remember the panel's language. Failing to write is not an error."""
+    _write("panel_language", code)
 
 
 def load_api_spent() -> float:

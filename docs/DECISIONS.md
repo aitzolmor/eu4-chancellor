@@ -2898,3 +2898,26 @@ block worked; Claude only missed that the mercenary list scrolls, so the steps s
   it; the tab says Claude is at it and polls until the roadmap is saved. The request is
   in English and asks for a reply in the game's language.
 
+## D-111 — The panel in English, French and Spanish, with the user's palette
+
+**Date:** 2026-12-01 · **Status:** Accepted
+
+- **Languages**: `web/i18n.js` holds the panel's own words as tables keyed by the
+  English text, with `{name}` placeholders; `t()` falls back to English for a missing
+  entry. `index.html` marks its fixed texts with `data-i18n`, `data-i18n-title` and
+  `data-i18n-placeholder`, and the page keeps the English on first use, so switching
+  back and forth needs no reload: the menu's *Language* row redraws what is on screen.
+  `PanelApi.panel_language` gives the saved choice (`app/state.py`), else the game's
+  language when it is French or Spanish, else English; `set_panel_language` saves it.
+  A test checks that every `t("…")` text has a French entry and that French and Spanish
+  cover the same texts.
+- **Not translated yet**: what Python writes (advice, alerts, the war plan's reasons,
+  the diary). Translating it means localising every module's sentences; the chat with
+  Claude already answers in the player's language, which covers most of the reading.
+- **Palette** (the user's): background `#323437`, main `#e2b714`, sub `#646669`, text
+  `#d1d0c5`, sub alt `#2c2e31`, error `#ca4754`, extra error `#7e2a33`, as CSS tokens.
+  Steps between them keep text at 4.5:1: secondary `#a3a198`, muted `#8a8c8f`, and the
+  error lightened to `#e8828b` for text (the error itself is 2.7:1 on the background,
+  fine for bars, dots and borders, not for words). The autonomous mode takes the error
+  hue, as the palette has no other; the charts draw the player in the main yellow, then
+  blue and green lightened to 4.5:1. The floating icon and the window background follow.

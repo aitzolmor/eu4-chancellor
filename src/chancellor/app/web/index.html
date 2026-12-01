@@ -9,47 +9,55 @@
 <body>
   <header class="header">
     <div class="identity">
-      <h1 id="country" class="country">Chancellor</h1>
-      <p id="meta" class="meta">Reading your save…</p>
-      <p id="api-badge" class="api-badge" title="The API chat is on: each question is billed" hidden></p>
+      <h1 id="country" class="country" data-i18n>Chancellor</h1>
+      <p id="meta" class="meta" data-i18n>Reading your save…</p>
+      <p id="api-badge" class="api-badge" data-i18n-title title="The API chat is on: each question is billed" hidden></p>
     </div>
     <div class="header-actions">
-      <button id="refresh" class="icon-button" type="button" aria-label="Read the save again" title="Read the save again">
+      <button id="refresh" class="icon-button" type="button" data-i18n-title aria-label="Read the save again" title="Read the save again">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>
       </button>
-      <button id="menu-button" class="icon-button" type="button" aria-label="More options" title="More options" aria-haspopup="true" aria-expanded="false" aria-controls="menu">
+      <button id="menu-button" class="icon-button" type="button" data-i18n-title aria-label="More options" title="More options" aria-haspopup="true" aria-expanded="false" aria-controls="menu">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>
       </button>
     </div>
     <!-- Actions used now and then, out of the way while playing. -->
     <div id="menu" class="menu" hidden>
-      <button id="dock" class="menu-item" type="button">Dock beside the game</button>
-      <button id="undock" class="menu-item" type="button" hidden>Undock</button>
-      <button id="close-overlay" class="menu-item" type="button" hidden>Back to the game <kbd>Esc</kbd></button>
-      <button id="pdx-tools" class="menu-item" type="button" title="Opens pdx.tools in your browser and shows the latest save in Explorer, to drop it there">Open in PDX Tools</button>
+      <button id="dock" class="menu-item" type="button" data-i18n>Dock beside the game</button>
+      <button id="undock" class="menu-item" type="button" data-i18n hidden>Undock</button>
+      <button id="close-overlay" class="menu-item" type="button" data-i18n hidden>Back to the game <kbd>Esc</kbd></button>
+      <button id="pdx-tools" class="menu-item" type="button" data-i18n data-i18n-title title="Opens pdx.tools in your browser and shows the latest save in Explorer, to drop it there">Open in PDX Tools</button>
       <div id="side-row" class="menu-group" hidden>
-        <span id="side-label" class="menu-label">Open the panel on the</span>
+        <span id="side-label" class="menu-label" data-i18n>Open the panel on the</span>
         <div class="segmented" role="group" aria-labelledby="side-label">
-          <button id="side-left" type="button" aria-pressed="false">◀ Left</button>
-          <button id="side-right" type="button" aria-pressed="true">Right ▶</button>
+          <button id="side-left" type="button" aria-pressed="false" data-i18n>◀ Left</button>
+          <button id="side-right" type="button" aria-pressed="true" data-i18n>Right ▶</button>
         </div>
       </div>
       <div id="chat-row" class="menu-group">
-        <span id="chat-label" class="menu-label">Chat in</span>
+        <span id="chat-label" class="menu-label" data-i18n>Chat in</span>
         <div class="segmented" role="group" aria-labelledby="chat-label">
           <button id="chat-desktop" type="button" aria-pressed="true">Claude Desktop</button>
           <button id="chat-api" type="button" aria-pressed="false">API</button>
         </div>
       </div>
+      <div id="language-row" class="menu-group">
+        <span id="language-label" class="menu-label" data-i18n>Language</span>
+        <div id="language-choice" class="segmented" role="group" aria-labelledby="language-label">
+          <button type="button" data-language="en" aria-pressed="true">English</button>
+          <button type="button" data-language="fr" aria-pressed="false">Français</button>
+          <button type="button" data-language="es" aria-pressed="false">Español</button>
+        </div>
+      </div>
       <div id="api-confirm" class="menu-confirm" hidden>
         <p id="api-confirm-text"></p>
         <div class="confirm-row">
-          <button id="api-confirm-yes" type="button" class="primary">Turn on</button>
-          <button id="api-confirm-no" type="button">Cancel</button>
+          <button id="api-confirm-yes" type="button" class="primary" data-i18n>Turn on</button>
+          <button id="api-confirm-no" type="button" data-i18n>Cancel</button>
         </div>
       </div>
       <p id="menu-hotkey" class="menu-hint" hidden></p>
-      <p id="chat-hint" class="menu-hint">The chat runs in Claude Desktop and reads the same save.</p>
+      <p id="chat-hint" class="menu-hint" data-i18n>The chat runs in Claude Desktop and reads the same save.</p>
     </div>
   </header>
 
@@ -58,11 +66,11 @@
   <div id="autonomy" class="autonomy" role="status" hidden>
     <div class="autonomy-row">
       <div class="autonomy-text">
-        <strong id="autonomy-title">Claude is playing</strong>
+        <strong id="autonomy-title" data-i18n>Claude is playing</strong>
         <span id="autonomy-goal"></span>
       </div>
-      <button id="autonomy-stop" type="button" class="autonomy-stop">Stop</button>
-      <button id="autonomy-close" type="button" class="autonomy-close" hidden>Close</button>
+      <button id="autonomy-stop" type="button" class="autonomy-stop" data-i18n>Stop</button>
+      <button id="autonomy-close" type="button" class="autonomy-close" data-i18n hidden>Close</button>
     </div>
     <ol id="autonomy-diary" class="autonomy-diary"></ol>
   </div>
@@ -71,39 +79,39 @@
 
   <!-- Only while the API chat is on: the campaign view or the chat. -->
   <nav id="tabs" class="tabs" role="tablist">
-    <button id="tab-campaign" type="button" role="tab" aria-selected="true" aria-controls="content">Campaign</button>
-    <button id="tab-roadmap" type="button" role="tab" aria-selected="false" aria-controls="roadmap">Roadmap</button>
-    <button id="tab-claude" type="button" role="tab" aria-selected="false" aria-controls="claude" hidden>Claude</button>
-    <button id="tab-war" type="button" role="tab" aria-selected="false" aria-controls="war" hidden>War</button>
-    <button id="tab-charts" type="button" role="tab" aria-selected="false" aria-controls="charts">Charts</button>
-    <button id="tab-chat" type="button" role="tab" aria-selected="false" aria-controls="chat" hidden>Chat</button>
+    <button id="tab-campaign" type="button" role="tab" aria-selected="true" aria-controls="content" data-i18n>Campaign</button>
+    <button id="tab-roadmap" type="button" role="tab" aria-selected="false" aria-controls="roadmap" data-i18n>Roadmap</button>
+    <button id="tab-claude" type="button" role="tab" aria-selected="false" aria-controls="claude" data-i18n hidden>Claude</button>
+    <button id="tab-war" type="button" role="tab" aria-selected="false" aria-controls="war" data-i18n hidden>War</button>
+    <button id="tab-charts" type="button" role="tab" aria-selected="false" aria-controls="charts" data-i18n>Charts</button>
+    <button id="tab-chat" type="button" role="tab" aria-selected="false" aria-controls="chat" data-i18n hidden>Chat</button>
   </nav>
 
   <main id="content" aria-live="polite">
     <section id="loading" class="state">
       <div class="spinner" aria-hidden="true"></div>
-      <p>Reading your save…</p>
+      <p data-i18n>Reading your save…</p>
     </section>
 
     <section id="error" class="state error" hidden>
       <p id="error-text"></p>
-      <button id="retry" type="button">Try again</button>
+      <button id="retry" type="button" data-i18n>Try again</button>
     </section>
 
     <section id="alerts-section" class="alerts" hidden>
-      <h2 class="section-title">Needs attention</h2>
-      <p id="alerts-loading" class="quiet">Checking…</p>
+      <h2 class="section-title" data-i18n>Needs attention</h2>
+      <p id="alerts-loading" class="quiet" data-i18n>Checking…</p>
       <ul id="alerts" class="alert-list"></ul>
     </section>
 
     <section id="plan-section" class="plan" hidden>
-      <h2 class="section-title">Your plan</h2>
-      <p id="plan-empty" class="quiet">Tell Claude your goals, what you rule out, or what to warn you about; they show here.</p>
+      <h2 class="section-title" data-i18n>Your plan</h2>
+      <p id="plan-empty" class="quiet" data-i18n>Tell Claude your goals, what you rule out, or what to warn you about; they show here.</p>
       <ul id="plan" class="plan-list"></ul>
     </section>
 
     <section id="since-section" class="since" hidden>
-      <h2 id="since-title" class="section-title">Since your last save</h2>
+      <h2 id="since-title" class="section-title" data-i18n>Since your last save</h2>
       <ul id="since" class="since-list"></ul>
     </section>
 
@@ -111,7 +119,7 @@
 
   <!-- The campaign's roadmap (D-094): the steps Claude drew up, measured on every save. -->
   <section id="roadmap" class="roadmap" role="tabpanel" aria-labelledby="tab-roadmap" hidden>
-    <p id="roadmap-loading" class="quiet">Reading the roadmap…</p>
+    <p id="roadmap-loading" class="quiet" data-i18n>Reading the roadmap…</p>
     <div id="roadmap-body"></div>
   </section>
 
@@ -123,22 +131,22 @@
 
   <!-- The war room (D-091): shown only while the country is at war. -->
   <section id="war" class="war" role="tabpanel" aria-labelledby="tab-war" hidden>
-    <p id="war-loading" class="quiet">Reading the war…</p>
+    <p id="war-loading" class="quiet" data-i18n>Reading the war…</p>
     <div id="war-body"></div>
   </section>
 
   <section id="charts" class="charts" role="tabpanel" aria-labelledby="tab-charts" hidden>
-    <p id="charts-loading" class="quiet">Reading the campaign journal…</p>
+    <p id="charts-loading" class="quiet" data-i18n>Reading the campaign journal…</p>
     <div id="charts-body"></div>
   </section>
 
   <section id="chat" class="chat" role="tabpanel" aria-labelledby="tab-chat" hidden>
     <div id="chat-log" class="chat-log" aria-live="polite">
-      <p id="chat-empty" class="quiet">Ask anything about your campaign. Each question is billed to your API key.</p>
+      <p id="chat-empty" class="quiet" data-i18n>Ask anything about your campaign. Each question is billed to your API key.</p>
     </div>
     <form id="chat-form" class="chat-form">
-      <textarea id="chat-input" rows="2" placeholder="Ask the Chancellor…" aria-label="Your question"></textarea>
-      <button id="chat-send" type="submit" class="primary">Send</button>
+      <textarea id="chat-input" rows="2" data-i18n-placeholder data-i18n-title placeholder="Ask the Chancellor…" aria-label="Your question"></textarea>
+      <button id="chat-send" type="submit" class="primary" data-i18n>Send</button>
     </form>
   </section>
 

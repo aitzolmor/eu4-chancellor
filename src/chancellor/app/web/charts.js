@@ -6,6 +6,8 @@
 // a crosshair and tooltip on hover, and a table of the same numbers for every chart.
 // Colours go in a fixed order: the player is always the first, the rivals follow.
 
+import { t } from "./i18n.js";
+
 const SVG = "http://www.w3.org/2000/svg";
 const HEIGHT = 128;
 const PAD = { top: 10, right: 12, bottom: 20, left: 44 };
@@ -57,10 +59,10 @@ function budgetColumns(data) {
   const columns = [];
   for (const [side, suffix] of [["income", "income"], ["expenses", "cost"]]) {
     for (const [name, values] of Object.entries(budget[side] ?? {})) {
-      columns.push({ label: `${name} (${suffix})`, values });
+      columns.push({ label: `${name} (${t(suffix)})`, values });
     }
   }
-  if (budget.one_off) columns.push({ label: "One-off spending", values: budget.one_off });
+  if (budget.one_off) columns.push({ label: t("One-off spending"), values: budget.one_off });
   return columns;
 }
 
@@ -91,18 +93,18 @@ function lineChart(data, title, series, width, id = null) {
   figure.className = "chart";
   if (id) figure.dataset.chart = id;
   const caption = document.createElement("figcaption");
-  caption.textContent = title;
+  caption.textContent = t(title);
   figure.append(caption);
 
   const values = drawn.flatMap((s) => s.values.filter((v) => v !== null && v !== undefined));
   if (values.length < 2) {
     const note = document.createElement("p");
     note.className = "quiet";
-    note.textContent = "Not enough saves recorded yet.";
+    note.textContent = t("Not enough saves recorded yet.");
     figure.append(note);
     return figure;
   }
-  const svg = el("svg", { viewBox: `0 0 ${width} ${HEIGHT}`, role: "img", "aria-label": title });
+  const svg = el("svg", { viewBox: `0 0 ${width} ${HEIGHT}`, role: "img", "aria-label": t(title) });
   figure.append(svg);
 
   const years = data.years;
@@ -216,12 +218,12 @@ function table(data) {
   const details = document.createElement("details");
   details.className = "chart-table";
   const summary = document.createElement("summary");
-  summary.textContent = "Show the numbers as a table";
+  summary.textContent = t("Show the numbers as a table");
   const grid = document.createElement("table");
   const keys = CHARTS.flatMap((c) => c.keys);
   const extra = budgetColumns(data);
   const head = grid.createTHead().insertRow();
-  for (const text of ["Date", ...keys.map((k) => data.labels[k] ?? k), ...extra.map((c) => c.label)]) {
+  for (const text of [t("Date"), ...keys.map((k) => data.labels[k] ?? k), ...extra.map((c) => c.label)]) {
     const cell = document.createElement("th");
     cell.textContent = text;
     head.append(cell);
@@ -257,7 +259,7 @@ function comparePicker(picker, data) {
   row.className = "compare-picker";
   const label = document.createElement("span");
   label.className = "quiet";
-  label.textContent = "Compare with:";
+  label.textContent = t("Compare with:");
   row.append(label);
   if (picker.picked.length) {
     for (const tag of picker.picked) {
@@ -266,27 +268,27 @@ function comparePicker(picker, data) {
       const remove = document.createElement("button");
       remove.type = "button";
       remove.textContent = "×";
-      remove.title = "Remove";
-      remove.setAttribute("aria-label", `Stop comparing with ${data.names[tag] ?? tag}`);
-      remove.addEventListener("click", () => picker.onChange(picker.picked.filter((t) => t !== tag)));
+      remove.title = t("Remove");
+      remove.setAttribute("aria-label", t("Stop comparing with {name}", { name: data.names[tag] ?? tag }));
+      remove.addEventListener("click", () => picker.onChange(picker.picked.filter((picked) => picked !== tag)));
       chip.append(data.names[tag] ?? tag, remove);
       row.append(chip);
     }
     const back = document.createElement("button");
     back.type = "button";
     back.className = "link";
-    back.textContent = "Back to your rivals";
+    back.textContent = t("Back to your rivals");
     back.addEventListener("click", () => picker.onChange([]));
     row.append(back);
   } else {
     const basis = document.createElement("span");
-    basis.textContent = `your ${data.compare_basis}`;
+    basis.textContent = t("your {basis}", { basis: t(data.compare_basis) });
     row.append(basis);
   }
   if (picker.picked.length < 3) {
     const select = document.createElement("select");
-    select.setAttribute("aria-label", "Add a country to compare with");
-    select.append(new Option("Add a country…", ""));
+    select.setAttribute("aria-label", t("Add a country to compare with"));
+    select.append(new Option(t("Add a country…"), ""));
     for (const option of picker.options) {
       if (!picker.picked.includes(option.tag)) select.append(new Option(option.name, option.tag));
     }
@@ -314,37 +316,39 @@ export function renderCharts(container, data, picker = null) {
   if (!data.dates.length) {
     const note = document.createElement("p");
     note.className = "quiet";
-    note.textContent =
+    note.textContent = t(
       "No saves recorded yet. Each save the Chancellor reads is added to the campaign journal; " +
-      "`chancellor journal --backfill` can add older ones.";
+        "`chancellor journal --backfill` can add older ones.",
+    );
     container.append(note);
     return;
   }
   const intro = document.createElement("p");
   intro.className = "quiet";
-  intro.textContent =
-    `${data.dates.length} saves, ${data.dates[0]} to ${data.dates[data.dates.length - 1]}. ` +
-    "Dots on the time axis mark wars, rulers and provinces; hover them.";
+  intro.textContent = t(
+    "{n} saves, {first} to {last}. Dots on the time axis mark wars, rulers and provinces; hover them.",
+    { n: data.dates.length, first: data.dates[0], last: data.dates[data.dates.length - 1] },
+  );
   container.append(intro);
   for (const chart of CHARTS) {
-    const series = chart.keys.map((key) => ({ label: LEGEND[key] ?? key, values: data.series[key] }));
+    const series = chart.keys.map((key) => ({ label: t(LEGEND[key] ?? key), values: data.series[key] }));
     container.append(lineChart(data, chart.title, series, width, chart.id));
   }
 
   const budget = data.budget;
   if (budget && budget.one_off?.some((v) => v !== null && v !== undefined)) {
-    container.append(heading("Where the money comes from and goes"));
+    container.append(heading(t("Where the money comes from and goes")));
     const { income, expenses, oneOff } = BUDGET_CHARTS;
     container.append(lineChart(data, income.title, budgetSeries(budget.income), width, income.id));
     container.append(lineChart(data, expenses.title, budgetSeries(budget.expenses), width, expenses.id));
-    const spent = [{ label: "one-off", values: budget.one_off, bridge: true }];
+    const spent = [{ label: t("one-off"), values: budget.one_off, bridge: true }];
     container.append(lineChart(data, oneOff.title, spent, width, oneOff.id));
   }
 
   const compare = data.compare ?? [];
   if (compare.some(Boolean) || picker) {
     const player = Object.keys(data.names)[0];
-    container.append(heading(`You and the ${data.compare_basis}`));
+    container.append(heading(t("You and the {basis}", { basis: t(data.compare_basis) })));
     if (picker) container.append(comparePicker(picker, data));
     for (const chart of COMPARE_CHARTS) {
       // compare holds colour slots: an empty slot (null) keeps the others' colours put.

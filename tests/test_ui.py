@@ -369,6 +369,40 @@ def test_overlay_side_is_the_players_choice_and_is_remembered():
     assert api.layout_mode()["side"] == "left"
 
 
+def test_the_panel_speaks_the_games_language_until_the_player_picks_one():
+    api = PanelApi(_Provider())
+    assert api.panel_language() == {"ok": True, "language": "en"}
+    api._language = "spanish"
+    assert api.panel_language()["language"] == "es"
+    api._language = "german"  # not translated: English
+    assert api.panel_language()["language"] == "en"
+    assert api.set_panel_language("fr") == {"ok": True, "language": "fr"}
+    assert api.panel_language()["language"] == "fr"  # remembered, over the game's
+    assert api.set_panel_language("de") == {"ok": False, "error": "Unknown language 'de'."}
+
+
+def test_the_translations_cover_the_same_texts():
+    import re
+
+    from chancellor.app.ui import WEB_DIR
+
+    source = (WEB_DIR / "i18n.js").read_text(encoding="utf-8")
+    french, spanish = source.split("const FR = {")[1].split("const ES = {")
+    spanish = spanish.split("const TABLES")[0]
+
+    def keys(table: str) -> set[str]:
+        return set(re.findall(r'^  "((?:[^"\\]|\\.)*)":', table, re.MULTILINE))
+
+    assert keys(french) == keys(spanish) and len(keys(french)) > 150
+    # Every text the panel asks for has a translation.
+    asked = set()
+    for name in ("panel.js", "charts.js"):
+        code = (WEB_DIR / name).read_text(encoding="utf-8")
+        code = re.sub(r'"\s*\+\s*"', "", code)  # "a " + "b" is one text
+        asked |= set(re.findall(r'\bt\(\s*"((?:[^"\\]|\\.)*)"', code))
+    assert asked <= keys(french), asked - keys(french)
+
+
 def test_an_open_overlay_moves_to_the_chosen_side_at_once():
     docker = _SideDocker()
     api = PanelApi(_Provider())

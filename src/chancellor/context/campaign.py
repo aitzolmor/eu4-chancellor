@@ -208,6 +208,25 @@ class Campaign:
                 wars.append(war)
         return wars
 
+    @cached_property
+    def sieges(self) -> dict[int, tuple[int, int]]:
+        """Sieges under way: province → (siege status, breaches), from ``combat``."""
+        found: dict[int, tuple[int, int]] = {}
+        combat = self.gamestate.get("combat")
+        if isinstance(combat, LazyBlock):
+            combat = combat.parse()
+        if not isinstance(combat, dict):
+            return found
+        for siege in get_all(combat, "siege_combat"):
+            if not isinstance(siege, dict) or not isinstance(siege.get("location"), int):
+                continue
+            status, breach = siege.get("siege_status"), siege.get("breach")
+            found[siege["location"]] = (
+                int(status) if isinstance(status, int | float) else 0,
+                int(breach) if isinstance(breach, int | float) else 0,
+            )
+        return found
+
     def wars_of(self, tag: str) -> list[dict[str, Any]]:
         """Ongoing wars in which ``tag`` is an attacker or defender."""
         return [

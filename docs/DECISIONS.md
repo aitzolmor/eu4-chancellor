@@ -3025,3 +3025,30 @@ war, or will call), `has_heir` (is false: the heir died or left), `ruler_age`,
 `ruler_id` (the save's id: watching it moved by one hears of a new ruler without a new
 kind of condition), `loans` and `rebel_provinces`. "Or" between conditions is still to
 come.
+
+## D-118 — Sieges: the general, breaches, blockades and progress so far
+
+**Date:** 2026-12-01 · **Status:** Accepted (completes D-097)
+
+The war plan's siege length left out three things the save holds. The closest army's
+general adds their siege skill to every roll (`siege=` in the leader's record). The
+-2 for a coastal fort is no longer assumed: a province a fleet blockades has
+`blockade=yes`, and an open coast also gets the months a blockade would take, so the
+advice can say "blockade its coast with a fleet: about N months". A siege under way
+starts from its `siege_status` and `breach` in the top-level `combat` block.
+
+Breaches follow the wiki (1.24): a natural roll of 14, less one for each two points of
+artillery bonus and of obsolete-fort bonus, breaches the walls instead of the table's
+result: +1 breach (3 at most), which adds to every later roll, and +2 siege status.
+Assaults and a garrison under half strength (+1) are not counted. On the user's 1567
+save the plan reads eight sieges under way, one at status +4 with a breach.
+
+## D-119 — Watches: one condition is enough when asked
+
+**Date:** 2026-12-01 · **Status:** Accepted (extends D-041)
+
+A watch fired only when all its conditions held, so "tell me when France or Venice goes
+to war" needed two watches. `create_watch` takes `match`: `all` (the default, as
+before) or `any` (`and`/`or` are forgiven). It is stored with the watch, older watches
+read back as `all`, and `get_player_context` lists an `any` watch's conditions after
+"Any of:".

@@ -298,6 +298,21 @@ TEMPLATES: list[tuple[str, str, str]] = [
         "{n} régiments d'artillerie donnent le +5 complet",
     ),
     (
+        "your general's siege skill adds +{n}",
+        "la habilidad de asedio de tu general suma +{n}",
+        "la compétence de siège de votre général ajoute +{n}",
+    ),
+    (
+        "the siege is under way: status +{s}, {b} breaches",
+        "el asedio está en marcha: estado +{s}, {b} brechas",
+        "le siège est en cours : statut +{s}, {b} brèches",
+    ),
+    (
+        "blockade its coast with a fleet: about {m} months",
+        "bloquea su costa con una flota: unos {m} meses",
+        "bloquez sa côte avec une flotte : environ {m} mois",
+    ),
+    (
         "supply limit about {s} regiments, your army {a}: split it or it loses men to attrition",
         "límite de suministros unos {s} regimientos, tu ejército {a}: divídelo o perderá "
         "hombres por desgaste",

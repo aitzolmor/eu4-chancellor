@@ -12,6 +12,7 @@ from chancellor.context.campaign import Campaign
 from chancellor.context.peace import best_deal
 from chancellor.context.tools import Toolbox, ToolInputError
 from chancellor.context.war_plan import (
+    _siege_note,
     artillery_bonus,
     march_days,
     render_war_plan,
@@ -258,3 +259,46 @@ def test_a_deal_weighs_its_aggressive_expansion_and_the_modes_limits(tmp_path: P
     assert [p.name for p in toolbox._peace_deal("POL", ["Vilnius"], "prudent").provinces] == [
         "Vilnius"
     ]  # what the caller asked for stays; the guard then weighs it
+
+
+def test_breaches_the_generals_skill_a_siege_under_way_and_a_blockade():
+    # D-118: a breach comes from a natural roll of 14 (less the breach bonus); progress
+    # so far and a general's siege skill shorten the siege.
+    assert siege_days(4, -2, seed=3, breach_bonus=3) < siege_days(4, -2, seed=3)
+    assert siege_days(2, 0, seed=3, status=8, breaches=2) < siege_days(2, 0, seed=3)
+    leader = "leader={ id=9 type=49 } "
+    general = (
+        'history={ 1530.1.1={ leader={ name="Karl" type=general siege=3 id={ id=9 type=49 } } } } '
+    )
+    campaign, _ = _plan(
+        change='army={ id={ id=1 type=54 } name="Main" '
+        + "=> "
+        + general
+        + "army={ id={ id=1 type=54 } "
+        + leader
+        + 'name="Main" '
+    )
+    world = ProvinceMap(
+        neighbours={133: {1, 2}, 1: {133, 2, 3}, 2: {133, 1, 3, 900}, 3: {1, 2}, 900: {2}},
+        sea={900},
+    )
+    (war,) = war_reports(campaign)
+    poznan = next(
+        s for s in war_plan(campaign, war, province_map=world).sieges if s.name == "Poznan"
+    )
+    assert poznan.general_siege == 3 and poznan.coastal and not poznan.blockaded
+    assert poznan.blockade_days is not None and poznan.blockade_days <= poznan.siege_days
+    assert "your general's siege skill adds +3" in _siege_note(poznan)
+    blockaded, _ = _plan(change="garrison=2000.0 => garrison=2000.0 blockade=yes ")
+    (war,) = war_reports(blockaded)
+    poznan = next(
+        s for s in war_plan(blockaded, war, province_map=world).sieges if s.name == "Poznan"
+    )
+    assert poznan.blockaded and poznan.blockade_days is None
+    under_way, _ = _plan(
+        change="active_war={ => combat={ siege_combat={ location=2 siege_status=6 breach=1 } }\n"
+        "active_war={"
+    )
+    (war,) = war_reports(under_way)
+    poznan = next(s for s in war_plan(under_way, war).sieges if s.name == "Poznan")
+    assert (poznan.status, poznan.breaches) == (6, 1)

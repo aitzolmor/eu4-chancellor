@@ -166,9 +166,11 @@ from chancellor.player.watches import (
     WatchError,
     check,
     describe,
+    fires,
     metric_list,
     show,
     validate_condition,
+    validate_match,
 )
 from chancellor.save.parser import LazyBlock, get_all
 from chancellor.wiki.store import render_hits, search, wiki_path
@@ -429,7 +431,8 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
             'Set a watch when the player asks to be told when something happens ("tell me '
             'when France is weak enough to attack", "when I have 200 ducats", "when the '
             'truce with Naples ends"). Turn their words into conditions on the metrics '
-            "below; all conditions must hold for the watch to fire. It is checked on every "
+            "below; all conditions must hold for the watch to fire, or set `match` to 'any' "
+            "when one is enough ('when France or Venice declares war'). It is checked on every "
             "save, fires once, and shows in the panel and in the planning tools' results; "
             "get_player_context lists watches with their current values, and "
             "update_player_context removes one by its id. Make vague words concrete and tell "
@@ -458,6 +461,11 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                         "required": ["metric", "op", "value"],
                         "additionalProperties": False,
                     },
+                },
+                "match": {
+                    "type": "string",
+                    "enum": ["all", "any"],
+                    "description": "all (default): every condition; any: one is enough.",
                 },
             },
             "required": ["description", "conditions"],
@@ -1028,6 +1036,7 @@ _SCHEMAS: dict[str, dict[str, _Field]] = {
     "create_watch": {
         "description": _Field(str, required=True),
         "conditions": _Field(list, required=True),
+        "match": _Field(str),
     },
     "track_goal": {
         "goal": _Field(int, required=True),
@@ -1672,6 +1681,7 @@ class Toolbox:
             raise ToolInputError("create_watch needs at least one condition")
         try:
             conditions = [validate_condition(item) for item in raw]
+            match = validate_match(args.get("match"))
         except WatchError as exc:
             raise ToolInputError(str(exc)) from exc
         for condition in conditions:  # countries by name or tag, stored as tags
@@ -1682,17 +1692,18 @@ class Toolbox:
         key = self._save_key()
         store = PlayerContextStore(self.context_file)
         try:
-            watch = store.add_watch(key, args["description"], conditions)
+            watch = store.add_watch(key, args["description"], conditions, match)
         except PlayerContextError as exc:
             raise ToolInputError(str(exc)) from exc
         readings = check(self.campaign, watch)
         now = "; ".join(
             f"{describe(r.condition, self.campaign)}: now {show(r.value)}" for r in readings
         )
+        which = "one of the conditions holds" if watch.match == "any" else "all conditions hold"
         state = (
-            "All conditions already hold: it fires with this save."
-            if all(r.met for r in readings)
-            else "It fires on the first save where all conditions hold."
+            f"Already {which}: it fires with this save."
+            if fires(watch, readings)
+            else f"It fires on the first save where {which}."
         )
         return f"Watch #{watch.id} set: {watch.description}. {now}. {state}"
 

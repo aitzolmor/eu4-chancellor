@@ -27,15 +27,18 @@ positions too (D-097), each siege also gets:
 * **The fort against the artillery**: the fort's level (``fort_15th`` 2 … ``fort_18th``
   8, +1 in a capital), the closest army's artillery bonus (one regiment per fort level
   for each +1, up to +5) and the siege's length, simulated from the game's dice: a d14
-  each 30 days plus the siege status, the artillery, the obsolete-fort bonus (+1 per
-  building level the attacker's technology is above it), minus the fort level and 2 on a
-  coast without a blockade (assumed).
+  each 30 days plus the siege status, the breaches, the artillery, the general's siege
+  skill, the obsolete-fort bonus (+1 per two building levels the attacker's technology
+  is above it), minus the fort level and 2 on a coast the save does not show blockaded
+  (``blockade=yes``). A natural roll of 14, less one per two points of artillery and
+  obsolete-fort bonus, breaches the walls: +1 to later rolls (up to 3) and +2 status. A
+  siege under way starts from its status and breaches in the save (D-118).
 * **The supply limit**: the terrain's, raised by 2% a development, +50% on a coast and
   +50% at each of military technology 5, 12, 17, 19, 27 and 31, lowered 10% per winter
   level. An army larger than it (in thousands of men, about its regiments) takes
   attrition while it besieges.
 
-Battles on the way, generals' siege skill and breaches are not computed.
+Battles on the way, assaults and a short garrison are not computed.
 """
 
 from __future__ import annotations
@@ -59,6 +62,9 @@ SUPPLY_TECHS = (5, 12, 17, 19, 27, 31)  # each adds 50% to the supply limit
 DEFAULT_SUPPLY = 6.0
 DAYS_PER_SIEGE_PHASE = 30  # common/defines.lua
 MAX_ARTILLERY_BONUS = 5  # artillery levels available vs fort
+COAST_PENALTY = 2  # a coastal fort the besieger does not blockade
+BREACH_ROLL = 14  # the natural roll that breaches the walls, less the breach bonus
+MAX_BREACHES = 3
 SIEGE_RUNS = 400
 PEACE_AT = 50.0  # from this war score a peace with demands is worth asking for
 SIEGES_SHOWN = 10
@@ -102,6 +108,11 @@ class SiegeTarget:
     army_size: int = 0
     siege_days: int | None = None
     supply: float | None = None
+    general_siege: int = 0
+    blockaded: bool = False
+    status: int = 0
+    breaches: int = 0
+    blockade_days: int | None = None  # the siege's length with a blockade, if it lacks one
 
     @property
     def artillery_bonus(self) -> int:
@@ -190,6 +201,7 @@ def war_plan(
 
 def _sieges(campaign: Campaign, war: WarReport, peace: PeaceOptions) -> list[SiegeTarget]:
     controllers = campaign.province_controllers
+    under_way = campaign.sieges
     ours = set(war.our_side)
     claimed = {d.province: d.claimant for d in peace.provinces if d.claimant}
     goal = war.goal[1] if war.goal else None
@@ -224,6 +236,9 @@ def _sieges(campaign: Campaign, war: WarReport, peace: PeaceOptions) -> list[Sie
                     int(winter) if isinstance(winter, int | float) else 0,
                     enemy == leader,
                     fort_level=level,
+                    blockaded=data.get("blockade") is True or data.get("blockade") == "yes",
+                    status=under_way.get(province, (0, 0))[0],
+                    breaches=under_way.get(province, (0, 0))[1],
                 )
             )
     # The war leader's land first: its peace ends the war; then the war goal, forts,
@@ -271,6 +286,7 @@ def _distances(
             army = by_name[name]
             siege.artillery = army.regiments.get("artillery", 0)
             siege.army_size = army.size
+            siege.general_siege = army.general_siege
         elif reach:
             siege.by_sea = siege.coastal
 
@@ -289,8 +305,18 @@ def _sieging(campaign: Campaign, tag: str, sieges: list[SiegeTarget], terrain: A
             continue
         building = FORT_LEVELS.get(siege.fort, 0)
         obsolete = max((ours - building) // 2, 0)
-        bonus = siege.artillery_bonus + obsolete - siege.fort_level - (2 if siege.coastal else 0)
-        siege.siege_days = siege_days(siege.fort_level, bonus, seed=siege.province)
+        bonus = siege.artillery_bonus + obsolete + siege.general_siege - siege.fort_level
+        breach = siege.artillery_bonus // 2 + obsolete // 2
+        start = {"status": siege.status, "breaches": siege.breaches, "seed": siege.province}
+        open_sea = siege.coastal and not siege.blockaded
+        siege.siege_days = siege_days(
+            siege.fort_level,
+            bonus - (COAST_PENALTY if open_sea else 0),
+            breach_bonus=breach,
+            **start,
+        )
+        if open_sea:
+            siege.blockade_days = siege_days(siege.fort_level, bonus, breach_bonus=breach, **start)
 
 
 def _status_gain(total: int) -> int:
@@ -371,13 +397,24 @@ def artillery_bonus(artillery: int, fort_level: int) -> int:
     return max(1, min(artillery // fort_level, MAX_ARTILLERY_BONUS))
 
 
-def siege_days(fort_level: int, bonus: int, seed: int = 0) -> int:
-    """The median days a siege takes, simulated from the game's dice (D-097).
+def siege_days(
+    fort_level: int,
+    bonus: int,
+    seed: int = 0,
+    *,
+    breach_bonus: int = 0,
+    status: int = 0,
+    breaches: int = 0,
+) -> int:
+    """The median days a siege takes, simulated from the game's dice (D-097, D-118).
 
     Each phase of 30 days rolls a d14 (a 1 is disease: no progress), adds the siege
-    status and ``bonus`` (artillery, obsolete fort, minus the fort level and a coast),
-    and reads the result: 20 or more surrenders, 16-19 +2 status, 14-15 +3, 12-13 +2,
-    5-11 +1. The status is capped at 12 plus the levels above a castle.
+    status, the breaches and ``bonus`` (artillery, obsolete fort, the general's siege
+    skill, minus the fort level and an open coast), and reads the result: 20 or more
+    surrenders, 16-19 +2 status, 14-15 +3, 12-13 +2, 5-11 +1. A natural roll of 14 less
+    ``breach_bonus`` breaches the walls instead: +1 breach (3 at most) and +2 status. The
+    status is capped at 12 plus the levels above a castle. ``status`` and ``breaches``
+    are a siege's progress so far.
     """
     if fort_level <= 0:
         return DAYS_PER_SIEGE_PHASE
@@ -385,16 +422,20 @@ def siege_days(fort_level: int, bonus: int, seed: int = 0) -> int:
     rolls = random.Random(seed)
     phases = []
     for _ in range(SIEGE_RUNS):
-        status, phase = 0, 0
+        now, broken, phase = status, breaches, 0
         while phase < 120:
             phase += 1
             roll = rolls.randint(1, 14)
             if roll == 1:
                 continue
-            total = roll + status + bonus
+            total = roll + now + broken + bonus
             if total >= 20:
                 break
-            status = min(status + _status_gain(total), cap)
+            if roll + breach_bonus >= BREACH_ROLL:
+                broken = min(broken + 1, MAX_BREACHES)
+                now = min(now + 2, cap)
+                continue
+            now = min(now + _status_gain(total), cap)
         phases.append(phase)
     phases.sort()
     return phases[len(phases) // 2] * DAYS_PER_SIEGE_PHASE
@@ -515,6 +556,10 @@ def render_war_plan(campaign: Campaign, plans: list[WarPlan]) -> str:
                         fort += (
                             f", ~{siege.siege_days / 30:.0f} months (art. +{siege.artillery_bonus})"
                         )
+                    if siege.blockade_days is not None and siege.blockade_days < (
+                        siege.siege_days or 0
+                    ):
+                        fort += f", ~{siege.blockade_days / 30:.0f} blockaded"
                 supply = ""
                 if siege.supply is not None:
                     supply = f"{siege.supply:.0f}" + (" (over)" if siege.over_supply else "")
@@ -551,8 +596,9 @@ def render_war_plan(campaign: Campaign, plans: list[WarPlan]) -> str:
             "",
             "_Move armies with prepare_action move_army (the game finds the path), make "
             "peace with make_peace. Marching days, siege months and supply limits are "
-            "estimates from the map and the game's dice (no general's siege skill, no "
-            "blockade, no breaches); battles on the way are not computed._",
+            "estimates from the map and the game's dice (with the general's siege skill, "
+            "breaches and the save's blockades; no assaults); battles on the way are not "
+            "computed._",
             "",
         ]
     return "\n".join(lines)
@@ -569,6 +615,16 @@ def _siege_note(siege: SiegeTarget) -> str:
             f"{siege.artillery} artillery (+{siege.artillery_bonus}); {full} artillery "
             "regiments give the full +5"
         )
+        if siege.general_siege:
+            parts.append(f"your general's siege skill adds +{siege.general_siege}")
+        if siege.status or siege.breaches:
+            parts.append(
+                f"the siege is under way: status +{siege.status}, {siege.breaches} breaches"
+            )
+        if siege.blockade_days is not None and siege.blockade_days < siege.siege_days:
+            parts.append(
+                f"blockade its coast with a fleet: about {siege.blockade_days / 30:.0f} months"
+            )
     if siege.over_supply:
         parts.append(
             f"supply limit about {siege.supply:.0f} regiments, your army {siege.army_size}: "

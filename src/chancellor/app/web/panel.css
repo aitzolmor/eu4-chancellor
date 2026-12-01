@@ -1,16 +1,23 @@
 :root {
-  --bg: #0f1726;
-  --surface: #162139;
-  --surface-raised: #1c2a47;
-  --border: #26365a;
-  --text: #ece4cf;
-  --text-secondary: #a7a08d;
-  --text-muted: #7b7666;
-  --accent: #c9a24a;
-  --accent-soft: rgba(201, 162, 74, 0.14);
-  --danger: #e07a64;
-  --autonomy: #d9622b; /* Claude playing on its own (D-070): one hue, not the gold accent */
-  --autonomy-soft: rgba(217, 98, 43, 0.16);
+  /* The palette (D-111): background #323437, main #e2b714, sub #646669, text #d1d0c5,
+     sub alt #2c2e31, error #ca4754, extra error #7e2a33. Secondary text, borders and the
+     error tint for text are steps between them, chosen to keep text legible (4.5:1). */
+  --bg: #323437;
+  --surface: #2c2e31;
+  --surface-raised: #3a3c40;
+  --border: #46484c;
+  --text: #d1d0c5;
+  --text-secondary: #a3a198;
+  --text-muted: #8a8c8f;
+  --sub: #646669;
+  --accent: #e2b714;
+  --accent-soft: rgba(226, 183, 20, 0.14);
+  --danger: #ca4754;
+  --danger-text: #e8828b; /* the error colour lightened for text on the dark surfaces */
+  --danger-soft: rgba(126, 42, 51, 0.35); /* extra error */
+  --positive: #9cc58a;
+  --autonomy: #ca4754; /* Claude playing on its own (D-070): the error hue, never the main */
+  --autonomy-soft: rgba(126, 42, 51, 0.35);
   --radius: 8px;
   --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   color-scheme: dark;
@@ -41,10 +48,10 @@ body.autonomous { box-shadow: inset 0 0 0 3px var(--autonomy); }
 .autonomy-diary .when { font-variant-numeric: tabular-nums; margin-right: 4px; }
 .autonomy-diary .kind { color: var(--text); margin-right: 4px; }
 .autonomy-text { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 12px; }
-.autonomy-text strong { color: var(--autonomy); font-size: 13px; }
+.autonomy-text strong { color: var(--danger-text); font-size: 13px; }
 .autonomy-text span { color: var(--text-secondary); overflow-wrap: anywhere; }
 .autonomy-stop {
-  border: 1px solid var(--autonomy); background: var(--autonomy); color: var(--bg);
+  border: 1px solid var(--autonomy); background: var(--autonomy); color: var(--text);
   font-weight: 600; padding: 4px 14px;
 }
 .autonomy-stop:hover { filter: brightness(1.1); border-color: var(--autonomy); }
@@ -119,7 +126,7 @@ main {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 10px; padding: 40px 0; color: var(--text-secondary);
 }
-.state.error p { color: var(--danger); text-align: center; margin: 0; }
+.state.error p { color: var(--danger-text); text-align: center; margin: 0; }
 .spinner {
   width: 22px; height: 22px; border-radius: 50%;
   border: 2px solid var(--border); border-top-color: var(--accent);
@@ -138,11 +145,11 @@ main {
 .alert-list .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; transform: translateY(-1px); }
 .dot.high { background: var(--danger); }
 .dot.medium { background: var(--accent); }
-.dot.info { background: #6f8fc7; }
+.dot.info { background: var(--sub); }
 .alert-list li.watch {
   color: var(--text); font-weight: 600;
   margin: 0 0 6px; padding: 8px 10px; border: 1px solid var(--danger);
-  border-radius: var(--radius); background: rgba(224, 122, 100, 0.12);
+  border-radius: var(--radius); background: var(--danger-soft);
 }
 .alert-list li.watch + li { border-top: none; }
 .grow { flex: 1; min-width: 0; }
@@ -155,11 +162,11 @@ main {
 .plan { margin-bottom: 16px; }
 .since { margin-bottom: 16px; }
 
-/* Charts tab (D-045). Series colours: the dataviz reference palette's dark steps,
-   validated on --surface (#162139): blue and orange pass every check. */
+/* Charts tab (D-045). Series colours: the player in the palette's main yellow, then the
+   dataviz reference palette's blue and green lightened to 4.5:1 on --surface (D-111). */
 :root {
-  --series-1: #3987e5; --series-2: #d95926; --series-3: #199e70; --series-other: #9aa3b5;
-  --grid: #26365a;
+  --series-1: #e2b714; --series-2: #5aa0f0; --series-3: #2fb586; --series-other: #9aa3b5;
+  --grid: #3f4145;
 }
 .charts-heading { margin: 18px 0 8px; }
 .compare-picker {
@@ -192,8 +199,8 @@ main {
 .claude-entry { padding: 6px 10px; border-left: 3px solid var(--border); border-radius: 0 var(--radius) var(--radius) 0; background: var(--surface); }
 .claude-entry.kind-action { border-left-color: var(--autonomy); }
 .claude-entry.kind-event, .claude-entry.kind-note { border-left-color: var(--accent); }
-.claude-entry.kind-stop { border-left-color: var(--danger); }
-.claude-entry.done { border-left-color: #9cc58a; }
+.claude-entry.kind-stop { border-left-color: var(--danger-text); }
+.claude-entry.done { border-left-color: var(--positive); }
 .claude-head { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); }
 .claude-kind { text-transform: uppercase; letter-spacing: 0.04em; }
 .claude-what { margin: 2px 0 0; font-size: 13px; color: var(--text); }
@@ -211,7 +218,7 @@ main {
 .step { margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); }
 .step.current { border-color: var(--accent); background: var(--accent-soft); }
 .step.done { opacity: 0.65; }
-.step.late .step-tags { color: var(--danger); }
+.step.late .step-tags { color: var(--danger-text); }
 .step-head { display: flex; align-items: baseline; gap: 8px; }
 .step-mark { flex: none; width: 18px; color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
 .step-title { flex: 1; font-size: 14px; color: var(--text); }
@@ -240,7 +247,7 @@ main {
 .war-table th:first-child, .war-table td:first-child { text-align: left; }
 .war-table th { color: var(--text-muted); font-weight: 500; }
 .war-table tr.total td { font-weight: 600; color: var(--text); }
-.war-table tr.theirs td:first-child { color: var(--danger); }
+.war-table tr.theirs td:first-child { color: var(--danger-text); }
 .war-table td.why, .war-table th.why { text-align: left; }
 .war-table td.why { color: var(--text-secondary); }
 /* The war room on the wide panel (D-110): two columns, sides compared, one sortable table. */
@@ -250,12 +257,12 @@ main {
 .compare { display: flex; flex-direction: column; gap: 3px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .compare-row { display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; gap: 8px; }
 .compare-row .ours { text-align: right; color: var(--text); }
-.compare-row .theirs { color: var(--danger); }
+.compare-row .theirs { color: var(--danger-text); }
 .compare-head span { font-size: 11px; color: var(--text-muted); }
 .compare-head .ours { color: var(--accent); }
 .compare-bar { position: relative; height: 14px; border-radius: 3px; background: color-mix(in srgb, var(--danger) 45%, transparent); overflow: hidden; }
-.compare-bar span { position: absolute; left: 0; top: 0; bottom: 0; background: color-mix(in srgb, var(--accent) 75%, transparent); }
-.compare-bar em { position: absolute; inset: 0; text-align: center; font-style: normal; font-size: 11px; line-height: 14px; color: var(--text); }
+.compare-bar span { position: absolute; left: 0; top: 0; bottom: 0; background: color-mix(in srgb, var(--accent) 50%, transparent); }
+.compare-bar em { position: absolute; inset: 0; text-align: center; font-style: normal; font-size: 11px; line-height: 14px; color: var(--text); text-shadow: 0 0 3px var(--bg), 0 0 2px var(--bg); }
 .compare-force .compare-bar { height: 18px; }
 .compare-force .compare-bar em { line-height: 18px; font-weight: 600; }
 .compare-force .ours, .compare-force .theirs { font-weight: 600; }
@@ -307,12 +314,12 @@ main {
   flex: none; min-width: 74px; color: var(--accent);
   font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em;
 }
-.positive { color: #9cc58a; }
-.negative { color: var(--danger); }
+.positive { color: var(--positive); }
+.negative { color: var(--danger-text); }
 
 /* Status line: results and errors, shown only while there is something to say. */
 .status { margin: -4px 0 0; font-size: 12px; color: var(--text-secondary); }
-.status.error { color: var(--danger); }
+.status.error { color: var(--danger-text); }
 
 /* The "…" menu: actions used now and then (docking, the way back, the overlay side). */
 .header { position: relative; }
@@ -449,7 +456,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 .bubble .tools { margin: 0 0 6px; display: flex; flex-wrap: wrap; gap: 4px; }
 .bubble .tools span { font-size: 11px; padding: 0 6px; color: var(--text-muted); border: 1px solid var(--border); border-radius: 999px; }
 .bubble .note { color: var(--text-secondary); font-style: italic; }
-.bubble .error { color: var(--danger); margin: 0; }
+.bubble .error { color: var(--danger-text); margin: 0; }
 .bubble .cost { margin: 6px 0 0; text-align: right; font-size: 11px; color: var(--text-muted); }
 .chat-form { display: flex; gap: 6px; align-items: flex-end; }
 .chat-form textarea {

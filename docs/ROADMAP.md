@@ -482,9 +482,11 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
 
 ### Idea: the panel in several languages (2026-11-30, the user's)
 
-- [ ] Let the player choose the panel's language: English, French or Spanish. The
-  panel's own texts (tabs, headings, buttons, notes) would come from one table per
-  language; names from the game already follow the game's language. Not scheduled yet.
+- [x] Let the player choose the panel's language: English, French or Spanish (D-111).
+  The panel's own texts (tabs, headings, buttons, notes) come from one table per
+  language; names from the game already follow the game's language. What Python writes
+  (advice, alerts, the war plan's reasons) stays in English for now.
+- [x] A new colour palette for the panel and the floating icon, from the user (D-111).
 
 ### Ideas from the first autonomous session with the new tools (2026-11-30, the user's)
 

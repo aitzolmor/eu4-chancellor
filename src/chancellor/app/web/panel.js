@@ -2,6 +2,7 @@
 // Python side: chancellor.app.ui.PanelApi, reached through pywebview's js_api bridge.
 
 import { highlightChart, renderCharts } from "./charts.js";
+import { LANGUAGES, language, setLanguage, t, translatePage } from "./i18n.js";
 import { renderMarkdown } from "./markdown.js";
 
 const $ = (id) => document.getElementById(id);
@@ -57,27 +58,27 @@ function renderAlerts(alerts) {
     dot.setAttribute("aria-label", alert.severity);
     const text = document.createElement("span");
     text.className = "grow";
-    text.textContent = alert.watch ? `Watch: ${alert.text}` : alert.text;
+    text.textContent = alert.watch ? t("Watch: {text}", { text: alert.text }) : alert.text;
     item.append(dot, text);
     if (alert.watch) {
       item.classList.add("watch");
-      item.append(dismissButton(alert.watch, "Seen: remove this watch"));
+      item.append(dismissButton(alert.watch, t("Seen: remove this watch")));
     }
     list.append(item);
   }
   $("alerts-loading").hidden = alerts.length > 0;
-  setText("alerts-loading", alerts.length ? "" : "Nothing urgent.");
+  setText("alerts-loading", alerts.length ? "" : t("Nothing urgent."));
 }
 
 async function loadAlerts() {
-  setText("alerts-loading", "Checking…");
+  setText("alerts-loading", t("Checking…"));
   $("alerts-loading").hidden = false;
   try {
     const result = await window.pywebview.api.alerts();
     if (result.ok) renderAlerts(result.alerts);
-    else setText("alerts-loading", `Alerts unavailable: ${result.error}`);
+    else setText("alerts-loading", t("Alerts unavailable: {error}", { error: result.error }));
   } catch (error) {
-    setText("alerts-loading", `Alerts unavailable: ${error}`);
+    setText("alerts-loading", t("Alerts unavailable: {error}", { error }));
   }
 }
 
@@ -86,7 +87,7 @@ function renderPlan(plan) {
   list.replaceChildren();
   const rows = [
     ...plan.entries.map((e) => ({ id: e.id, label: e.label, text: e.text, title: "", progress: e.progress })),
-    ...plan.waiting.map((w) => ({ id: w.id, label: "Watching", text: w.description, title: w.now })),
+    ...plan.waiting.map((w) => ({ id: w.id, label: t("Watching"), text: w.description, title: w.now })),
   ];
   for (const row of rows) {
     const item = document.createElement("li");
@@ -104,7 +105,7 @@ function renderPlan(plan) {
       text.append(progress);
     }
     if (row.title) item.title = row.title;
-    item.append(label, text, dismissButton(row.id, "Remove from the plan"));
+    item.append(label, text, dismissButton(row.id, t("Remove from the plan")));
     list.append(item);
   }
   $("plan-empty").hidden = rows.length > 0;
@@ -118,8 +119,8 @@ function renderSince(steps) {
   const step = steps[0];
   $("since-section").hidden = !step;
   if (!step) return;
-  setText("since-title", `Since your last save (${step.from})`);
-  const events = step.events.length ? step.events : ["Nothing notable changed."];
+  setText("since-title", t("Since your last save ({date})", { date: step.from }));
+  const events = step.events.length ? step.events : [t("Nothing notable changed.")];
   for (const event of events) {
     const item = document.createElement("li");
     item.textContent = event;
@@ -131,9 +132,9 @@ async function loadPlan() {
   try {
     const result = await window.pywebview.api.plan();
     if (result.ok) renderPlan(result.plan);
-    else setText("plan-empty", `Plan unavailable: ${result.error}`);
+    else setText("plan-empty", t("Plan unavailable: {error}", { error: result.error }));
   } catch (error) {
-    setText("plan-empty", `Plan unavailable: ${error}`);
+    setText("plan-empty", t("Plan unavailable: {error}", { error }));
   }
 }
 
@@ -145,10 +146,10 @@ function setText(id, text, tone = null) {
 }
 
 function ago(seconds) {
-  if (seconds < 60) return "read just now";
+  if (seconds < 60) return t("read just now");
   const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `read ${minutes} min ago`;
-  return `read ${Math.round(minutes / 60)} h ago`;
+  if (minutes < 60) return t("read {n} min ago", { n: minutes });
+  return t("read {n} h ago", { n: Math.round(minutes / 60) });
 }
 
 function renderMeta(status) {
@@ -191,7 +192,7 @@ async function load() {
       show("error");
     }
   } catch (error) {
-    setText("error-text", `The panel could not reach the Chancellor: ${error}`);
+    setText("error-text", t("The panel could not reach the Chancellor: {error}", { error }));
     show("error");
   } finally {
     loading = false;
@@ -202,7 +203,7 @@ async function load() {
 // Python's SaveWatcher fires this once the game has finished writing a new save.
 window.addEventListener("save-changed", (event) => {
   const name = event.detail?.save;
-  setText("meta", name ? `New save ${name}, reading…` : "New save, reading…");
+  setText("meta", name ? t("New save {name}, reading…", { name }) : t("New save, reading…"));
   load();
   if (currentTab === "charts") loadCharts(); // the new save is in the journal now
 });
@@ -247,14 +248,14 @@ const DOCK_MODES = {
 
 async function dock() {
   setMenu(false);
-  status("Docking…", "busy");
+  status(t("Docking…"), "busy");
   const result = await window.pywebview.api.dock();
   if (!result.ok) {
     status(result.error, "error");
     return;
   }
-  let text = DOCK_MODES[result.mode] ?? "Docked.";
-  if (!result.game_found) text += " EU4 is not running; start it in borderless windowed mode.";
+  let text = t(DOCK_MODES[result.mode] ?? "Docked.");
+  if (!result.game_found) text += t(" EU4 is not running; start it in borderless windowed mode.");
   status(text);
   $("undock").hidden = false;
 }
@@ -263,7 +264,7 @@ async function undock() {
   setMenu(false);
   await window.pywebview.api.undock();
   $("undock").hidden = true;
-  status("Windows are back where they were.");
+  status(t("Windows are back where they were."));
 }
 
 function closeOverlay() {
@@ -279,7 +280,7 @@ $("refresh").addEventListener("click", load);
 $("pdx-tools").addEventListener("click", async () => {
   setMenu(false);
   const result = await window.pywebview.api.open_pdx_tools();
-  status(result.ok ? "Drop the selected save on pdx.tools." : result.error, result.ok ? null : "negative");
+  status(result.ok ? t("Drop the selected save on pdx.tools.") : result.error, result.ok ? null : "negative");
 });
 $("retry").addEventListener("click", load);
 setInterval(() => lastStatus && renderMeta(lastStatus), 30_000);
@@ -343,7 +344,7 @@ async function setUpHotkey() {
   if (!hotkey.registered) return;
   const keys = document.createElement("kbd");
   keys.textContent = hotkey.keys;
-  const what = overlayMode ? "opens or closes this panel over the game." : "brings Claude Desktop forward.";
+  const what = t(overlayMode ? "opens or closes this panel over the game." : "brings Claude Desktop forward.");
   hint.replaceChildren(keys, ` ${what}`);
 }
 
@@ -366,12 +367,12 @@ function showChatMode(state) {
   $("chat-api").disabled = !on && !chat.api_available;
   $("chat-api").title = chat.api_available ? "" : chat.reason ?? "";
   $("api-badge").hidden = !on;
-  setText("api-badge", `API · ${dollars(chat.spent)} of ${dollars(chat.budget)} spent`);
+  setText("api-badge", t("API · {spent} of {budget} spent", { spent: dollars(chat.spent), budget: dollars(chat.budget) }));
   setText(
     "chat-hint",
     on
-      ? `API chat on: ${chat.model}, up to ${dollars(chat.question_cap)} a question.`
-      : "The chat runs in Claude Desktop and reads the same save.",
+      ? t("API chat on: {model}, up to {cap} a question.", { model: chat.model, cap: dollars(chat.question_cap) })
+      : t("The chat runs in Claude Desktop and reads the same save."),
   );
   $("tab-chat").hidden = !on;
   if (!on && currentTab === "chat") showTab("campaign");
@@ -424,7 +425,7 @@ const COMPARED = [
 function sideComparison(totals) {
   const box = el("div", "compare");
   const head = el("div", "compare-row compare-head");
-  head.append(el("span", "ours", "Your side"), el("span", "", ""), el("span", "theirs", "Their side"));
+  head.append(el("span", "ours", t("Your side")), el("span", "", ""), el("span", "theirs", t("Their side")));
   box.append(head);
   for (const [label, get, format] of COMPARED) {
     const ours = get(totals.ours);
@@ -436,12 +437,12 @@ function sideComparison(totals) {
     const share = ours + theirs > 0 ? (ours / (ours + theirs)) * 100 : 50;
     const fill = el("span");
     fill.style.width = `${share}%`;
-    middle.append(fill, el("em", "", label));
+    middle.append(fill, el("em", "", t(label)));
     row.append(middle, el("span", "theirs", format(theirs)));
     if (label === "Force") row.classList.add("compare-force");
     box.append(row);
   }
-  box.append(el("p", "quiet", "Force: regiments × strength, what a regiment is worth (discipline, morale, damage, unit power and pips, the best general)."));
+  box.append(el("p", "quiet", t("Force: regiments × strength, what a regiment is worth (discipline, morale, damage, unit power and pips, the best general).")));
   return box;
 }
 
@@ -483,8 +484,8 @@ function countriesTable(war, redraw) {
   const head = el("tr");
   for (const c of COUNTRY_COLUMNS) {
     const mark = c.key === warSort.key ? (warSort.descending ? " ▼" : " ▲") : "";
-    const th = el("th", c.key === warSort.key ? "sorted" : "", c.label + mark);
-    th.title = "Sort by this column";
+    const th = el("th", c.key === warSort.key ? "sorted" : "", t(c.label) + mark);
+    th.title = t("Sort by this column");
     th.addEventListener("click", () => {
       warSort.descending = warSort.key === c.key ? !warSort.descending : !c.text;
       warSort.key = c.key;
@@ -505,7 +506,7 @@ function countriesTable(war, redraw) {
   }
   wrap.append(table);
   if (rows.length > COUNTRIES_SHOWN) {
-    const more = el("button", "link-button", warSort.all ? "Show the first " + COUNTRIES_SHOWN : `Show all ${rows.length}`);
+    const more = el("button", "link-button", warSort.all ? t("Show the first {n}", { n: COUNTRIES_SHOWN }) : t("Show all {n}", { n: rows.length }));
     more.type = "button";
     more.addEventListener("click", () => {
       warSort.all = !warSort.all;
@@ -523,7 +524,7 @@ function scoreBar(score) {
   const width = Math.min(Math.abs(score), 100) / 2;
   fill.style.left = score >= 0 ? "50%" : `${50 - width}%`;
   fill.style.width = `${width}%`;
-  fill.style.background = score >= 0 ? "#9cc58a" : "var(--danger)";
+  fill.style.background = score >= 0 ? "var(--positive)" : "var(--danger)";
   bar.append(fill);
   return bar;
 }
@@ -534,29 +535,29 @@ function renderWar(war) {
   card.append(el("h2", "", war.name));
   const score = el("div", "war-score");
   const value = war.score === null ? "?" : signed(war.score);
-  score.append(el("span", "", `War score ${value}`), scoreBar(war.score));
+  score.append(el("span", "", t("War score {value}", { value })), scoreBar(war.score));
   card.append(score);
-  card.append(el("p", "quiet", `Held by your side: ${war.held_by_us} provinces · by theirs: ${war.held_by_them}. Score from ${war.score_source}.`));
+  card.append(el("p", "quiet", t("Held by your side: {ours} provinces · by theirs: {theirs}. Score from {source}.", { ours: war.held_by_us, theirs: war.held_by_them, source: war.score_source })));
   if (war.ask_peace && war.covered.length) {
     const peace = el("div", "war-peace");
-    peace.append(el("strong", "", "Ask for peace now. "));
-    const names = war.covered.map((d) => `${d.name} (${d.cost}${d.war_goal ? ", war goal" : ""})`);
-    peace.append(document.createTextNode(`The score covers: ${names.join(", ")}.`));
+    peace.append(el("strong", "", t("Ask for peace now. ")));
+    const names = war.covered.map((d) => `${d.name} (${d.cost}${d.war_goal ? `, ${t("war goal")}` : ""})`);
+    peace.append(document.createTextNode(t("The score covers: {names}.", { names: names.join(", ") })));
     card.append(peace);
   }
   const grid = el("div", "war-grid");
   const left = el("div", "war-column");
   const right = el("div", "war-column");
-  left.append(el("h3", "", "What to do"));
+  left.append(el("h3", "", t("What to do")));
   const advice = el("ol");
   for (const line of war.advice) advice.append(el("li", "", line));
   left.append(advice);
   if (war.sieges.length) {
-    left.append(el("h3", "", "Sieges, in order"));
+    left.append(el("h3", "", t("Sieges, in order")));
     const table = el("table", "war-table");
     const head = el("tr");
     for (const label of ["Province", "Why", "Closest army"]) {
-      head.append(el("th", label === "Why" ? "why" : "", label));
+      head.append(el("th", label === "Why" ? "why" : "", t(label)));
     }
     table.append(head);
     for (const s of war.sieges) {
@@ -568,9 +569,9 @@ function renderWar(war) {
     }
     left.append(table);
   }
-  right.append(el("h3", "", "Your side against theirs"));
+  right.append(el("h3", "", t("Your side against theirs")));
   right.append(sideComparison(war.totals));
-  right.append(el("h3", "", "Countries (click a column to sort)"));
+  right.append(el("h3", "", t("Countries (click a column to sort)")));
   right.append(countriesTable(war, draw));
   grid.append(right, left);
   card.append(grid);
@@ -582,16 +583,16 @@ async function loadWarRoom() {
   try {
     const result = await window.pywebview.api.war_room();
     if (!result.ok) {
-      setText("war-loading", `War room unavailable: ${result.error}`);
+      setText("war-loading", t("War room unavailable: {error}", { error: result.error }));
       return;
     }
     $("war-loading").hidden = true;
     const body = $("war-body");
     body.replaceChildren();
-    if (!result.wars.length) body.append(el("p", "quiet", "At peace."));
+    if (!result.wars.length) body.append(el("p", "quiet", t("At peace.")));
     for (const war of result.wars) body.append(renderWar(war));
   } catch (error) {
-    setText("war-loading", `War room unavailable: ${error}`);
+    setText("war-loading", t("War room unavailable: {error}", { error }));
   }
 }
 
@@ -603,9 +604,9 @@ function renderStep(step, number) {
   const head = el("div", "step-head");
   head.append(el("span", "step-mark", step.state === "done" ? "✓" : String(number)));
   head.append(el("span", "step-title", step.title));
-  const tags = [STEP_LABEL[step.state]];
-  if (step.by) tags.push(`by ${step.by}`);
-  if (step.late) tags.push("late");
+  const tags = [t(STEP_LABEL[step.state])];
+  if (step.by) tags.push(t("by {year}", { year: step.by }));
+  if (step.late) tags.push(t("late"));
   head.append(el("span", "step-tags", tags.join(" · ")));
   item.append(head);
   if (step.why) item.append(el("p", "step-why", step.why));
@@ -621,9 +622,9 @@ function renderStep(step, number) {
     for (const p of step.progress) list.append(el("li", p.done ? "done" : "", (p.done ? "✓ " : "") + p.text));
     item.append(list);
   } else if (step.marked) {
-    item.append(el("p", "step-why", "Marked done by Claude."));
+    item.append(el("p", "step-why", t("Marked done by Claude.")));
   } else if (step.state !== "done") {
-    item.append(el("p", "step-why", "Not measured: Claude marks it done when it is."));
+    item.append(el("p", "step-why", t("Not measured: Claude marks it done when it is.")));
   }
   return item;
 }
@@ -635,11 +636,11 @@ let roadmapTimer = null;
 function roadmapAsk() {
   const box = el("div", "roadmap-ask");
   if (roadmapWaiting) {
-    box.append(el("p", "", "Claude is drawing up the roadmap… it shows here as soon as it is saved."));
+    box.append(el("p", "", t("Claude is drawing up the roadmap… it shows here as soon as it is saved.")));
     return box;
   }
-  box.append(el("p", "quiet", "No roadmap yet. Claude plans the steps from your goals, the missions, the formable nations and where to expand; they show here, measured on every save."));
-  const button = el("button", "primary-button", "Draw up a roadmap");
+  box.append(el("p", "quiet", t("No roadmap yet. Claude plans the steps from your goals, the missions, the formable nations and where to expand; they show here, measured on every save.")));
+  const button = el("button", "primary-button", t("Draw up a roadmap"));
   button.type = "button";
   button.addEventListener("click", async () => {
     button.disabled = true;
@@ -664,7 +665,7 @@ function roadmapAsk() {
     loadRoadmap();
   });
   box.append(button);
-  box.append(el("p", "quiet", "The request appears in Claude Desktop as if you had typed it."));
+  box.append(el("p", "quiet", t("The request appears in Claude Desktop as if you had typed it.")));
   return box;
 }
 
@@ -673,7 +674,7 @@ async function loadRoadmap() {
   try {
     const result = await window.pywebview.api.roadmap();
     if (!result.ok) {
-      setText("roadmap-loading", `Roadmap unavailable: ${result.error}`);
+      setText("roadmap-loading", t("Roadmap unavailable: {error}", { error: result.error }));
       return;
     }
     $("roadmap-loading").hidden = true;
@@ -686,12 +687,12 @@ async function loadRoadmap() {
     }
     roadmapWaiting = false;
     if (roadmap.summary) body.append(el("p", "roadmap-summary", roadmap.summary));
-    body.append(el("p", "quiet", `${roadmap.done} of ${roadmap.steps.length} steps done · drawn up on ${roadmap.game_date}`));
+    body.append(el("p", "quiet", t("{done} of {total} steps done · drawn up on {date}", { done: roadmap.done, total: roadmap.steps.length, date: roadmap.game_date })));
     const list = el("ol", "steps");
     roadmap.steps.forEach((step, index) => list.append(renderStep(step, index + 1)));
     body.append(list);
   } catch (error) {
-    setText("roadmap-loading", `Roadmap unavailable: ${error}`);
+    setText("roadmap-loading", t("Roadmap unavailable: {error}", { error }));
   }
 }
 
@@ -723,7 +724,7 @@ async function loadCharts() {
   try {
     const result = await window.pywebview.api.trends();
     if (!result.ok) {
-      setText("charts-loading", `Charts unavailable: ${result.error}`);
+      setText("charts-loading", t("Charts unavailable: {error}", { error: result.error }));
       return;
     }
     trends = result.trends;
@@ -735,7 +736,7 @@ async function loadCharts() {
       pendingChart = null;
     }
   } catch (error) {
-    setText("charts-loading", `Charts unavailable: ${error}`);
+    setText("charts-loading", t("Charts unavailable: {error}", { error }));
   }
 }
 
@@ -748,10 +749,17 @@ window.addEventListener("resize", () => {
 });
 
 function askToTurnOn() {
-  const text =
-    `Each question is billed to your API key: ${chat.model}, effort ${chat.effort}, ` +
-    `up to ${dollars(chat.question_cap)} a question. ${dollars(chat.spent)} of ` +
-    `${dollars(chat.budget)} spent so far. It stays on until you switch back or close the app.`;
+  const text = t(
+    "Each question is billed to your API key: {model}, effort {effort}, up to {cap} a question. " +
+      "{spent} of {budget} spent so far. It stays on until you switch back or close the app.",
+    {
+      model: chat.model,
+      effort: chat.effort,
+      cap: dollars(chat.question_cap),
+      spent: dollars(chat.spent),
+      budget: dollars(chat.budget),
+    },
+  );
   setText("api-confirm-text", text);
   $("api-confirm").hidden = false;
   $("api-confirm-yes").focus();
@@ -768,9 +776,9 @@ async function setChatMode(mode) {
   if (mode === "api") {
     setMenu(false);
     showTab("chat");
-    status("API chat on: questions are billed.");
+    status(t("API chat on: questions are billed."));
   } else {
-    status("Back to Claude Desktop.");
+    status(t("Back to Claude Desktop."));
   }
 }
 
@@ -796,7 +804,7 @@ $("tab-claude").addEventListener("click", () => showTab("claude"));
 
 function setBusy(busy) {
   $("chat-send").disabled = busy;
-  $("chat-send").textContent = busy ? "Answering…" : "Send";
+  $("chat-send").textContent = t(busy ? "Answering…" : "Send");
 }
 
 function bubble(role, text = "") {
@@ -827,7 +835,7 @@ async function sendToApi(question) {
   if (!text) return;
   bubble("user", text);
   const pending = bubble("assistant");
-  pending.body.innerHTML = '<p class="quiet">Thinking…</p>';
+  pending.body.innerHTML = `<p class="quiet">${t("Thinking…")}</p>`;
   answer = { ...pending, text: "", frame: null };
   setBusy(true);
   const result = await window.pywebview.api.ask_api(text);
@@ -924,7 +932,7 @@ let claudeTabOpened = false;
 function claudeEntry(entry) {
   const item = el("li", `claude-entry kind-${entry.kind}`);
   const head = el("div", "claude-head");
-  head.append(el("span", "claude-kind", KIND_LABEL[entry.kind] || entry.kind), el("span", "claude-date", entry.date));
+  head.append(el("span", "claude-kind", KIND_LABEL[entry.kind] ? t(KIND_LABEL[entry.kind]) : entry.kind), el("span", "claude-date", entry.date));
   item.append(head);
   // An action's line ends with ". Why: …" (the reason Claude gave): shown apart.
   const [what, why] = entry.text.split(/\.\s+Why:\s+/);
@@ -941,11 +949,11 @@ async function loadClaudeLog() {
   const list = $("claude-entries");
   list.replaceChildren();
   if (!state) {
-    $("claude-summary").textContent = "Claude has not played on its own yet.";
+    $("claude-summary").textContent = t("Claude has not played on its own yet.");
     return;
   }
-  const playing = state.running ? "Playing now" : `Stopped: ${state.reason || state.status}`;
-  $("claude-summary").textContent = `${playing}. Goal #${state.goal}: ${state.goal_text} (${state.mode} mode). ${state.summary}.`;
+  const playing = state.running ? t("Playing now") : t("Stopped: {reason}", { reason: state.reason || state.status });
+  $("claude-summary").textContent = `${playing}. ${t("Goal #{goal}: {text} ({mode} mode).", { goal: state.goal, text: state.goal_text, mode: state.mode })} ${state.summary}.`;
   for (const entry of [...result.diary].reverse()) list.append(claudeEntry(entry));
 }
 
@@ -970,17 +978,17 @@ function showAutonomy(state) {
   if (box.hidden) return;
   showDiary(state.diary);
   if (running) {
-    const stopping = state.stop_requested ? " Stopping at its next step…" : "";
-    const drill = state.drill ? " Drill: no clicks in the game." : "";
-    $("autonomy-title").textContent = "Claude is playing";
-    $("autonomy-goal").textContent = `Goal #${state.goal}: ${state.goal_text} (${state.mode} mode).${drill}${stopping}`;
+    const stopping = state.stop_requested ? t(" Stopping at its next step…") : "";
+    const drill = state.drill ? t(" Drill: no clicks in the game.") : "";
+    $("autonomy-title").textContent = t("Claude is playing");
+    $("autonomy-goal").textContent = `${t("Goal #{goal}: {text} ({mode} mode).", { goal: state.goal, text: state.goal_text, mode: state.mode })}${drill}${stopping}`;
     $("autonomy-stop").disabled = Boolean(state.stop_requested);
     return;
   }
-  const more = state.entries > state.diary.length ? ` The whole diary: ask Claude for autonomy_status.` : "";
-  $("autonomy-title").textContent = "Claude stopped playing";
+  const more = state.entries > state.diary.length ? t(" The whole diary: ask Claude for autonomy_status.") : "";
+  $("autonomy-title").textContent = t("Claude stopped playing");
   const why = state.reason || state.status;
-  $("autonomy-goal").textContent = `Goal #${state.goal}: ${state.goal_text}. ${why.charAt(0).toUpperCase()}${why.slice(1)}. ${state.summary}.${more}`;
+  $("autonomy-goal").textContent = `${t("Goal #{goal}: {text}.", { goal: state.goal, text: state.goal_text })} ${why.charAt(0).toUpperCase()}${why.slice(1)}. ${state.summary}.${more}`;
 }
 
 $("autonomy-close").addEventListener("click", () => {
@@ -991,7 +999,7 @@ $("autonomy-close").addEventListener("click", () => {
 window.addEventListener("autonomy-changed", (event) => {
   showAutonomy(event.detail);
   if (event.detail && !event.detail.running && event.detail.reason) {
-    status(`Claude stopped playing: ${event.detail.reason}.`);
+    status(t("Claude stopped playing: {reason}.", { reason: event.detail.reason }));
   }
 });
 
@@ -1001,7 +1009,48 @@ $("autonomy-stop").addEventListener("click", async () => {
   else showAutonomy(result.autonomy);
 });
 
+// --- Language (D-111) --------------------------------------------------------------------
+// The panel's own words in English, French or Spanish; Python keeps the choice.
+function showLanguage() {
+  for (const button of document.querySelectorAll("#language-choice button")) {
+    button.setAttribute("aria-pressed", String(button.dataset.language === language()));
+  }
+}
+
+// Everything on screen is drawn again in the new language.
+function redraw() {
+  translatePage();
+  showLanguage();
+  showChatMode({});
+  setUpHotkey();
+  if (lastAutonomy) showAutonomy(lastAutonomy);
+  if (lastStatus) {
+    render(lastStatus);
+    loadAlerts();
+    loadPlan();
+  }
+  if (currentTab === "charts") loadCharts();
+  if (currentTab === "claude") loadClaudeLog();
+}
+
+for (const button of document.querySelectorAll("#language-choice button")) {
+  button.title = LANGUAGES[button.dataset.language];
+  button.addEventListener("click", async () => {
+    const result = await window.pywebview.api.set_panel_language(button.dataset.language);
+    if (!result.ok) {
+      status(result.error, "error");
+      return;
+    }
+    setLanguage(result.language);
+    redraw();
+  });
+}
+
 async function start() {
+  const chosen = await window.pywebview.api.panel_language();
+  setLanguage(chosen.language);
+  translatePage();
+  showLanguage();
   const autonomy = await window.pywebview.api.autonomy();
   if (autonomy.ok) showAutonomy(autonomy.autonomy);
   await setUpLayout();

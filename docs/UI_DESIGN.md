@@ -56,7 +56,7 @@ The app follows a screen appearing or dropping while it runs (D-027): when the s
 screen drops, docked windows go back where they were and the floating icon takes over;
 when it returns, the panel shows again and docks again if it was docked.
 
-**One screen**: nothing is split. A floating icon (a gold crown in a navy circle) sits
+**One screen**: nothing is split. A floating icon (a yellow crown in a dark grey circle) sits
 over the game, always on top, and can be dragged anywhere; the app remembers where it
 was left. A click, or the hotkey, opens an overlay column on the side of the screen the
 player chose in the panel's menu (left or right, remembered; it does not follow the
@@ -134,7 +134,7 @@ menu, so the overlay panel (about 350 px high on one screen) keeps its room for 
 alerts and numbers.
 
 Tabs: **Campaign** (the sections above), **Roadmap** (D-094: the steps Claude drew up
-for the campaign, in order, the current one framed in gold, each with why, the year it
+for the campaign, in order, the current one framed in the accent colour, each with why, the year it
 should be done by, a progress bar and its measures; late steps marked; before there is
 one, a «Draw up a roadmap» button that sends Claude Desktop the request and waits for
 the tab to fill in, D-110), **Claude** (while the autonomous mode runs and after a run,
@@ -175,9 +175,20 @@ pywebview window ──(js_api calls)──► chancellor.app.ui.Api ──► c
 ## Visual direction
 
 The panel sits next to a dark, ornate game, so it is dark by default with a light theme
-available: deep navy surfaces, parchment-coloured text, a single gold accent for focus
-and alerts, compact type (13–14 px), no animation beyond state changes. It should read
-as a calm instrument panel, not compete with the map.
+available: charcoal surfaces, off-white text, a single yellow accent for focus and
+alerts, a red for errors, the enemy side and the autonomous mode, compact type
+(13–14 px), no animation beyond state changes. It should read as a calm instrument
+panel, not compete with the map.
+
+The palette (D-111, the user's choice): background `#323437`, main `#e2b714`, sub
+`#646669`, text `#d1d0c5`, sub alt `#2c2e31` (cards, the menu), error `#ca4754` and
+extra error `#7e2a33` (tinted backgrounds). Secondary and muted text, borders and a
+lighter error for text (`#e8828b`) are steps between them that keep text at 4.5:1. The
+charts draw the player in the main yellow, then blue and green.
+
+**Language** (D-111): the menu's *Language* row switches the panel between English,
+French and Spanish at once; the choice is remembered, and until it is made the panel
+follows the game's language (others get English).
 
 ## Open questions
 

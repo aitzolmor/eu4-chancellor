@@ -27,10 +27,10 @@ from typing import Any
 
 from chancellor.app.layout import Rect
 
-NAVY = (15, 23, 38)
-NAVY_HOVER = (28, 42, 71)
-GOLD = (201, 162, 74)
-ALERT = (224, 122, 100)  # the panel's --danger: a watch has fired (D-042)
+NAVY = (50, 52, 55)  # the panel's background (D-111)
+NAVY_HOVER = (58, 60, 64)
+GOLD = (226, 183, 20)  # the panel's main colour
+ALERT = (202, 71, 84)  # the panel's --danger: a watch has fired (D-042)
 BADGE_RADIUS = 0.15  # the badge's radius, as a share of the size
 BADGE_CENTRE = (0.71, 0.29)  # its centre, top right, inside the disc
 RING = 3 / 64  # gold ring width, as a share of the icon's size

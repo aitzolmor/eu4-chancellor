@@ -126,10 +126,19 @@ function lineChart(data, title, series, width, id = null) {
     el("text", { x: x(year), y: HEIGHT - 4, class: "tick", "text-anchor": "middle" }, svg).textContent =
       String(Math.floor(year));
   }
-  // The journal's main events (wars, rulers, provinces) as small ticks on the time axis.
+  // The journal's main events (wars, rulers, provinces) as small marks on the time axis,
+  // at the save that first saw them. They are only a hint: hovering anywhere near a save
+  // lists its events in the tooltip, so nobody has to aim at a mark (D-112).
+  const eventsAt = new Map();
   for (const event of data.events) {
-    const mark = el("circle", { cx: x(event.year), cy: PAD.top + plotH + 1, r: 2.5, class: "event" }, svg);
-    el("title", {}, mark).textContent = `${event.date}: ${event.text}`;
+    if (!eventsAt.has(event.date)) eventsAt.set(event.date, []);
+    eventsAt.get(event.date).push(event.text);
+  }
+  const marks = new Map();
+  for (const date of eventsAt.keys()) {
+    const year = data.years[data.dates.indexOf(date)];
+    if (year === undefined) continue;
+    marks.set(date, el("circle", { cx: x(year), cy: PAD.top + plotH + 1, r: 2.5, class: "event" }, svg));
   }
 
   series.forEach((line, index) => {
@@ -162,7 +171,9 @@ function lineChart(data, title, series, width, id = null) {
   tip.className = "tip";
   tip.hidden = true;
   figure.append(tip);
-  const hit = el("rect", { x: PAD.left, y: PAD.top, width: plotW, height: plotH, class: "hit" }, svg);
+  // The hover area covers the plot and the axis band where the event marks sit.
+  const hit = el("rect", { x: PAD.left - 6, y: PAD.top, width: plotW + 12, height: plotH + 8, class: "hit" }, svg);
+  let marked = null;
   hit.addEventListener("mousemove", (event) => {
     const box = svg.getBoundingClientRect();
     const px = ((event.clientX - box.left) / box.width) * width;
@@ -186,13 +197,26 @@ function lineChart(data, title, series, width, id = null) {
       const label = drawn.length > 1 ? `${line.label}: ` : "";
       parts.push(`${label}${known(value) ? number.format(value) : "?"}`);
     });
-    tip.textContent = parts.join(" · ");
+    const values = document.createElement("div");
+    values.textContent = parts.join(" · ");
+    tip.replaceChildren(values);
+    const happened = eventsAt.get(data.dates[nearest]) ?? [];
+    if (happened.length) {
+      const list = document.createElement("ul");
+      for (const text of happened) list.append(Object.assign(document.createElement("li"), { textContent: text }));
+      tip.append(list);
+    }
+    marked?.classList.remove("active");
+    marked = marks.get(data.dates[nearest]) ?? null;
+    marked?.classList.add("active");
     tip.hidden = false;
     tip.style.left = `${Math.min(Math.max((cx / width) * 100, 15), 65)}%`;
   });
   hit.addEventListener("mouseleave", () => {
     cross.setAttribute("visibility", "hidden");
     dots.forEach((dot) => dot.setAttribute("visibility", "hidden"));
+    marked?.classList.remove("active");
+    marked = null;
     tip.hidden = true;
   });
 
@@ -326,7 +350,7 @@ export function renderCharts(container, data, picker = null) {
   const intro = document.createElement("p");
   intro.className = "quiet";
   intro.textContent = t(
-    "{n} saves, {first} to {last}. Dots on the time axis mark wars, rulers and provinces; hover them.",
+    "{n} saves, {first} to {last}. Dots on the time axis mark wars, rulers and provinces; hover a chart to see what happened at each save.",
     { n: data.dates.length, first: data.dates[0], last: data.dates[data.dates.length - 1] },
   );
   container.append(intro);

@@ -2921,3 +2921,22 @@ block worked; Claude only missed that the mercenary list scrolls, so the steps s
   fine for bars, dots and borders, not for words). The autonomous mode takes the error
   hue, as the palette has no other; the charts draw the player in the main yellow, then
   blue and green lightened to 4.5:1. The floating icon and the window background follow.
+
+## D-112 — Less repetition in the panel, and chart events in the tooltip
+
+**Date:** 2026-12-01 · **Status:** Accepted
+
+From the user's look at v0.1.0:
+
+- **The autonomy banner** keeps the goal, the mode and *Stop* (or the run's report and
+  *Close*), but no longer lists the latest diary entries: the Claude tab (D-110) shows
+  the whole diary with the reasons, and the same decisions in two places were noise.
+- **The War tab's country table** is titled «Countries»: the sorted column's arrow and
+  the headers' tooltip already say the columns sort.
+- **Chart events**: the marks on the time axis are the journal's main events (wars,
+  rulers, provinces gained or lost) at the save that first saw them, so they only sit
+  where something of the kind happened. They were 5 px targets with a native tooltip,
+  hard to hit. Larger marks would crowd the axis, so they stay small, as a hint, and the
+  chart's hover does the work: anywhere over a chart (axis band included) snaps to the
+  nearest save, and its tooltip lists that save's events under the numbers while its
+  mark grows.

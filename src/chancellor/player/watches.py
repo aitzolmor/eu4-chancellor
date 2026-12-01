@@ -3,8 +3,9 @@
 A watch is the player's own words plus one or more conditions the model builds from a
 closed list of metrics (:data:`METRICS`), all read from the save: "tell me when France is
 weak enough to attack" becomes *war odds against France >= 1.5* and *France at war is
-true*. When every condition holds on a save, the watch fires once and keeps the in-game
-date it fired. Watches are stored with the player's context, per campaign
+true*. When every condition holds on a save (or any of them, for a watch set to match
+``any``: "tell me when France or Venice is at war"), the watch fires once and keeps the
+in-game date it fired. Watches are stored with the player's context, per campaign
 (:mod:`chancellor.player.context`).
 
 Every metric is something the other tools already compute, so a fired watch can be
@@ -24,6 +25,7 @@ from chancellor.save.parser import get_all
 COALITION_AE = 50.0
 WAR_ODDS_UNDEFENDED = 99.0  # war odds against a country with no regiments on its side
 OPS = (">=", "<=", "is")
+MATCHES = ("all", "any")
 
 
 @dataclass(frozen=True)
@@ -70,10 +72,11 @@ class Watch:
     Attributes:
         id: Number, unique among the player's entries and watches.
         description: What the player asked for, in their words.
-        conditions: All must hold for the watch to fire.
+        conditions: What must hold for the watch to fire.
         game_date: In-game date it was set.
         written: Real date it was set.
         fired: In-game date it fired, or empty while it waits.
+        match: ``all`` (every condition must hold) or ``any`` (one is enough).
     """
 
     id: int
@@ -82,6 +85,7 @@ class Watch:
     game_date: str = ""
     written: str = ""
     fired: str = ""
+    match: str = "all"
 
 
 @dataclass
@@ -110,6 +114,27 @@ def check(campaign: Campaign, watch: Watch) -> list[Reading]:
             value = None
         readings.append(Reading(condition, value, holds(condition, value)))
     return readings
+
+
+def fires(watch: Watch, readings: list[Reading]) -> bool:
+    """Whether the readings make the watch fire: all of them hold, or any for ``any``."""
+    if not readings:
+        return False
+    met = [r.met for r in readings]
+    return any(met) if watch.match == "any" else all(met)
+
+
+def validate_match(raw: Any) -> str:
+    """``all`` or ``any`` from a tool call (``and``/``or`` forgiven); ``all`` when left out.
+
+    Raises:
+        WatchError: For anything else.
+    """
+    text = str(raw or "all").strip().lower()
+    text = {"and": "all", "or": "any"}.get(text, text)
+    if text not in MATCHES:
+        raise WatchError("`match` is 'all' (every condition) or 'any' (one is enough).")
+    return text
 
 
 def validate_condition(raw: Any) -> Condition:
@@ -176,6 +201,7 @@ def to_dict(watch: Watch) -> dict[str, Any]:
         "game_date": watch.game_date,
         "written": watch.written,
         "fired": watch.fired,
+        "match": watch.match,
     }
 
 
@@ -200,6 +226,7 @@ def from_dict(raw: dict[str, Any]) -> Watch:
         game_date=str(raw.get("game_date", "")),
         written=str(raw.get("written", "")),
         fired=str(raw.get("fired", "")),
+        match="any" if raw.get("match") == "any" else "all",
     )
 
 

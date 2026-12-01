@@ -396,9 +396,12 @@ def build_server(provider: CampaignProvider) -> Any:
             readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False
         ),
     )
-    def create_watch(description: str, conditions: list[WatchCondition]) -> str:
+    def create_watch(description: str, conditions: list[WatchCondition], match: str = "all") -> str:
         return call(
-            "create_watch", description=description, conditions=[dict(c) for c in conditions]
+            "create_watch",
+            description=description,
+            conditions=[dict(c) for c in conditions],
+            match=match,
         )
 
     @server.tool(

@@ -101,8 +101,11 @@ monarch power points (adm, dip, mil).
   `foreign_heir`. Across all 23 local saves, 0.6% of living countries' rulers
   (68 of 11,826) are still not found under any known key.
 - **Leaders and advisors.** `leader` / `advisor` are also `{ id type }` references.
-  Leader details appear in `history` dated entries (`leader={ name type fire shock … }`).
-  Advisor details are not resolved yet.
+  Leader details appear in `history` dated entries (`leader={ name type fire shock
+  maneuver siege … }`; a rebel army's general is a `general={ … siege=3 … }` block of its
+  own). Advisors are recorded in the history of the **province** they were hired in, not
+  the country's: `advisor={ name type skill id={ id type } … }` under a dated entry
+  (`context.power` searches the capital first, then the other provinces).
 
 #### Armies and navies
 
@@ -171,7 +174,9 @@ at sea. Use `campaign.land_armies` / `count_regiments`.
 `province`, `casus_belli`), `action` (**not** the start date: it held the save's own
 date in a war declared three years earlier; the start is the first `history` entry,
 D-050), and `history` (dated join/leave
-events). **War score is not stored** in the save; it must be estimated or left to the
+events). Sieges under way are top-level `combat={ siege_combat={ location attacker
+defender morale breach roll total siege_status last_assault impact active } }`
+(repeated): `siege_status` and `breach` (0 to 3) are its progress so far (D-118). **War score is not stored** in the save; it must be estimated or left to the
 player.
 
 #### Diplomacy block
@@ -241,8 +246,12 @@ provinces whose fort's zone of control covers it), `winter` and `previous_winter
 (0 to 3, absent when mild), `modifier` (repeated `{ modifier="name" date=… }`),
 `buildings` (forts are `fort_15th` to `fort_18th`; `{ marketplace=yes
 temple=yes }`) and, while one is being built, `building_construction` (`start_date`,
-`date` it finishes, `progress`, `cost`, and `building` as a number, not a key). The
-gamestate also has `flags`
+`date` it finishes, `progress`, `cost`, and `building` as a number, not a key). A
+coastal province a fleet blockades has `blockade=yes` and `blockade_efficiency` (0 to
+1; seen at 0.104 on a partly blockaded coast). Spy networks show as
+`spy_actions={ spy_network={ attacker recipient location envoy } }` in the province the
+envoy works from, and as diplomatic actions with `action_token=spy_network`; the
+network's strength itself was not found. The gamestate also has `flags`
 (global flags) and `current_age`. Country modifiers use the same repeated
 `modifier={ modifier="…" }` shape.
 

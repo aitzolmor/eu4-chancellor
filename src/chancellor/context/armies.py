@@ -37,6 +37,7 @@ class Army:
         strength: Average regiment strength, 0 to 1 (a full regiment is 1000 men).
         morale: Average regiment morale.
         general: The general's name, if it has one.
+        general_siege: The general's siege skill (pips), 0 without one.
         marching_to: The last province of its path while it marches.
         path: The provinces still ahead while it marches, in order (the save's ``path``;
             the first is the next one, ``movement_progress`` of the way there).
@@ -51,6 +52,7 @@ class Army:
     strength: float = 1.0
     morale: float = 0.0
     general: str | None = None
+    general_siege: int = 0
     marching_to: int | None = None
     path: list[int] = field(default_factory=list)
     at_sea: bool = False
@@ -120,6 +122,7 @@ def armies_of(campaign: Campaign, tag: str, kinds: dict[str, str] | None = None)
                 strength=sum(strengths) / len(strengths) if strengths else 0.0,
                 morale=sum(morales) / len(morales) if morales else 0.0,
                 general=str(leader.get("name")) if leader else None,
+                general_siege=int(_number(leader.get("siege"), 0.0)) if leader else 0,
                 marching_to=path[-1] if path else None,
                 path=path,
                 at_sea=id(block) in at_sea,

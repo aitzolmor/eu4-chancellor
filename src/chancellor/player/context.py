@@ -31,7 +31,16 @@ if TYPE_CHECKING:
     from chancellor.context.campaign import Campaign
 
 from chancellor.app.state import state_dir
-from chancellor.player.watches import Condition, Reading, Watch, check, describe, from_dict, show
+from chancellor.player.watches import (
+    Condition,
+    Reading,
+    Watch,
+    check,
+    describe,
+    fires,
+    from_dict,
+    show,
+)
 
 FILE_NAME = "player_context.json"
 FOLDER = "eu4-chancellor"
@@ -171,8 +180,10 @@ class PlayerContextStore:
         self._save(data)
         return entry
 
-    def add_watch(self, key: SaveKey, description: str, conditions: list[Condition]) -> Watch:
-        """Set a watch for the save's campaign."""
+    def add_watch(
+        self, key: SaveKey, description: str, conditions: list[Condition], match: str = "all"
+    ) -> Watch:
+        """Set a watch for the save's campaign (``match``: ``all`` or ``any`` condition)."""
         description = " ".join(description.split())
         if not description:
             raise PlayerContextError("The description is empty.")
@@ -182,7 +193,12 @@ class PlayerContextStore:
             raise PlayerContextError("A watch needs at least one condition.")
         data = self._load()
         watch = Watch(
-            data["next_id"], description, conditions, key.date, real_date.today().isoformat()
+            data["next_id"],
+            description,
+            conditions,
+            key.date,
+            real_date.today().isoformat(),
+            match=match,
         )
         data["next_id"] += 1
         self._campaign_for_write(data, key).watches.append(watch)
@@ -361,7 +377,7 @@ class PlayerContextStore:
 def refresh_watches(
     store: PlayerContextStore, key: SaveKey, campaign: Campaign
 ) -> list[tuple[Watch, list[Reading]]]:
-    """Check the campaign's watches on this save; fire those whose conditions all hold.
+    """Check the campaign's watches on this save; fire those whose conditions hold.
 
     Returns every watch with its readings (none for watches that had already fired).
     """
@@ -372,7 +388,7 @@ def refresh_watches(
     newly = []
     for watch in record.watches:
         readings = [] if watch.fired else check(campaign, watch)
-        if readings and all(r.met for r in readings):
+        if fires(watch, readings):
             watch.fired = key.date
             newly.append(watch.id)
         results.append((watch, readings))
@@ -394,6 +410,8 @@ def watch_lines(campaign: Campaign, results: list[tuple[Watch, list[Reading]]]) 
             parts = "; ".join(
                 f"{describe(r.condition, campaign)} (now {show(r.value)})" for r in readings
             )
+            if watch.match == "any" and len(readings) > 1:
+                parts = f"Any of: {parts}"
             lines.append(f"- #{watch.id} waiting: {watch.description}. {parts}")
     return lines
 

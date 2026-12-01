@@ -15,7 +15,8 @@ Goal: know exactly where every piece of data we need lives in a `.eu4` file.
 - [x] Locate the player country block and list the fields needed for a summary
 - [x] Locate wars and diplomacy blocks
 - [x] Map war internals, armies, estates, relations and ruler references
-- [ ] Map advisors and province internals (ledger category indices: done, D-052)
+- [x] Map advisors and province internals (ledger category indices: D-052; advisors in
+  the provinces' history, blockades, spy actions and sieges under way: SAVE_FORMAT)
 - [x] Document findings in [SAVE_FORMAT.md](SAVE_FORMAT.md)
 - [x] Decide parsing strategy (own parser vs. existing library) — D-003, D-008
 - [x] Trim small fixtures from a real save into `tests/fixtures/` (D-107):
@@ -153,7 +154,11 @@ own context with the Phase 2–3 tools. See [VISION.md](VISION.md) for the comfo
     on 2026-11-15 (D-034): continuous distance falloff, the player's difficulty
   - [ ] AE leftovers from that check: the loser of a province (Cilli: 12.7 estimated,
     about 10 in game) and a distant country (Poland: 5.2, about 4) come out high; Milan
-    and Mantua were missing from the game's coalition list for an unknown reason
+    and Mantua were missing from the game's coalition list for an unknown reason.
+    Rechecked on 2026-12-01 on the 1489 save: the files' `AE_DEFENDER_DEVELOPMENT` (a
+    large receiver takes less) would fix Poland but push Venice further off, and the
+    owner losing its culture bonus would fix Cilli, a single case. Needs another peace
+    screen with the owner's and a distant country's AE before changing the formula
   - [x] Development cost per province (D-031), with each province's terrain read from the
     map images; matches the game's tooltips (Vienna 59, Ostmark 53, Tirol 56)
   - [x] Coring cost per uncored province (D-033), in the briefing; matches the game's
@@ -193,7 +198,7 @@ own context with the Phase 2–3 tools. See [VISION.md](VISION.md) for the comfo
     stops (D-106); `CHANCELLOR_NOTIFICATIONS=0` turns them off
   - [x] Watches: more metrics (D-117): allies at war in a war you are not in, has_heir,
     ruler_age, ruler_id (a new ruler), loans, rebel_provinces
-  - [ ] Watches: "or" between conditions if a request needs it
+  - [x] Watches: "or" between conditions (D-119): `match` any
   - [x] Strategy knowledge: the wiki as a searchable source (`search_wiki`, D-032), from
     the player's own `Special:Export` files. Retrieval checked on 2026-11-16 with 12
     queries from the play-tests (D-035): the right section came first for nearly all;
@@ -398,8 +403,10 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
 - [x] War plan (D-097): marching days (map positions and terrain), fort levels against
   the closest army's artillery with the siege's length simulated from the game's dice,
   and supply limits against the army's size
+- [x] War plan (D-118): the general's siege skill, breaches, the save's blockades (and
+  the months a blockade would save) and sieges under way from their status
 - [ ] War plan: check marching days (2 pixels a day on flat land) and siege months against
-  the game; generals' siege skill, blockades and breaches
+  the game
 - [x] Pace (D-085): autonomy_status gives a speed (1-5) and how long to let the game run
   (slow at war, near a setback or after an unseen event; fast when the goal only needs
   time), set with the keys '+' and '-'; keys over clicks wherever a key exists

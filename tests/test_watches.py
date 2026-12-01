@@ -193,3 +193,25 @@ def test_an_allys_war_the_ruler_the_heir_loans_and_rebels():
     assert _value(campaign, "has_heir") is True and _value(campaign, "has_heir", "CAS") is False
     assert _value(campaign, "ruler_age") == 40 and _value(campaign, "ruler_id") == 7
     assert _value(campaign, "loans") == 2 and _value(campaign, "rebel_provinces") == 1
+
+
+def test_a_watch_can_fire_on_any_condition(campaign, tmp_path: Path):
+    # France is at war and Venice is not: "any" fires, "all" waits.
+    toolbox = Toolbox(campaign, None, tmp_path / "context.json")
+    conditions = [
+        {"metric": "at_war", "op": "is", "value": True, "country": "FRA"},
+        {"metric": "at_war", "op": "is", "value": True, "country": "VEN"},
+    ]
+    reply = toolbox.run(
+        "create_watch", {"description": "a war", "conditions": conditions, "match": "or"}
+    )
+    assert reply.endswith("Already one of the conditions holds: it fires with this save.")
+    both = toolbox.run("create_watch", {"description": "both", "conditions": conditions})
+    assert both.endswith("It fires on the first save where all conditions hold.")
+    context = toolbox.run("get_player_context", {})
+    assert "**FIRED** at 1520.7.1: a war" in context
+    assert "- #2 waiting: both. at_war of Francia is true" in context
+    watch = Watch(5, "x", [Condition("treasury", ">=", 1)], match="any")
+    assert from_dict(to_dict(watch)) == watch
+    with pytest.raises(ToolInputError, match="`match` is"):
+        toolbox.run("create_watch", {"description": "x", "conditions": conditions, "match": "xor"})

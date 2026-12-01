@@ -32,7 +32,7 @@ T = TypeVar("T")
 # 11: military rules from reforms, privileges, ages, religions, traits, units (D-104);
 # 12: absolutism (D-105); 13: static modifiers, privileges' penalties (D-109);
 # 14: privileges' conditional modifiers, all_power_cost in coring (D-109)
-CACHE_FORMAT = 14
+CACHE_FORMAT = 15
 _SUFFIX = ".pickle"
 
 

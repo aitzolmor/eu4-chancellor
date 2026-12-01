@@ -190,7 +190,9 @@ charts draw the player in the main yellow, then blue and green.
 
 **Language** (D-111): the menu's *Language* row switches the panel between English,
 French and Spanish at once; the choice is remembered, and until it is made the panel
-follows the game's language (others get English).
+follows the game's language (others get English). Python's sentences (alerts, the
+journal's events, the war plan, goal progress, the Claude tab) are translated on their
+way to the panel (D-113); names stay as the game wrote them.
 
 ## Open questions
 

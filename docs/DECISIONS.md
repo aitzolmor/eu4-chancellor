@@ -2940,3 +2940,88 @@ From the user's look at v0.1.0:
   chart's hover does the work: anywhere over a chart (axis band included) snaps to the
   nearest save, and its tooltip lists that save's events under the numbers while its
   mark grows.
+
+## D-113 — Python's sentences in the panel's language
+
+**Date:** 2026-12-01 · **Status:** Accepted
+
+The panel's own words were translated in D-111; the sentences Python builds (alerts,
+the journal's events, the war plan and its sieges, goal and roadmap progress, the
+autonomous mode's summary, stops and diary) stayed English. They are built once and go
+to Claude too, which answers in the player's language anyway, so the producers keep
+writing English and `app/panel_text.translate` turns a sentence into French or Spanish
+on its way to the panel:
+
+- Each template is the English sentence with `{name}` placeholders, compiled to an
+  anchored regular expression; what a placeholder catches is translated again, so
+  pieces combine (a siege's reasons, a list "and 3 more", "(since …)"). Sentences joined
+  by "; " are split and matched part by part; single words (modes, watch metrics, the
+  plan's labels) come from a table. Unknown text stays English: a new sentence without
+  a template never breaks the panel.
+- `PanelApi` translates only the named text fields of what it returns (alerts' text,
+  the plan's labels and progress, the journal's events, the war room's advice, siege
+  reasons and score source, roadmap progress, the autonomy detail and diary), so names
+  and numbers pass untouched. The Claude tab splits a decision's reason on "Why",
+  "Por qué" or "Pourquoi".
+- Tests run the real producers (alerts, the journal's changes, the war room, goal
+  progress, the autonomy summary) and fail when one of their sentences has no template.
+  The war plan's hints for Claude (tool names) are dropped from the panel's Spanish and
+  French, as the English panel already drops them.
+
+## D-114 — Peace: cores, releases, vassalisation and the other treaties
+
+**Date:** 2026-12-01 · **Status:** Accepted
+
+`peace_options` listed provinces, subjects to release and fixed treaties. It now adds
+`others`, from `common/defines.lua`: return cores to a country on your side (0.8 a
+development, AE 0.4 a core only for your subjects); release a country that no longer
+exists on the land of its own culture (0.8 a development; natives are left out, and an
+enemy lists its largest six); vassalise the war leader (0.8 a development, 0.5 AE each,
+when the casus belli allows it); humiliate a rival 40 and end the rivalry 30; revoke an
+elector 60 (25 AE) from inside the Empire; make them give up their claims on you 20.
+The treaties any war allows join the fixed list: military access 15, fleet basing 25,
+trade power 30, steer trade 60. On the user's 1567 save the war with the Protestant
+League offers Frisia, Coburg, Wolgast and Utrecht's cores among others. Not checked on
+the peace screen yet.
+
+## D-115 — Estate influence and the crown land interactions
+
+**Date:** 2026-12-01 · **Status:** Accepted
+
+Influence is not in the save as a total. It is summed from what the game's rules give:
+the estate's `base_influence` (10), 0.5 a percent of its land
+(`ESTATE_INFLUENCE_PER_DEV` × `influence_from_dev_modifier`), its privileges'
+`influence`, the save's temporary `influence_modifier` entries (a summoned diet, events),
+the estate file's conditional `influence_modifier` blocks whose trigger holds (the
+condition evaluator; unknown ones are counted, not added), and the country's
+`<estate>_influence_modifier` (clergy for the church) from ideas, policies and the rest
+(`country_effects`). 80 warns, 100 is `ESTATE_DANGER_THRESHOLD`. On the user's 1567 save:
+clergy 36, nobility 84 (privileges 25, diets and events 25, modifiers 15), burghers 70.
+
+`common/estate_crown_land/00_interactions.txt` holds the three interactions, each with a
+60-month cooldown and a trigger; the save's `interactions_last_used` names them by their
+place in the file (0 sale of titles, 1 summon the diet, 2 seize land: the diet's
+modifiers on the 1567 save expire twenty years after its date). `get_estates` lists when
+each can be used again and whether its conditions hold (seize land needs peace). The
+estate rules' cache format is 15.
+
+## D-116 — Calls to arms: a stability hit, the odds and manpower
+
+**Date:** 2026-12-01 · **Status:** Accepted
+
+The wiki gives -50 a point of stability an ally would lose by accepting; the case the
+save shows is a royal marriage with the enemy, which joining breaks: -50. The wiki also
+lists low manpower and low army strength with no figure, and nothing in the files gives
+one, so they are notes on the answer, not points: an ally under 25% of its manpower,
+and the odds when the caller's side (with the subjects that always join) has under half
+or over twice the enemy's regiments. The war check's roles show them after the factors.
+
+## D-117 — Watches: an ally's war, the ruler and heir, loans and rebels
+
+**Date:** 2026-12-01 · **Status:** Accepted
+
+New metrics: `allies_at_war` (allies in a war the country is not in: an ally went to
+war, or will call), `has_heir` (is false: the heir died or left), `ruler_age`,
+`ruler_id` (the save's id: watching it moved by one hears of a new ruler without a new
+kind of condition), `loans` and `rebel_provinces`. "Or" between conditions is still to
+come.

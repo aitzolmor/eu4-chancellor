@@ -77,7 +77,13 @@ from chancellor.context.coring import coring_costs, permanent_claims
 from chancellor.context.country_effects import Source, country_effects, total
 from chancellor.context.decisions import check_decisions, render_decisions
 from chancellor.context.development import development_costs
-from chancellor.context.estates import estates_of, forts_of, render_estates, render_forts
+from chancellor.context.estates import (
+    estates_of,
+    forts_of,
+    interactions_of,
+    render_estates,
+    render_forts,
+)
 from chancellor.context.events import find_events, read_option, render_event
 from chancellor.context.guide import save_steps
 from chancellor.context.ideas import GroupFit, needs_of, rank_groups, render_ideas
@@ -1311,8 +1317,17 @@ class Toolbox:
         if self.game_dir is None:
             return render_estates(self.campaign, tag, estates_of(self.campaign, tag))
         possible = self._privilege_possible(tag)
-        estates = estates_of(self.campaign, tag, self._estate_rules, possible)
-        return render_estates(self.campaign, tag, estates)
+        evaluator = Evaluator(self.campaign, self._rules, tag, self._missions)
+        effects = self._effects(tag) or []
+        summed: dict[str, float] = {}
+        for _source, values in effects:
+            for stat, value in values.items():
+                if stat.endswith("_influence_modifier"):
+                    summed[stat] = summed.get(stat, 0.0) + value
+        rules = self._estate_rules
+        estates = estates_of(self.campaign, tag, rules, possible, evaluator.country, summed)
+        interactions = interactions_of(self.campaign, tag, rules, evaluator.country)
+        return render_estates(self.campaign, tag, estates, interactions=interactions)
 
     def _privilege_possible(self, tag: str) -> Callable[[Any], bool | None]:
         """Whether a privilege's conditions hold for ``tag`` (``None``: unknown; D-098)."""

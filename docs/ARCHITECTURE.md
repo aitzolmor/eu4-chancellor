@@ -77,6 +77,7 @@ flowchart LR
 | `live.figures` | The probe mod's monthly figures for the player (treasury, stability, technology...), used by goals while autonomy runs when newer than the save (D-070) | 6 |
 | `player.journal` | Campaign journal: a snapshot of the player's country per save read, and the changes between consecutive ones (D-043); last month's budget by category (D-053) | 4 |
 | `player.backfill` | Older saves grouped by campaign id; the groups the player picks are read into the journal (D-045) | 4 |
+| `app/panel_text` | The Python-written texts the panel shows (alerts, journal events, war plan, goal progress, the autonomous diary) in French or Spanish: English templates with placeholders, matched sentence by sentence; unknown text stays English (D-113) | 5 |
 | `app/web/charts.js` | The panel's Charts tab: small-multiple SVG line charts of the journal's numbers, with events, hover and a table (D-045); the budget by category (D-053); each chart has an id the model can point to (D-068) | 5 |
 | `drill` | Drills of the autonomous mode on the user's saves: the goal's action and the advice through `prepare_action` with the mode's verdicts, checked against `evals/drills*.toml`; or a local model taking the next step (D-073) | 6 |
 | `context.autonomy` | The autonomous mode (D-070): its state in `autonomy.json`, the guardrails of each mode, red lines, the stops (goal met, time limit, bankruptcy, a war lost, the player's Stop, setbacks by mode with warnings before them, D-076), and the run's diary and report (D-075) | 6 |

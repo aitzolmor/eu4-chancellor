@@ -15,6 +15,20 @@ showed on the user's 1.37 campaign, which differ from the wiki (written for 1.24
 A demand on a province you hold no claim or core on adds more aggressive expansion
 (the peace screen showed about 1.3 per development for Poland's and 2 for its ally's,
 and none on claims); the AE a conquest adds is estimated by ``check_war``.
+
+The other terms (D-114), with the costs of ``common/defines.lua``:
+
+* **Return cores**: enemy provinces cored by a country on your side go back to it,
+  0.8 × development (``PEACE_COST_RETURN_CORE``); no AE unless the country is your
+  subject (``PO_RETURN_CORES_AE`` 0.4 a core).
+* **Release a nation**: a country that no longer exists comes back on the enemy
+  provinces it has cores on, 0.8 × their development (``PEACE_COST_RELEASE_ANNEXED``).
+* **Vassalise**: 0.8 × the enemy's development (``PEACE_COST_BECOME_VASSAL``), only
+  where the casus belli allows it; 0.5 AE a development.
+* **Treaties** that depend on the two countries: humiliate a rival 40, end the
+  rivalry 30, revoke an elector 60 (25 AE), make them give up their claims on you 20;
+  and ones any war allows: military access 15, fleet basing 25, trade power 30, steer
+  trade 60.
 """
 
 from __future__ import annotations
@@ -25,6 +39,7 @@ from typing import Any
 from chancellor.context.campaign import Campaign, as_list
 from chancellor.context.war_check import COALITION_AE, NEAR_COALITION_AE
 from chancellor.context.wars import WarReport, development, war_score
+from chancellor.save.parser import get_all
 
 PROVINCE_COST = 0.8  # war score per development, as the 1.37 peace screen shows it
 RELEASE_SUBJECT = 0.4  # share of the subject's province costs
@@ -36,7 +51,22 @@ FIXED = (
     ("Annul their treaties with a country", 10.0),
     ("Gold: one loan's worth (up to five)", 5.0),
     ("Concede defeat (a white peace with prestige; alone)", 10.0),
+    ("Enforce military access", 15.0),
+    ("Fleet basing rights", 25.0),
+    ("Transfer trade power (50%)", 30.0),
+    ("Steer trade", 60.0),
 )
+RETURN_CORE = 0.8  # PEACE_COST_RETURN_CORE, a development
+RELEASE_ANNEXED = 0.8  # PEACE_COST_RELEASE_ANNEXED, a development
+BECOME_VASSAL = 0.8  # PEACE_COST_BECOME_VASSAL, a development
+VASSAL_AE = 0.5  # PO_BECOME_VASSAL_AE, a development
+RETURN_CORE_AE = 0.4  # PO_RETURN_CORES_AE, a core, only to the winner's subjects
+HUMILIATE_RIVAL = 40.0  # PEACE_COST_HUMILIATE_RIVAL
+END_RIVALRY = 30.0  # PEACE_COST_END_RIVALRY
+REVOKE_ELECTOR = 60.0  # PEACE_COST_REVOKE_ELECTOR
+REVOKE_ELECTOR_AE = 25.0  # PO_REVOKE_ELECTOR_AE
+GIVE_UP_CLAIMS = 20.0  # PEACE_COST_GIVE_UP_CLAIM
+RELEASES_LISTED = 6  # nations to release listed for each enemy, the largest first
 _NON_SOVEREIGN = {"tributary_state"}
 
 
@@ -72,6 +102,29 @@ class ProvinceDemand:
 
 
 @dataclass
+class OtherTerm:
+    """A peace term other than a province or a subject's release (D-114).
+
+    Attributes:
+        kind: ``return_cores``, ``release_nation``, ``vassalise`` or ``treaty``.
+        name: What it is, in a few words.
+        target: The country it is about (released, receiving cores, vassalised...).
+        cost: War score it costs.
+        ae: Aggressive expansion it adds (0 when none).
+        provinces: The provinces it moves, if any.
+        note: A condition the save cannot check (``""`` when none).
+    """
+
+    kind: str
+    name: str
+    target: str
+    cost: float
+    ae: float = 0.0
+    provinces: list[int] = field(default_factory=list)
+    note: str = ""
+
+
+@dataclass
 class PeaceOptions:
     """What the winning side can demand in one war.
 
@@ -82,6 +135,8 @@ class PeaceOptions:
         provinces: Provinces of the enemy side that can be demanded.
         releases: Enemy subjects that can be released: ``(subject, overlord, cost)``.
         development: Enemy country → ``(own development, with its non-tributary subjects)``.
+        others: Other terms (D-114): cores returned, nations released, vassalisation and
+            the treaties that depend on the two countries.
     """
 
     war: WarReport
@@ -90,6 +145,7 @@ class PeaceOptions:
     provinces: list[ProvinceDemand] = field(default_factory=list)
     releases: list[tuple[str, str, float]] = field(default_factory=list)
     development: dict[str, tuple[float, float]] = field(default_factory=dict)
+    others: list[OtherTerm] = field(default_factory=list)
 
 
 @dataclass
@@ -271,7 +327,116 @@ def peace_options(
             cost = min(MAX_RELEASE_SUBJECT, round(RELEASE_SUBJECT * province_cost(dev), 1))
             options.releases.append((subject, enemy, cost))
     options.provinces.sort(key=lambda p: (not p.war_goal, not p.justified, -p.development))
+    options.others = other_terms(campaign, war, tag)
     return options
+
+
+def other_terms(campaign: Campaign, war: WarReport, tag: str) -> list[OtherTerm]:
+    """The terms beyond provinces and subjects' releases (D-114), cheapest first."""
+    found: list[OtherTerm] = []
+    ours = [t for t in war.our_side if t != tag]
+    subjects = {str(s) for s in as_list((campaign.country(tag) or {}).get("subjects"))}
+    country = campaign.country(tag) or {}
+    rivals = {r.get("country") for r in get_all(country, "rival") if isinstance(r, dict)}
+    electors = set(campaign.electors)
+    in_empire = campaign.in_hre(tag)
+    for enemy in war.their_side:
+        enemy_country = campaign.country(enemy) or {}
+        owned = [p for p in as_list(enemy_country.get("owned_provinces")) if isinstance(p, int)]
+        returned: dict[str, list[int]] = {}
+        released: dict[str, list[int]] = {}
+        for province in owned:
+            cores = [str(c) for c in as_list((campaign.province(province) or {}).get("cores"))]
+            for core in cores:
+                if core == enemy:
+                    continue
+                if core in ours:
+                    returned.setdefault(core, []).append(province)
+                elif not campaign.exists(core) and _own_culture(campaign, core, province):
+                    released.setdefault(core, []).append(province)
+        for other, provinces in sorted(returned.items()):
+            dev = sum(development(campaign, p) for p in provinces)
+            ae = RETURN_CORE_AE * len(provinces) if other in subjects else 0.0
+            found.append(
+                OtherTerm(
+                    "return_cores",
+                    f"Return {campaign.name(other)}'s cores",
+                    other,
+                    round(RETURN_CORE * dev, 1),
+                    round(ae, 1),
+                    provinces,
+                )
+            )
+        # The largest few: a big enemy carries the cores of many old countries.
+        largest = sorted(
+            released.items(),
+            key=lambda item: -sum(development(campaign, p) for p in item[1]),
+        )[:RELEASES_LISTED]
+        for other, provinces in largest:
+            dev = sum(development(campaign, p) for p in provinces)
+            found.append(
+                OtherTerm(
+                    "release_nation",
+                    f"Release {campaign.name(other)} (from {campaign.name(enemy)})",
+                    other,
+                    round(RELEASE_ANNEXED * dev, 1),
+                    0.0,
+                    provinces,
+                    "if the game lets it be released (culture, a capital among them)",
+                )
+            )
+        if enemy in war.their_side[:1] or not war.their_side:  # the war leader
+            dev = float(enemy_country.get("raw_development") or 0)
+            found.append(
+                OtherTerm(
+                    "vassalise",
+                    f"Vassalise {campaign.name(enemy)}",
+                    enemy,
+                    round(BECOME_VASSAL * dev, 1),
+                    round(VASSAL_AE * dev, 1),
+                    note="if the casus belli allows it, and below 100 when it fits",
+                )
+            )
+        if enemy in rivals:
+            found.append(OtherTerm("treaty", "Humiliate a rival", enemy, HUMILIATE_RIVAL))
+            found.append(OtherTerm("treaty", "End the rivalry", enemy, END_RIVALRY))
+        if enemy in electors and in_empire:
+            found.append(
+                OtherTerm(
+                    "treaty", "Revoke their elector title", enemy, REVOKE_ELECTOR, REVOKE_ELECTOR_AE
+                )
+            )
+        if _claims_on(campaign, enemy, tag):
+            found.append(OtherTerm("treaty", "Give up their claims on you", enemy, GIVE_UP_CLAIMS))
+    found.sort(key=lambda t: (t.cost, t.name))
+    return found
+
+
+def _own_culture(campaign: Campaign, tag: str, province: int) -> bool:
+    """Whether a province has the culture of a country that no longer exists.
+
+    A gone country's cores lie far and wide (natives under colonies, old kingdoms):
+    only the land still of its culture is worth releasing it on.
+    """
+    country = campaign.country(tag) or {}
+    history = country.get("history") or {}
+    government = country.get("government") or history.get("government")
+    if isinstance(government, dict):  # the save: government={ government=native ... }
+        government = government.get("government")
+    if government == "native":
+        return False  # natives are not released in a peace
+    culture = country.get("primary_culture") or history.get("primary_culture")
+    data = campaign.province(province) or {}
+    return bool(culture) and data.get("culture") == culture
+
+
+def _claims_on(campaign: Campaign, claimant: str, tag: str) -> bool:
+    """Whether ``claimant`` holds claims on any province of ``tag``."""
+    for province in as_list((campaign.country(tag) or {}).get("owned_provinces")):
+        data = campaign.province(province) if isinstance(province, int) else None
+        if data and claimant in [str(c) for c in as_list(data.get("claims"))]:
+            return True
+    return False
 
 
 def render_peace(campaign: Campaign, all_options: list[PeaceOptions], listed: int = 12) -> str:
@@ -326,6 +491,17 @@ def render_peace(campaign: Campaign, all_options: list[PeaceOptions], listed: in
                 )
             if len(options.provinces) > listed:
                 lines.append(f"\n{len(options.provinces) - listed} more provinces not shown.")
+        if options.others:
+            lines += ["", "Other terms:"]
+            for term in options.others:
+                extra = [f"{term.cost:.1f}{_fits(term.cost, options.score)}"]
+                if term.ae:
+                    extra.append(f"{term.ae:.0f} AE")
+                if term.provinces:
+                    extra.append(f"{len(term.provinces)} provinces")
+                if term.note:
+                    extra.append(term.note)
+                lines.append(f"- {term.name}: " + ", ".join(extra))
         lines += ["", "Treaties: " + "; ".join(f"{name} {cost:.0f}" for name, cost in FIXED) + "."]
         if deal is not None and deal.provinces:
             lines += [

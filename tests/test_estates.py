@@ -199,3 +199,56 @@ def test_the_rules_are_read_from_the_game_files(tmp_path: Path):
         0.0,
         [{"has_estate": "estate_nobles"}, {"NOT": {"tag": "FRA"}}],
     )
+
+
+def test_influence_and_the_crown_land_interactions():
+    from chancellor.context.estates import interactions_of
+    from chancellor.game.estates import InfluenceRule, Interaction
+
+    world = WORLD.replace(
+        "granted_privileges={ { estate_nobles_land_rights 1455.3.14 } } }",
+        "granted_privileges={ { estate_nobles_land_rights 1455.3.14 } } "
+        'influence_modifier={ value=5.000 desc="EST_VAL_DIET_SUMMONED" date=1480.1.1 } } '
+        "interactions_last_used={ { 1 1458.6.1 } { 2 1440.1.1 } }",
+    )
+    campaign = Campaign({"player": "HAB", "date": "1460.1.1"}, parse(world), Localisation(NAMES))
+    rules = EstateRules(
+        estates={"estate_nobles": ["estate_nobles_land_rights"]},
+        privileges={
+            "estate_nobles_land_rights": Privilege(
+                "estate_nobles_land_rights", "estate_nobles", 5, influence=0.05
+            )
+        },
+        base_influence={"estate_nobles": 10.0, "estate_church": 10.0},
+        influence_rules={
+            "estate_nobles": [
+                InfluenceRule("EASTERN", {"technology_group": "eastern"}, 5.0),
+                InfluenceRule("X", {"odd": 1}, 9.0),
+            ]
+        },
+        interactions=[
+            Interaction("sale_of_titles", 0, 60, {"crown_land_share": 10}),
+            Interaction("summon_the_diet", 1, 60),
+            Interaction("seize_land", 2, 60, {"is_at_war": "no"}),
+        ],
+    )
+    known = {"technology_group": False, "is_at_war": True}
+
+    def condition(trigger):
+        return known.get(next(iter(trigger)))
+
+    nobles = estates_of(
+        campaign, "HAB", rules, condition=condition, effects={"nobles_influence_modifier": 0.1}
+    )[0]
+    # 10 base + 17 × 0.5 land + 5 privilege + 5 diet + 10 from modifiers; the eastern rule fails.
+    assert nobles.influence == 38.5 and nobles.unknown_conditions == 1
+    assert ("land", 8.5) in nobles.influence_parts
+    found = {i.key: i for i in interactions_of(campaign, "HAB", rules, condition)}
+    assert found["summon_the_diet"].ready_on == "1463.6.1"  # five years after 1458.6.1
+    assert found["seize_land"].ready_on is None and found["seize_land"].possible is True
+    assert found["sale_of_titles"].last_used is None and found["sale_of_titles"].possible is None
+    text = render_estates(campaign, "HAB", [nobles], interactions=list(found.values()))
+    assert "- Influence about 38% (base +10, land +8" in text
+    assert (
+        "- Summon the diet (an estate agenda): on cooldown until 1463.6.1 (used 1458.6.1)" in text
+    )

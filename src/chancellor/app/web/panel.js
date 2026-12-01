@@ -919,7 +919,7 @@ function claudeEntry(entry) {
   head.append(el("span", "claude-kind", KIND_LABEL[entry.kind] ? t(KIND_LABEL[entry.kind]) : entry.kind), el("span", "claude-date", entry.date));
   item.append(head);
   // An action's line ends with ". Why: …" (the reason Claude gave): shown apart.
-  const [what, why] = entry.text.split(/\.\s+Why:\s+/);
+  const [what, why] = entry.text.split(/\.\s+(?:Why|Por qué|Pourquoi)\s*:\s+/);
   item.append(el("p", "claude-what", what));
   if (why) item.append(el("p", "claude-why", why));
   if (entry.kind === "verified") item.classList.add(entry.done === "yes" ? "done" : "not-done");

@@ -87,3 +87,32 @@ def test_the_report(tmp_path: Path):
     assert toolbox.run("get_peace_options", {}).startswith("# Peace terms: Austria (HAB)")
     peace = Campaign({"player": "HAB"}, parse("countries={ HAB={ } }"), Localisation())
     assert "At peace." in render_peace(peace, [])
+
+
+def test_the_other_terms_depend_on_the_countries():
+    # Krakow carries Glogow's core (Glogow fights on our side: return it) and Masovia's
+    # (gone: release it); Poland is Austria's rival, an elector, and claims Wien.
+    world = (
+        WORLD.replace('-3={ name="Krakow" owner="POL" controller="POL" base_tax=10 }',
+                      '-3={ name="Krakow" owner="POL" controller="POL" base_tax=10 cores={ "GLG" "MAZ" } culture=masovian }')
+        .replace("GLG={ }", "GLG={ } MAZ={ history={ primary_culture=masovian } }")
+        .replace("HAB={ subjects={ HUN } }",
+                 'HAB={ subjects={ HUN } capital=6 owned_provinces={ 6 } rival={ country="POL" } }')
+        .replace("provinces={\n", 'provinces={\n    -6={ name="Wien" owner="HAB" hre=yes claims={ "POL" } base_tax=10 }\n', 1)
+        + 'empire={ electors={ "POL" } }\n'
+    )  # fmt: skip
+    campaign = Campaign({"player": "HAB", "date": "1537.12.17"}, parse(world), Localisation(NAMES))
+    (war,) = war_reports(campaign)
+    terms = {t.name: t for t in peace_options(campaign, war).others}
+    assert terms["Return GLG's cores"].cost == 8.0 and terms["Return GLG's cores"].ae == 0
+    assert (
+        terms["Release MAZ (from Polonia)"].provinces == [3]
+        and terms["Release MAZ (from Polonia)"].note
+    )
+    assert (terms["Vassalise Polonia"].cost, terms["Vassalise Polonia"].ae) == (242.4, 151.5)
+    assert terms["Humiliate a rival"].cost == 40 and terms["End the rivalry"].cost == 30
+    assert terms["Revoke their elector title"].ae == 25
+    assert terms["Give up their claims on you"].cost == 20
+    assert "Vassalise Lituania" not in terms  # only the war leader
+    text = render_peace(campaign, [peace_options(campaign, war)])
+    assert "- Humiliate a rival: 40.0 (fits)" in text and "Enforce military access 15" in text

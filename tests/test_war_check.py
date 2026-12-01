@@ -336,3 +336,25 @@ def test_subject_types_use_the_game_names(campaign: Campaign):
     attackers = {p.tag: p.roles for p in check_war(campaign, "BUR").attackers}
     assert attackers["LAN"] == ["subject (Vasallo)"]
     assert attackers["TRI"] == ["subject (Estado tributario)"]
+
+
+def test_a_royal_marriage_low_manpower_and_the_odds(campaign: Campaign, monkeypatch):
+    castile = campaign.country("CAS")
+    castile["active_relations"] = {"HAB": {"trust_value": 50}}
+    castile["manpower"], castile["max_manpower"] = 2.0, 20.0
+    monkeypatch.setattr(
+        campaign,
+        "active_links",
+        lambda kind: [{"first": "BUR", "second": "CAS"}] if kind == "royal_marriage" else [],
+    )
+    answer = call_to_arms(campaign, "CAS", "HAB", "BUR", defensive=False, odds=(10, 40))
+    # The wiki's -50 a point of stability: joining breaks the marriage (D-116).
+    assert answer.factors == [("a royal marriage with Burgundy broken (-1 stability)", -50.0)]
+    assert answer.notes == [
+        "its manpower is low (10%)",
+        "the odds look poor: 10 regiments with subjects against 40",
+    ]
+    assert answer.describe().endswith("; its manpower is low (10%); the odds look poor: 10 "
+                                      "regiments with subjects against 40")  # fmt: skip
+    good = call_to_arms(campaign, "CAS", "HAB", "BUR", defensive=False, odds=(90, 40))
+    assert good.notes[-1] == "the odds look good: 90 regiments against 40"

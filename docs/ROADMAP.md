@@ -59,7 +59,9 @@ the chat agent as a tool (D-009).
 - [x] Calls to arms checked against the declare-war window (D-109): another war -1000,
   diplomatic reputation +5 a point, war exhaustion -5, debt -2.5 a month, a distant war
 - [x] Diplomatic reputation matches the game's tooltip (9.46, D-109)
-- [ ] Calls to arms: a stability hit (-50 a point) and the AI's view of the odds
+- [x] Calls to arms (D-116): a stability hit (-50 a point, the wiki's figure) when joining
+  breaks a royal marriage with the enemy; the odds and the ally's low manpower as notes,
+  not points (the game weighs them, with no figure in the files or the wiki)
 - [x] `chancellor world`: great powers, rankings, alliance networks, major wars, unions, HRE
 - [x] Structured return types (dataclasses) shared by CLI rendering and agent tools
   (D-107): briefings are a `Briefing` of keyed sections; `--json` prints the structured
@@ -189,8 +191,9 @@ own context with the Phase 2–3 tools. See [VISION.md](VISION.md) for the comfo
     icon (one screen) and a flashing taskbar button for the docked panel (two screens)
   - [x] Watches: a Windows notification when one fires, and when the autonomous mode
     stops (D-106); `CHANCELLOR_NOTIFICATIONS=0` turns them off
-  - [ ] Watches: more metrics as requests show (an ally declaring war, a ruler or heir
-    dying); "or" between conditions if a request needs it
+  - [x] Watches: more metrics (D-117): allies at war in a war you are not in, has_heir,
+    ruler_age, ruler_id (a new ruler), loans, rebel_provinces
+  - [ ] Watches: "or" between conditions if a request needs it
   - [x] Strategy knowledge: the wiki as a searchable source (`search_wiki`, D-032), from
     the player's own `Special:Export` files. Retrieval checked on 2026-11-16 with 12
     queries from the play-tests (D-035): the right section came first for nearly all;
@@ -417,8 +420,11 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
   mothball at peace)
 - [x] Estates (D-098): privileges filtered by their conditions (`is_valid`,
   `can_select`) with the condition evaluator; grant_privilege checks them
-- [ ] Estates: estate influence, the other estate interactions; check the steps in the
-  game
+- [x] Estates (D-115): influence summed from the game's rules (base, land, privileges,
+  the save's temporary modifiers, conditional influence, ideas and policies), a warning
+  at 80 and 100; the crown land interactions (sale of titles, summon the diet, seize
+  land) with their cooldowns and conditions
+- [ ] Estates: check the influence against the estates' screen in the game
 - [x] Resume in a fresh conversation (D-086): after 12 status checks or 6 game months
   in one conversation, autonomy_status asks Claude to pause, note its plan and have the
   player open a new conversation; there autonomy_resume gives the brief (goal, mode,
@@ -430,8 +436,11 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
 - [x] Peace demands (D-099): the deal's AE is estimated; the autonomous mode's guard
   weighs it, and a deal the mode chose drops unclaimed provinces until the AE is within
   its limits
-- [ ] Peace demands: releases and other treaties; check the deal's AE against the peace
-  screen
+- [x] Peace demands (D-114): return cores, release a nation (its culture's land, no
+  natives), vassalise, and treaties by the two countries (humiliate and end a rivalry,
+  revoke an elector, give up claims) or any war (military access, fleet basing, trade
+  power, steer trade)
+- [ ] Peace demands: check the new terms and the deal's AE against the peace screen
 - [x] First live autonomous run (2026-11-24, Austria 1540.7 to 1541.9, prudent, "save
   600 ducats"): goal reached, autonomy ended itself; it moved armies to beat a revolt
   in Poznan, answered events and kept a diary. Findings: move_army ids guessed wrong
@@ -485,7 +494,8 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
 - [x] Let the player choose the panel's language: English, French or Spanish (D-111).
   The panel's own texts (tabs, headings, buttons, notes) come from one table per
   language; names from the game already follow the game's language. What Python writes
-  (advice, alerts, the war plan's reasons) stays in English for now.
+  (alerts, the journal's events, the war plan, goal progress, the autonomous mode's
+  diary) is translated on its way to the panel (D-113).
 - [x] A new colour palette for the panel and the floating icon, from the user (D-111).
 
 ### Ideas from the first autonomous session with the new tools (2026-11-30, the user's)

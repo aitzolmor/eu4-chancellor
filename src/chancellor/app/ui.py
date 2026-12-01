@@ -643,11 +643,13 @@ class PanelApi:
 
     def _watch_chart_requests(self, path: Path, interval: float = CHART_CHECK_SECONDS) -> None:
         """Follow ``show_chart`` requests until the app quits; older ones are ignored."""
-        last = (read_request(path) or {}).get("at")
+        # The whole request, not only its time: Windows' clock moves in ~15 ms steps, so
+        # two requests close together can carry the same "at".
+        last = read_request(path)
         while not self._stop_icon.wait(interval):
             request = read_request(path)
-            if request is not None and request.get("at") != last:
-                last = request.get("at")
+            if request is not None and request != last:
+                last = request
                 try:
                     self.show_requested_chart(request)
                 except Exception:  # noqa: BLE001 - a window error must not stop the watch

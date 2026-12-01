@@ -12,6 +12,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 MARKER = re.compile(r"CHANCELLOR\|(.*)$")
+# The game's own line when the player picks an option in an event window (D-083).
+CHOICE = re.compile(r"Selected event option (\d+) for event (\S+)")
 DATE = re.compile(r"\[(\d{3,4}\.\d{1,2}\.\d{1,2})\]")  # "EVENT [1534.07.22]:CHANCELLOR|..."
 
 
@@ -30,6 +32,11 @@ class ProbeReport:
         subjects: Tag → name of each subject the last month's check covered.
         subject_cb: Subject tag → target tag → the casus belli types that subject has.
         target_names: Tag → name of every target seen in the last month.
+        metrics: Metric name → its raw value last month, as written (the goal's
+            figures, D-070).
+        event_choices: Every option picked in an event window this game session:
+            ``(date, event id, option index)``, the date being the mod's last line
+            before it (the choice was on that day or later; D-083).
         last_date: The game date of the last mod line (``1534.07.22``), when the log
             line carries one.
     """
@@ -44,6 +51,8 @@ class ProbeReport:
     subjects: dict[str, str] = field(default_factory=dict)
     subject_cb: dict[str, dict[str, list[str]]] = field(default_factory=dict)
     target_names: dict[str, str] = field(default_factory=dict)
+    metrics: dict[str, str] = field(default_factory=dict)
+    event_choices: list[tuple[str, str, int]] = field(default_factory=list)
     last_date: str | None = None
 
 
@@ -67,6 +76,12 @@ def read_probe(path: Path) -> ProbeReport:
     subject: str | None = None  # the subject whose subcb lines follow
     text = path.read_bytes().decode("cp1252", errors="replace")
     for line in text.splitlines():
+        choice = CHOICE.search(line)
+        if choice:
+            report.event_choices.append(
+                (report.last_date or "", choice.group(2), int(choice.group(1)))
+            )
+            continue
         match = MARKER.search(line)
         if not match:
             continue
@@ -81,6 +96,7 @@ def read_probe(path: Path) -> ProbeReport:
             report.cb_targets, report.casus_belli = {}, {}
             report.subjects, report.subject_cb, report.target_names = {}, {}, {}
             report.ladder, report.direct = {}, None  # the war score too (D-063)
+            report.metrics = {}
             subject = None
         elif kind == "cbtarget" and len(rest) >= 2:
             report.cb_targets[rest[0]] = rest[1]
@@ -93,6 +109,8 @@ def read_probe(path: Path) -> ProbeReport:
             report.subject_cb.setdefault(subject, {}).setdefault(rest[0], []).append(rest[2])
         elif kind == "cb" and len(rest) >= 2:
             report.casus_belli.setdefault(rest[0], []).append(rest[1])
+        elif kind == "metric" and len(rest) >= 2:
+            report.metrics[rest[0]] = rest[1]
         elif kind == "treasury" and rest:
             report.treasury = rest[0]
         elif kind == "direct" and rest:
@@ -152,6 +170,12 @@ def render_probe(report: ProbeReport, path: Path) -> str:
             f"{report.target_names.get(tag, tag)} ({tag}): {', '.join(types)}"
             for sub, targets in report.subject_cb.items()
             for tag, types in targets.items()
+        ),
+        (
+            "6. The goal's figures, last month: "
+            + ", ".join(f"{name} {value}" for name, value in report.metrics.items())
+            if report.metrics
+            else "6. The goal's figures: none logged (an older mod; run `chancellor probe install`)"
         ),
         "",
         "Last lines:",

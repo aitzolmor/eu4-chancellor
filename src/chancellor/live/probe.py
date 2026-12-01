@@ -25,6 +25,13 @@ that channel is worth building on:
    can use: neighbours of the player or of the subject, the player's rivals, and
    holders of the player's claims or cores, leaving out the player's own subjects.
 
+5. The goal's figures, fresher than the last save (D-070): each month the mod exports
+   the numbers a goal can be measured by (:data:`PROBE_METRICS`: stability, prestige,
+   manpower percentage, monarch power, technology, development, war exhaustion,
+   overextension) with
+   ``trigger_value:<trigger>``, the way ``trigger_value:war_score`` proved exact, and
+   logs a ``metric`` line for each. The autonomous mode reads them between saves.
+
 Every line starts with ``CHANCELLOR|`` so :mod:`chancellor.live.gamelog` can find it.
 Nothing here changes the game: the event is hidden and only sets the mod's variables.
 """
@@ -59,6 +66,25 @@ DEFAULT_CB_TYPES = (
     "cb_hegemon",
     "cb_super_badboy",
 )
+# The goal's figures (D-070): metric name (chancellor.player.watches.METRICS) →
+# (the numeric trigger exported with trigger_value:, the factor that turns it into the
+# metric's unit). Percentages are fractions in triggers. The treasury has its own line.
+# ``trigger_value:manpower`` exports nonsense (-438051 in the user's game, 2026-11-24, with
+# 33 thousand men): manpower is derived from the percentage instead (live.figures).
+PROBE_METRICS: dict[str, tuple[str, float]] = {
+    "stability": ("stability", 1.0),
+    "prestige": ("prestige", 1.0),
+    "manpower_percent": ("manpower_percentage", 100.0),
+    "adm_power": ("adm_power", 1.0),
+    "dip_power": ("dip_power", 1.0),
+    "mil_power": ("mil_power", 1.0),
+    "adm_tech": ("adm_tech", 1.0),
+    "dip_tech": ("dip_tech", 1.0),
+    "mil_tech": ("mil_tech", 1.0),
+    "development": ("total_development", 1.0),
+    "war_exhaustion": ("war_exhaustion", 1.0),
+    "overextension": ("overextension_percentage", 100.0),
+}
 _TOP_LEVEL = re.compile(r"^([A-Za-z0-9_]+)\s*=\s*\{", re.MULTILINE)
 
 
@@ -148,6 +174,12 @@ def _events(cb_types: Sequence[str]) -> str:
         f'log = "CHANCELLOR|subcb|[This.GetTag]|[This.GetName]|{cb}" }}'
         for cb in cb_types
     )
+    metrics = "\n".join(
+        f"\t\texport_to_variable = {{ which = chancellor_m_{name} "
+        f"value = trigger_value:{trigger} }}\n"
+        f'\t\tlog = "CHANCELLOR|metric|{name}|[Root.chancellor_m_{name}.GetValue]"'
+        for name, (trigger, _) in PROBE_METRICS.items()
+    )
     ladder = "\n".join(
         f"\t\t\t\tif = {{ limit = {{ war_score_against = {{ who = PREV value = {value} }} }} "
         f"set_variable = {{ which = chancellor_ladder value = {value} }} }}"
@@ -175,6 +207,7 @@ country_event = {{
 \t\t\tvalue = treasury
 \t\t}}
 \t\tlog = "CHANCELLOR|treasury|[Root.chancellor_treasury.GetValue]"
+{metrics}
 \t\texport_to_variable = {{
 \t\t\twhich = chancellor_direct
 \t\t\tvalue = trigger_value:war_score

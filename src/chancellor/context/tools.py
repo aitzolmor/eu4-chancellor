@@ -8,39 +8,118 @@ caching.
 
 from __future__ import annotations
 
+import math
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 from functools import cached_property
 from pathlib import Path
 from typing import Any
 
-from chancellor.context.advice import Goal, goals_from, recommend, render_recommendations
-from chancellor.context.ae import render_ae_section
+from chancellor.context.act import (
+    MERCHANT_MODES,
+    PEACE_TERMS,
+    RISKY_KINDS,
+    UNIT_CATEGORIES,
+    ActionError,
+    ActionStore,
+    actions_path,
+    render_prepared,
+    render_verified,
+    save_name,
+)
+from chancellor.context.act import SUPPORTED as ACT_KINDS
+from chancellor.context.act import prepare as prepare_action
+from chancellor.context.act import verify as verify_action
+from chancellor.context.advice import (
+    Goal,
+    Recommendation,
+    goals_from,
+    recommend,
+    render_recommendations,
+)
+from chancellor.context.ae import conquest_ae, render_ae_section
 from chancellor.context.alerts import ReadyNow, ready_now
-from chancellor.context.campaign import Campaign, CountryLookupError, _date_key
-from chancellor.context.coring import coring_costs
+from chancellor.context.armies import armies_of, enemies_at_war, render_armies
+from chancellor.context.autonomy import (
+    DRILL_NOTE,
+    AutonomyError,
+    autonomy_path,
+    check_setbacks,
+    fresh_conversation_due,
+    last_progress,
+    last_roadmap_step,
+    render_resume,
+)
+from chancellor.context.autonomy import MODE_ALLOWS as AUTONOMY_ALLOWS
+from chancellor.context.autonomy import MODES as AUTONOMY_MODES
+from chancellor.context.autonomy import check_stop as check_autonomy_stop
+from chancellor.context.autonomy import finish as finish_autonomy
+from chancellor.context.autonomy import guard as autonomy_guard
+from chancellor.context.autonomy import harms_of as autonomy_harms
+from chancellor.context.autonomy import load as load_autonomy
+from chancellor.context.autonomy import note as note_autonomy
+from chancellor.context.autonomy import pace as autonomy_pace
+from chancellor.context.autonomy import render_status as render_autonomy
+from chancellor.context.autonomy import save as save_autonomy
+from chancellor.context.autonomy import start as start_autonomy
+from chancellor.context.campaign import (
+    Campaign,
+    CountryLookupError,
+    ProvinceLookupError,
+    _date_key,
+    as_list,
+)
+from chancellor.context.casus_belli import lookup_or_save
+from chancellor.context.conditions import Evaluator
+from chancellor.context.coring import coring_costs, permanent_claims
+from chancellor.context.country_effects import Source, country_effects, total
 from chancellor.context.decisions import check_decisions, render_decisions
+from chancellor.context.development import development_costs
+from chancellor.context.estates import estates_of, forts_of, render_estates, render_forts
+from chancellor.context.events import find_events, read_option, render_event
+from chancellor.context.guide import save_steps
+from chancellor.context.ideas import GroupFit, needs_of, rank_groups, render_ideas
 from chancellor.context.ledger import read_ledger, render_budget
+from chancellor.context.military import Quality, military_quality, side_strength
 from chancellor.context.missions import mission_tree, render_missions
-from chancellor.context.peace import peace_options, render_peace
-from chancellor.context.power import power_report
+from chancellor.context.peace import best_deal, peace_options, render_peace
+from chancellor.context.pending import pending as pending_dates
+from chancellor.context.power import PowerReport, power_report
+from chancellor.context.script import clean_text
 from chancellor.context.summarizer import summarize
 from chancellor.context.targets import find_targets, render_targets
 from chancellor.context.trade import render_trade, trade_line, trade_report
 from chancellor.context.war_check import check_war, render_war_check
+from chancellor.context.war_plan import WarPlan, render_war_plan, war_plan
+from chancellor.context.war_room import war_room
 from chancellor.context.wars import render_wars, war_reports
 from chancellor.context.world import render_world, world_overview
 from chancellor.game.ae_rules import AeRules
+from chancellor.game.buildings import building_costs
+from chancellor.game.cb_types import CbType, cb_types
 from chancellor.game.coring_rules import CoringRules
 from chancellor.game.decisions import DecisionLibrary
 from chancellor.game.development_rules import DevelopmentRules
+from chancellor.game.estates import EstateRules, estate_rules
+from chancellor.game.events import EventLibrary
+from chancellor.game.ideas import IdeaGroupInfo, idea_groups
 from chancellor.game.imperial_reforms import ImperialReformLibrary
+from chancellor.game.localisation import Localisation
+from chancellor.game.military_rules import MilitaryRules
 from chancellor.game.missions import MissionLibrary
 from chancellor.game.modifiers import ModifierLibrary
+from chancellor.game.positions import province_positions
 from chancellor.game.power_rules import PowerRules
+from chancellor.game.province_map import ProvinceMap
 from chancellor.game.rules import GameRules
+from chancellor.game.terrain import TerrainMap
 from chancellor.game.trade_nodes import TradeGraph
-from chancellor.live.casus_belli import load_casus_belli
+from chancellor.game.units import unit_kinds
+from chancellor.live.casus_belli import CasusBelliLookup, load_casus_belli
+from chancellor.live.figures import LiveFigures, load_figures
+from chancellor.live.gamelog import read_probe
 from chancellor.live.war_score import load_war_score
 from chancellor.player.charts import CHARTS, render_chart, request_path, write_request
 from chancellor.player.context import (
@@ -69,6 +148,13 @@ from chancellor.player.journal import (
     take_snapshot,
     trend_data,
 )
+from chancellor.player.roadmap import Roadmap, RoadmapError
+from chancellor.player.roadmap import from_dict as roadmap_from
+from chancellor.player.roadmap import render as render_roadmap
+from chancellor.player.roadmap import statuses as roadmap_statuses
+from chancellor.player.roadmap import to_dict as roadmap_dict
+from chancellor.player.roadmap import validate as validate_roadmap
+from chancellor.player.roadmap import view as roadmap_view
 from chancellor.player.watches import (
     Watch,
     WatchError,
@@ -78,6 +164,7 @@ from chancellor.player.watches import (
     show,
     validate_condition,
 )
+from chancellor.save.parser import LazyBlock, get_all
 from chancellor.wiki.store import render_hits, search, wiki_path
 
 WIKI_RESULTS = 4
@@ -118,6 +205,34 @@ class ToolInputError(ValueError):
 _COUNTRY = {
     "type": "string",
     "description": "Country tag (e.g. 'BUR') or name in the game's language (e.g. 'Borgoña').",
+}
+
+MEASURE_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "kind": {
+            "type": "string",
+            "enum": ["mission", "formable", "provinces", "country", "metric"],
+        },
+        "key": {"type": "string"},
+        "count": {"type": "integer"},
+        "subjects": {"type": "boolean"},
+        "state": {"type": "string", "enum": ["subject", "gone"]},
+        "condition": {
+            "type": "object",
+            "properties": {
+                "metric": {"type": "string"},
+                "op": {"type": "string", "enum": [">=", "<=", "is"]},
+                "value": {"type": ["number", "boolean"]},
+                "country": {"type": "string"},
+                "other": {"type": "string"},
+            },
+            "required": ["metric", "op", "value"],
+            "additionalProperties": False,
+        },
+    },
+    "required": ["kind"],
+    "additionalProperties": False,
 }
 
 TOOL_DEFINITIONS: list[dict[str, Any]] = [
@@ -364,36 +479,61 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                 "goal": {"type": "integer", "description": "The goal's id (#n)."},
                 "measures": {
                     "type": "array",
+                    "items": MEASURE_SCHEMA,
+                },
+            },
+            "required": ["goal", "measures"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "get_roadmap",
+        "description": (
+            "The campaign's roadmap: the steps towards the player's goals in order, each "
+            "measured on this save (done, current, late), as the panel's Roadmap tab shows "
+            "it. Read it when the player asks what is next in the long run or how the plan "
+            "is going; with none, it says how to draw one up."
+        ),
+        "input_schema": {"type": "object", "properties": {}, "additionalProperties": False},
+    },
+    {
+        "name": "set_roadmap",
+        "description": (
+            "Draw up or update the campaign's roadmap (replaces the whole of it; the panel's "
+            "Roadmap tab shows it). Use it when the player asks for a plan of the campaign, "
+            "built from their goals (get_player_context), the missions (get_missions), the "
+            "formable nations (get_decisions) and where to expand (get_expansion_targets). "
+            "3 to 8 steps in order, each a big step (a war, an alliance, a formable, a "
+            "region), with `why`, the year it should be done `by`, and how it is measured: "
+            "`goal` (a recorded goal's id, whose measures count) and/or `measures` (as in "
+            "track_goal). Mark `done` a step no measure shows once it is. When updating, keep "
+            "the steps that still hold. Tell the player what changed."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "summary": {
+                    "type": "string",
+                    "description": "Where the roadmap leads, in a sentence or two.",
+                },
+                "steps": {
+                    "type": "array",
                     "items": {
                         "type": "object",
                         "properties": {
-                            "kind": {
-                                "type": "string",
-                                "enum": ["mission", "formable", "provinces", "country", "metric"],
-                            },
-                            "key": {"type": "string"},
-                            "count": {"type": "integer"},
-                            "subjects": {"type": "boolean"},
-                            "state": {"type": "string", "enum": ["subject", "gone"]},
-                            "condition": {
-                                "type": "object",
-                                "properties": {
-                                    "metric": {"type": "string"},
-                                    "op": {"type": "string", "enum": [">=", "<=", "is"]},
-                                    "value": {"type": ["number", "boolean"]},
-                                    "country": {"type": "string"},
-                                    "other": {"type": "string"},
-                                },
-                                "required": ["metric", "op", "value"],
-                                "additionalProperties": False,
-                            },
+                            "title": {"type": "string"},
+                            "why": {"type": "string"},
+                            "by": {"type": "integer", "description": "In-game year."},
+                            "goal": {"type": "integer", "description": "A goal's id (#n)."},
+                            "measures": {"type": "array", "items": MEASURE_SCHEMA},
+                            "done": {"type": "boolean"},
                         },
-                        "required": ["kind"],
+                        "required": ["title"],
                         "additionalProperties": False,
                     },
                 },
             },
-            "required": ["goal", "measures"],
+            "required": ["steps"],
             "additionalProperties": False,
         },
     },
@@ -479,6 +619,179 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "prepare_action",
+        "description": (
+            "Before carrying out an action in the game for the player with computer use (only "
+            "when they asked you to do it): checks it against the save (is the mission still open "
+            "and complete, is there power or money enough), gives the numbered steps with the "
+            "game's own button names, marks the click to confirm with the player, and the rules "
+            "for acting. Kinds, as get_recommendations names them: complete_mission (target: "
+            "mission key), form_nation (decision key), buy_technology (adm, dip or mil), "
+            "buy_idea, raise_stability, repay_loan, core_province (province id), declare_war "
+            "(country); and for playing on your own: take_loan, build_building (province id, with "
+            "`building`: marketplace, temple, workshop...), offer_alliance and royal_marriage "
+            "(country), make_peace (the enemy war leader, with `terms`: demand, white_peace or "
+            "concede; a demand names the exact provinces); armies: recruit_regiment (province id, "
+            "with `unit`: infantry, cavalry or artillery), hire_mercenaries (province id, the "
+            "capital if omitted), move_army (the army's name or id from get_armies, with `to`: "
+            "the destination province id); diplomacy: improve_relations, set_rival and "
+            "annex_subject (country), fabricate_claim (province id), choose_idea_group (the "
+            "group's key, such as quality_ideas); save_game (a name, optional); economy: "
+            "hire_advisor and dismiss_advisor (`category`), set_maintenance (army or navy, with "
+            "`level` min or max; min only at peace), develop_province (a province, with "
+            "`category`: adm tax, dip production, mil manpower). Before a war, a peace or a red "
+            "line the steps begin with a named save to come back to. Afterwards, once the player "
+            "saved, call verify_action."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "kind": {"type": "string", "enum": list(ACT_KINDS)},
+                "target": {
+                    "type": "string",
+                    "description": (
+                        "Mission or decision key, adm/dip/mil, a province (id or name) or "
+                        "a country."
+                    ),
+                },
+                "building": {
+                    "type": "string",
+                    "description": "For build_building: the building's key (marketplace...).",
+                },
+                "terms": {"type": "string", "enum": list(PEACE_TERMS)},
+                "demands": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": (
+                        "For make_peace with demands: the provinces to demand (ids or "
+                        "names). Omitted: the occupied provinces the war score covers, war "
+                        "goal and claims first, then war reparations."
+                    ),
+                },
+                "unit": {"type": "string", "enum": list(UNIT_CATEGORIES)},
+                "to": {
+                    "type": "string",
+                    "description": "For move_army: the destination province (id or name).",
+                },
+                "category": {
+                    "type": "string",
+                    "enum": ["adm", "dip", "mil"],
+                    "description": "hire_advisor, dismiss_advisor, develop_province.",
+                },
+                "level": {
+                    "type": "string",
+                    "enum": ["min", "max"],
+                    "description": "set_maintenance.",
+                },
+                "mode": {
+                    "type": "string",
+                    "enum": list(MERCHANT_MODES),
+                    "description": "send_merchant: collect there, or steer trade on.",
+                },
+                "why": {
+                    "type": "string",
+                    "description": (
+                        "While playing on your own: why this action, in one sentence "
+                        "(it goes into the run's diary)."
+                    ),
+                },
+            },
+            "required": ["kind"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "verify_action",
+        "description": (
+            "After an action prepared with prepare_action was carried out and the player "
+            "saved: reads the newest save and says whether it is done (the mission "
+            "completed, the technology bought, the war declared...). Without `id`, the "
+            "latest prepared action."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {"id": {"type": "integer", "description": "The action's id."}},
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "start_autonomy",
+        "description": (
+            "Start the autonomous mode when the player asks Claude to play on its own "
+            "towards one of their recorded goals (record it with update_player_context and "
+            "measure it with track_goal first). `mode`: prudent (default: nothing that "
+            "leaves the country worse off), urgent (accepts loans, mercenaries, stability "
+            "hits, AE up to a coalition's edge, even wars) or desperate (only the goal "
+            "counts). Red lines ask the player in every mode. `years`: an in-game time "
+            "limit. Autonomy switches itself off when the goal is met. Then follow the loop "
+            "autonomy_status gives."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "goal": {"type": "integer", "description": "The goal's id (#n)."},
+                "mode": {"type": "string", "enum": list(AUTONOMY_MODES)},
+                "years": {"type": "integer", "description": "In-game years at most."},
+                "drill": {
+                    "type": "boolean",
+                    "description": (
+                        "A drill: choose and check actions as in a real run, but never "
+                        "touch the game; say what you would click instead."
+                    ),
+                },
+            },
+            "required": ["goal"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "autonomy_status",
+        "description": (
+            "While playing autonomously, call it before every action: it says whether to "
+            "go on or STOP (the player pressed Stop, the goal is met, the time limit "
+            "passed, the country is bankrupt or losing a war, stability at -3, rebels "
+            "holding the capital or several provinces, war exhaustion or overextension "
+            "past the mode's limit, a coalition formed), warnings before those, the "
+            "goal's progress, the mode's rules and the loop to follow. A stop ends the "
+            "autonomous mode."
+        ),
+        "input_schema": {"type": "object", "properties": {}, "additionalProperties": False},
+    },
+    {
+        "name": "autonomy_resume",
+        "description": (
+            "When the player asks you to carry on the autonomous mode in a new conversation "
+            "(«continúa el modo autónomo»): the brief of the run so far (goal, mode, your "
+            "latest plan, actions to verify, the latest diary) followed by the status and "
+            "the loop. Call it first in that conversation, then follow the loop."
+        ),
+        "input_schema": {"type": "object", "properties": {}, "additionalProperties": False},
+    },
+    {
+        "name": "autonomy_note",
+        "description": (
+            "While playing on your own: write one line in the run's diary, which the player "
+            "reads in the panel and in the final report: the option you chose in an event "
+            "and why, a plan, something you saw on screen. Actions are written by "
+            "prepare_action (give it `why`), checks by verify_action."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {"text": {"type": "string"}},
+            "required": ["text"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "stop_autonomy",
+        "description": "End the autonomous mode, when the player says so in the chat.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"reason": {"type": "string"}},
+            "additionalProperties": False,
+        },
+    },
+    {
         "name": "get_trade",
         "description": (
             "A country's trade, read from the save: its home trade node and its share of "
@@ -488,6 +801,61 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
             "nearest first), the nodes feeding home where it has no power, and who embargoes "
             "it. Use it for any question about trade income, merchants, trade steering or "
             "where to put a trade capital or centre of trade. Omit `country` for the player."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {"country": _COUNTRY},
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "get_event",
+        "description": (
+            "When an event window is on screen: give its title as the window shows it (or "
+            "the event id) and, if several events could share it, the options' texts. It "
+            "finds the event in the game files and says what each option does: the effects "
+            "in words, the hidden effects the tooltip leaves out, the events it fires next, "
+            "its costs and red lines, and how often the AI picks it. While the autonomous "
+            "mode runs, each option also gets the mode's verdict: choose an allowed one."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "title": {"type": "string", "description": "The title on screen, or an id."},
+                "options": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "The options' texts on screen, in order.",
+                },
+            },
+            "required": ["title"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "get_war_plan",
+        "description": (
+            "A plan for each of the player's wars: what to do now (ask for peace, seek or "
+            "avoid battle, retake land), the enemy provinces to besiege in order (the war "
+            "goal, forts, the capital, claims and cores, then the richest; harsh winters "
+            "flagged), the armies on both sides, and what the war score covers now. "
+            "`enemy` picks the war against that country."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {"enemy": _COUNTRY},
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "get_armies",
+        "description": (
+            "A country's land armies from the save: each army's name and id, where it "
+            "stands (province id, owner, occupier), its infantry, cavalry and artillery, "
+            "men, strength, morale, general, and where it is marching; regiments being "
+            "recruited; and, at war, the enemies' armies. Use it before moving or "
+            "recruiting troops (prepare_action move_army, recruit_regiment). Omit "
+            "`country` for the player."
         ),
         "input_schema": {
             "type": "object",
@@ -507,6 +875,37 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
             "a separate peace. The war score is against the enemy war leader: monthly when "
             "the probe mod runs, otherwise the game's last quarterly check. "
             "Omit `country` for the player."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {"country": _COUNTRY},
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "get_idea_groups",
+        "description": (
+            "Which idea group to take next: the slots used, the groups taken, and the open "
+            "groups the country may pick ranked by how well their modifiers fit what the "
+            "save shows (war, aggressive expansion, overextension, debt, subjects, "
+            "religious unity), with what each gives. Use it before advising or choosing an "
+            "idea group (prepare_action choose_idea_group), and weigh it with the player's "
+            "goals and search_wiki. Omit `country` for the player."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {"country": _COUNTRY},
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "get_estates",
+        "description": (
+            "A country's estates: each one's loyalty and land, its granted privileges and "
+            "the ones it can be granted (with their keys and land share), and the crown "
+            "land. Use it before granting or revoking a privilege or seizing land "
+            "(prepare_action grant_privilege, revoke_privilege, seize_land), or for a "
+            "question about estates, crown land or absolutism. Omit `country` for the player."
         ),
         "input_schema": {
             "type": "object",
@@ -587,8 +986,37 @@ _SCHEMAS: dict[str, dict[str, _Field]] = {
     "get_campaign_journal": {"saves": _Field(int)},
     "get_trends": {"countries": _Field(list)},
     "show_chart": {"chart": _Field(str, required=True), "countries": _Field(list)},
+    "prepare_action": {
+        "kind": _Field(str, required=True),
+        "target": _Field(str),
+        "building": _Field(str),
+        "terms": _Field(str),
+        "demands": _Field(list),
+        "unit": _Field(str),
+        "to": _Field(str),
+        "why": _Field(str),
+        "category": _Field(str),
+        "level": _Field(str),
+        "mode": _Field(str),
+    },
+    "get_estates": {"country": _Field(str)},
+    "get_idea_groups": {"country": _Field(str)},
+    "verify_action": {"id": _Field(int)},
+    "start_autonomy": {
+        "goal": _Field(int, required=True),
+        "mode": _Field(str),
+        "years": _Field(int),
+        "drill": _Field(bool),
+    },
+    "autonomy_status": {},
+    "stop_autonomy": {"reason": _Field(str)},
+    "autonomy_note": {"text": _Field(str, required=True)},
+    "autonomy_resume": {},
     "get_trade": {"country": _Field(str)},
     "get_wars": {"country": _Field(str)},
+    "get_armies": {"country": _Field(str)},
+    "get_war_plan": {"enemy": _Field(str)},
+    "get_event": {"title": _Field(str, required=True), "options": _Field(list)},
     "get_peace_options": {},
     "get_budget": {"country": _Field(str)},
     "create_watch": {
@@ -599,6 +1027,8 @@ _SCHEMAS: dict[str, dict[str, _Field]] = {
         "goal": _Field(int, required=True),
         "measures": _Field(list, required=True),
     },
+    "get_roadmap": {},
+    "set_roadmap": {"summary": _Field(str), "steps": _Field(list, required=True)},
     "update_player_context": {
         "action": _Field(str, required=True),
         "kind": _Field(str),
@@ -732,12 +1162,93 @@ class Toolbox:
             power_rules=self._power_rules,
             development=development,
             coring=self._coring_rules if self.game_dir else None,
+            power_effects=self._effects(tag),
+            coring_options=self._coring_options(tag),
+            live_war_score=load_war_score(self.campaign, self.game_log).data
+            if tag == self.campaign.player
+            else None,
         )
         if self.game_dir is not None:  # a pointer to the trade tool (D-046)
             line = trade_line(trade_report(self.campaign, self._trade_graph, tag))
             if line:
                 text = f"{text.rstrip()}\n\n_{line}_\n"
         return text
+
+    def _get_event(self, args: dict[str, Any]) -> str:
+        library = self._events
+        title = str(args["title"])
+        options = [str(o) for o in args.get("options") or []]
+        possible = None
+        if self.game_dir is not None:
+            evaluator = Evaluator(self.campaign, self._rules, self.campaign.player)
+
+            def possible(event: Any) -> bool | None:
+                if event.kind != "country_event" or not event.trigger:
+                    return None
+                return evaluator.country(event.trigger)
+
+        events = find_events(self.campaign, library, title, options, possible)
+        path = autonomy_path(self.context_file)
+        state = load_autonomy(path)
+        mode = state.mode if state is not None and state.running else None
+        if state is not None and state.running and events:  # the run's diary (D-075)
+            found = events[0]
+            text = f"«{self.campaign.loc.get(found.title, '') or title}» (`{found.id}`)"
+            if len(events) > 1:
+                text += f", or one of {len(events) - 1} more with this title"
+            note_autonomy(state, self._today(), "event", text, event=found.id)
+            save_autonomy(path, state)
+        modifiers = self._modifiers if self.game_dir is not None else None
+        return render_event(self.campaign, events, library, modifiers, mode, title, self._english)
+
+    def _get_war_plan(self, args: dict[str, Any]) -> str:
+        enemy = self._tag(str(args["enemy"])) if args.get("enemy") else None
+        plans = self.war_plans(enemy)
+        if enemy and not plans:
+            raise ToolInputError(f"You are not at war with {self.campaign.name(enemy)}.")
+        return render_war_plan(self.campaign, plans)
+
+    def war_plans(self, enemy: str | None = None) -> list[WarPlan]:
+        """A plan for each of the player's wars (or the one against ``enemy``; D-077)."""
+        wars = war_reports(self.campaign, self.campaign.player)
+        total = len(wars)
+        if enemy:
+            wars = [w for w in wars if enemy in w.their_side]
+        live = load_war_score(self.campaign, self.game_log).data
+        return [
+            war_plan(
+                self.campaign,
+                w,
+                live=live,
+                wars=total,
+                kinds=self._unit_kinds,
+                province_map=self._province_map,
+                strengths=self.strengths([*w.our_side, *w.their_side])
+                if self.game_dir is not None
+                else None,
+                positions=self._positions,
+                terrain=self._terrain,
+            )
+            for w in wars
+        ]
+
+    def war_room(self) -> list[dict[str, Any]]:
+        """The panel's War tab: each war's forces, score, peace and objectives (D-091)."""
+        rooms = []
+        for plan in self.war_plans():
+            tags = [*plan.war.our_side, *plan.war.their_side]
+            qualities = (
+                {t: q for t in tags if (q := self.military_quality(t)) is not None}
+                if self.game_dir is not None
+                else None
+            )
+            rooms.append(war_room(self.campaign, plan, self._unit_kinds, qualities))
+        return rooms
+
+    def _get_armies(self, args: dict[str, Any]) -> str:
+        tag = self._tag(args.get("country"))
+        kinds = unit_kinds(self.game_dir) if self.game_dir is not None else None
+        return render_armies(self.campaign, tag, kinds)
 
     def _get_wars(self, args: dict[str, Any]) -> str:
         tag = self._tag(args.get("country"))
@@ -752,9 +1263,181 @@ class Toolbox:
         options = [peace_options(self.campaign, w, live=live, wars=len(wars)) for w in wars]
         return render_peace(self.campaign, options)
 
+    def _peace_deal(self, enemy: str, demands: list[Any], mode: str | None = None) -> Any:
+        """The demands of a peace with ``enemy``: the ones asked for, or the best (D-093).
+
+        With the game files the deal's AE is estimated (D-099); while the autonomous mode
+        runs, a deal it chose itself drops unclaimed provinces, largest first, until the
+        AE is within the mode's limits.
+        """
+        wars = war_reports(self.campaign, self.campaign.player)
+        war = next((w for w in wars if enemy in w.their_side), None)
+        if war is None:
+            return None
+        live = load_war_score(self.campaign, self.game_log).data
+        options = peace_options(self.campaign, war, live=live, wars=len(wars))
+        try:
+            wanted = [self.campaign.resolve_province(str(d)) for d in demands]
+            deal = best_deal(options, wanted or None)
+        except (ProvinceLookupError, ValueError) as exc:
+            raise ToolInputError(str(exc)) from exc
+        if deal is None or self.game_dir is None:
+            return deal
+        deal.ae = self._deal_ae(deal)
+        allowed = AUTONOMY_ALLOWS.get(mode or "", frozenset()) if mode else None
+        while allowed is not None and not wanted and deal.ae_harm not in (None, *allowed):
+            unclaimed = [p for p in deal.provinces if not p.claimant]
+            if not unclaimed:
+                break
+            deal = deal.without(max(unclaimed, key=lambda p: p.development))
+            deal.ae = self._deal_ae(deal)
+        return deal
+
+    def _deal_ae(self, deal: Any) -> Any:
+        """The AE of a deal's provinces; those a subject claims go to it and add none."""
+        player = self.campaign.player
+        taken = [p.province for p in deal.provinces if p.claimant in ("", player)]
+        extra = self._extra_efficiency(player)
+        return conquest_ae(self.campaign, self._ae_rules, self._rules, taken, None, extra)
+
     def _get_budget(self, args: dict[str, Any]) -> str:
         tag = self._tag(args.get("country"))
-        return render_budget(self.campaign, read_ledger(self.campaign, tag))
+        forts = forts_of(self.campaign, tag, self._province_map)
+        budget = render_budget(self.campaign, read_ledger(self.campaign, tag))
+        return budget.rstrip("\n") + "\n" + render_forts(self.campaign, forts)
+
+    def _get_estates(self, args: dict[str, Any]) -> str:
+        tag = self._tag(args.get("country"))
+        if self.game_dir is None:
+            return render_estates(self.campaign, tag, estates_of(self.campaign, tag))
+        possible = self._privilege_possible(tag)
+        estates = estates_of(self.campaign, tag, self._estate_rules, possible)
+        return render_estates(self.campaign, tag, estates)
+
+    def _privilege_possible(self, tag: str) -> Callable[[Any], bool | None]:
+        """Whether a privilege's conditions hold for ``tag`` (``None``: unknown; D-098)."""
+        evaluator = Evaluator(self.campaign, self._rules, tag, self._missions)
+
+        def possible(privilege: Any) -> bool | None:
+            found = [evaluator.country(block) for block in privilege.conditions]
+            return False if False in found else None if None in found else True
+
+        return possible
+
+    def _power_report(self, tag: str) -> PowerReport:
+        """Monarch power, with the technology cost changes of ideas, reforms... (D-105)."""
+        return power_report(self.campaign, self._power_rules, tag, self._effects(tag))
+
+    def _effects(self, tag: str, active: bool = False) -> list[Source] | None:
+        """The country's modifiers by source (D-105); ``None`` without the game files.
+
+        Args:
+            tag: The country.
+            active: Whether to count its active (event) modifiers too.
+        """
+        if self.game_dir is None:
+            return None
+        evaluator = Evaluator(self.campaign, self._rules, tag, self._missions)
+        return country_effects(
+            self.campaign,
+            tag,
+            self._military_rules,
+            advisor_types=self._advisor_types(tag),
+            modifiers=self._modifiers if active else None,
+            imperial=self._imperial_reforms,
+            holds=evaluator.country,
+        )
+
+    def _call_to_arms_inputs(self) -> dict[str, Any]:
+        """Diplomatic reputation and map distances for allies' calls to arms (D-109)."""
+        if self.game_dir is None:
+            return {}
+        reputations: dict[str, float] = {}
+        distances: dict[tuple[str, str], float | None] = {}
+
+        def reputation(tag: str) -> float | None:
+            if tag not in reputations:
+                effects = self._effects(tag, active=True) or []
+                reputations[tag] = total(effects, "diplomatic_reputation")[0]
+            return reputations[tag]
+
+        def distance(one: str, other: str) -> float | None:
+            if (one, other) not in distances:
+                distances[(one, other)] = self._nearest(one, other)
+            return distances[(one, other)]
+
+        return {"reputation": reputation, "distance": distance}
+
+    def _nearest(self, one: str, other: str) -> float | None:
+        """Map pixels between two countries' nearest provinces (``None`` if unknown)."""
+        positions = self._positions or {}
+
+        def cities(tag: str) -> list[tuple[float, float]]:
+            owned = as_list((self.campaign.country(tag) or {}).get("owned_provinces"))
+            return [positions[p] for p in owned if isinstance(p, int) and p in positions]
+
+        mine, theirs = cities(one), cities(other)
+        if not mine or not theirs:
+            return None
+        return min(math.dist(a, b) for a in mine for b in theirs)
+
+    def _extra_efficiency(self, tag: str) -> float:
+        """Administrative efficiency beyond technology's: absolutism, reforms... (D-105)."""
+        effects = self._effects(tag, active=True)
+        return total(effects, "administrative_efficiency")[0] if effects else 0.0
+
+    def _coring_options(self, tag: str) -> dict[str, Any]:
+        """What coring costs also depend on (D-105): efficiency, permanent claims, ideas."""
+        if self.game_dir is None:
+            return {}
+
+        def enemy_core_creation(holder: str) -> float:
+            effects = self._effects(holder) if self.campaign.exists(holder) else None
+            return total(effects, "enemy_core_creation")[0] if effects else 0.0
+
+        return {
+            "extra_efficiency": self._extra_efficiency(tag),
+            "permanent": permanent_claims(
+                self.campaign, tag, self._missions, self._rules.geography
+            ),
+            "enemy_core_creation": enemy_core_creation,
+        }
+
+    def idea_fits(self, tag: str) -> list[GroupFit]:
+        """The idea groups the country can take, best fit first (D-103)."""
+        evaluator = Evaluator(self.campaign, self._rules, tag, self._missions)
+
+        def allowed(group: Any) -> bool | None:
+            return evaluator.country(group.trigger) if group.trigger else True
+
+        return rank_groups(self.campaign, tag, self._idea_groups, allowed)
+
+    def _get_idea_groups(self, args: dict[str, Any]) -> str:
+        tag = self._tag(args.get("country"))
+        self._game_dir()  # the groups are in the game files
+        ranked = self.idea_fits(tag)
+        power = self._power_report(tag) if self._power_rules else None
+        slots = (len(power.idea_groups), power.idea_slots) if power else None
+        points = dict(power.points) if power else None
+        needs = needs_of(self.campaign, tag)
+        return render_ideas(self.campaign, tag, ranked, needs, slots, points)
+
+    def _trade_node(self, query: str) -> str:
+        """A trade node's key from its key or its name in the game's language."""
+        wanted = query.strip().lower()
+        block = self.campaign.gamestate.get("trade", {})
+        trade = block.parse() if isinstance(block, LazyBlock) else block
+        nodes = [
+            str(n.get("definitions"))
+            for n in (get_all(trade, "node") if isinstance(trade, dict) else [])
+            if isinstance(n, dict)
+        ]
+        if not nodes:
+            return query.strip()
+        for node in nodes:
+            if node.lower() == wanted or self.campaign.text(node).lower() == wanted:
+                return node
+        raise ToolInputError(f"No trade node '{query}' (get_trade names the nodes).")
 
     def _get_trade(self, args: dict[str, Any]) -> str:
         tag = self._tag(args.get("country"))
@@ -764,14 +1447,21 @@ class Toolbox:
     def _check_war(self, args: dict[str, Any]) -> str:
         target = self._tag(args["target"])
         attacker = self._tag(args.get("attacker"))
-        text = render_war_check(
-            self.campaign,
-            check_war(self.campaign, target, attacker),
-            load_casus_belli(self.campaign, self.game_log),
+        report = check_war(self.campaign, target, attacker, **self._call_to_arms_inputs())
+        tags = [p.tag for p in (*report.attackers, *report.defenders)]
+        qualities = (
+            {t: q for t in tags if (q := self.military_quality(t)) is not None}
+            if self.game_dir is not None
+            else None
         )
+        live = load_war_score(self.campaign, self.game_log).data
+        text = render_war_check(self.campaign, report, self._casus_belli([target]), qualities, live)
         if self.game_dir is None:
             return text
-        section = render_ae_section(self.campaign, self._ae_rules, self._rules, target, attacker)
+        extra = self._extra_efficiency(attacker or self.campaign.player)
+        section = render_ae_section(
+            self.campaign, self._ae_rules, self._rules, target, attacker, extra
+        )
         return f"{text}\n{section}"
 
     def _get_world_overview(self, args: dict[str, Any]) -> str:
@@ -843,14 +1533,25 @@ class Toolbox:
                 "such as low_countries_region)."
             )
 
-    def goal_progress(self) -> dict[int, list[GoalProgress]]:
-        """Each measured goal's progress on this save (D-061)."""
+    def goal_progress(self, live: LiveFigures | None = None) -> dict[int, list[GoalProgress]]:
+        """Each measured goal's progress on this save (D-061).
+
+        Args:
+            live: The probe mod's newer figures (D-070): measures about the player's own
+                numbers read them instead of the save.
+        """
         store = PlayerContextStore(self.context_file)
         view = store.view(self._save_key())
         goals = [e for e in (view.campaign.entries if view.campaign else []) if e.track]
-        if not goals:
-            return {}
         measures = {g.id: [m for m in map(measure_from, g.track) if m] for g in goals}
+        return self.measure_progress(measures, live)
+
+    def measure_progress(
+        self, measures: dict[Any, list[Measure]], live: LiveFigures | None = None
+    ) -> dict[Any, list[GoalProgress]]:
+        """Measures on this save, by whatever key groups them (a goal, a roadmap step)."""
+        if not measures:
+            return {}
         kinds = {m.kind for ms in measures.values() for m in ms}
         missions: dict[str, Any] = {}
         decisions: dict[str, Any] = {}
@@ -887,11 +1588,68 @@ class Toolbox:
                     missions=missions,
                     decisions=decisions,
                     geography=geography,
+                    live=live.values if live else None,
                 )
                 for m in items
             ]
             for goal_id, items in measures.items()
         }
+
+    def _roadmap_status(self) -> tuple[Any, list[Any]]:
+        """The campaign's roadmap and each step's status on this save (D-094)."""
+        view = PlayerContextStore(self.context_file).view(self._save_key())
+        roadmap = roadmap_from(view.campaign.roadmap if view.campaign else None)
+        if roadmap is None:
+            return None, []
+        entries = view.campaign.entries if view.campaign else []
+        goals = {e.id: e for e in entries if e.kind == "goal"}
+        measures: dict[Any, list[Measure]] = {}
+        for number, step in enumerate(roadmap.steps):
+            own = [m for m in map(measure_from, step.measures) if m]
+            goal = goals.get(step.goal) if step.goal is not None else None
+            linked = [m for m in map(measure_from, goal.track) if m] if goal else []
+            measures[number] = own + linked
+        progress = self.measure_progress(measures)
+        year = int(self.campaign.date.split(".")[0])
+        found = roadmap_statuses(
+            roadmap, [progress.get(n, []) for n in range(len(roadmap.steps))], year
+        )
+        return roadmap, found
+
+    def roadmap(self) -> dict[str, Any] | None:
+        """The panel's Roadmap tab (D-094): the steps and how far each is, or ``None``."""
+        roadmap, found = self._roadmap_status()
+        return roadmap_view(roadmap, found)
+
+    def _get_roadmap(self, args: dict[str, Any]) -> str:
+        roadmap, found = self._roadmap_status()
+        return render_roadmap(self.campaign.label(self.campaign.player), roadmap, found)
+
+    def _set_roadmap(self, args: dict[str, Any]) -> str:
+        try:
+            summary, steps, measures = validate_roadmap(args.get("summary"), args["steps"])
+        except RoadmapError as exc:
+            raise ToolInputError(str(exc)) from exc
+        key = self._save_key()
+        store = PlayerContextStore(self.context_file)
+        view = store.view(key)
+        entries = view.campaign.entries if view.campaign else []
+        goals = {e.id for e in entries if e.kind == "goal"}
+        for number, (step, items) in enumerate(zip(steps, measures, strict=True), 1):
+            if step.goal is not None and step.goal not in goals:
+                raise ToolInputError(
+                    f"Step {number}: no goal #{step.goal} in this campaign (get_player_context)."
+                )
+            for measure in items:
+                self._check_measure(measure)
+            step.measures = [measure_dict(m) for m in items]
+        roadmap = Roadmap(summary, steps, self.campaign.date, date.today().isoformat())
+        store.set_roadmap(key, roadmap_dict(roadmap))
+        roadmap_now, found = self._roadmap_status()
+        return (
+            render_roadmap(self.campaign.label(self.campaign.player), roadmap_now, found)
+            + "\nSaved: it shows in the panel's Roadmap tab.\n"
+        )
 
     def _create_watch(self, args: dict[str, Any]) -> str:
         raw = args["conditions"]
@@ -1066,6 +1824,540 @@ class Toolbox:
             shown = False
         return render_chart(self.trends(), chart, shown)
 
+    def _prepare_action(self, args: dict[str, Any]) -> str:
+        kind, target = str(args["kind"]), args.get("target")
+        if kind in COUNTRY_ACTIONS and target:
+            target = self._tag(str(target))
+        try:  # provinces by name too: ids guessed by the model were wrong (D-081)
+            if kind in PROVINCE_ACTIONS and target:
+                target = str(self.campaign.resolve_province(str(target)))
+            if kind == "move_army" and args.get("to"):
+                args = {**args, "to": str(self.campaign.resolve_province(str(args["to"])))}
+        except ProvinceLookupError as exc:
+            raise ToolInputError(str(exc)) from exc
+        extra: dict[str, Any] = {}
+        if kind == "build_building":
+            building = str(args.get("building") or "").strip().lower()
+            costs = building_costs(self.game_dir) if self.game_dir is not None else {}
+            if costs and building and building not in costs:
+                raise ToolInputError(
+                    f"No building '{building}' in the game files; one of: {', '.join(costs)}."
+                )
+            extra |= {"building": building or None, "building_cost": costs.get(building)}
+        if kind in ("grant_privilege", "revoke_privilege") and target:
+            privilege = self._estate_rules.privileges.get(str(target)) if self.game_dir else None
+            if self.game_dir is not None and privilege is None:
+                raise ToolInputError(
+                    f"No privilege '{target}' in the game files (get_estates lists them)."
+                )
+            extra["privilege"] = privilege
+            if privilege is not None and kind == "grant_privilege":
+                extra["privilege_allowed"] = self._privilege_possible(self.campaign.player)(
+                    privilege
+                )
+        if kind in ("send_merchant", "recall_merchant") and target:
+            target = self._trade_node(str(target))
+            extra["mode"] = args.get("mode")
+        if kind == "make_peace":
+            extra["terms"] = args.get("terms")
+            if (args.get("terms") or "demand") == "demand" and target:
+                running = load_autonomy(autonomy_path(self.context_file))
+                mode = running.mode if running is not None and running.running else None
+                extra["deal"] = self._peace_deal(str(target), args.get("demands") or [], mode)
+        if kind == "recruit_regiment":
+            extra["unit"] = args.get("unit")
+        if kind == "move_army":
+            extra["to"] = args.get("to")
+        tag = self.campaign.player
+        if self.game_dir is not None and kind in ("complete_mission", "form_nation"):
+            ready = self.ready()
+            extra["ready_missions"] = ready.missions if ready else None
+            extra["ready_formables"] = ready.formables if ready else None
+            decision = self._decisions.get(str(target)) if kind == "form_nation" else None
+            extra["forms"] = decision.forms if decision else None
+        if kind in ("hire_advisor", "dismiss_advisor", "develop_province", "set_maintenance"):
+            extra |= {"category": args.get("category"), "level": args.get("level")}
+        if self._power_rules and kind in ("hire_advisor", "dismiss_advisor"):
+            extra["hired"] = self._hired_advisors()
+        if self.game_dir is not None and kind == "develop_province" and target:
+            costs = development_costs(
+                self.campaign, self._development_rules, self._rules, self.campaign.player
+            )
+            extra["development_cost"] = next(
+                (c.cost for c in costs if str(c.province) == str(target)), None
+            )
+        if self._power_rules and kind == "choose_idea_group":
+            power = self._power_report(tag)
+            extra["free_idea_slots"] = max(power.idea_slots - len(power.idea_groups), 0)
+        if self._power_rules and kind in ("buy_technology", "buy_idea", "raise_stability"):
+            power = self._power_report(tag)
+            tech = power.techs.get(str(target)) if kind == "buy_technology" else None
+            extra |= {
+                "tech_cost": tech.cost if tech else None,
+                "idea_cost": power.idea_cost if kind == "buy_idea" else None,
+                "stability_cost": power.stability_cost if kind == "raise_stability" else None,
+            }
+        if self.game_dir is not None and kind == "core_province" and target:
+            costs = coring_costs(
+                self.campaign, self._coring_rules, self._rules, tag, **self._coring_options(tag)
+            )
+            extra["core_cost"] = next((c.cost for c in costs if str(c.province) == target), None)
+        try:
+            prepared = prepare_action(self.campaign, kind, target, **extra)
+        except ActionError as exc:
+            raise ToolInputError(str(exc)) from exc
+        state = load_autonomy(autonomy_path(self.context_file))
+        verdict = None
+        if state is not None and state.running:
+            facts = self._action_facts(kind, target)
+            if kind == "make_peace":
+                facts["terms"] = args.get("terms") or "demand"
+                deal = extra.get("deal")
+                facts["ae"] = deal.ae_harm if deal is not None else None
+            if kind == "move_army" and prepared.possible:
+                facts |= self._battle_facts(prepared.action.before)
+            verdict = autonomy_guard(state.mode, kind, facts)
+        # A named save comes first before anything risky (D-087).
+        risky = kind in RISKY_KINDS or (verdict is not None and verdict.verdict == "ask")
+        if state is not None and state.running and not risky:
+            harms, red = autonomy_harms(kind, facts)
+            risky = bool(red) or bool(harms & {"even_war", "even_battle", "coalition", "ae_edge"})
+        if risky and prepared.possible and kind != "save_game":
+            name = save_name(prepared.action.title, self._today())
+            prepared.action.before["save_name"] = name
+            prepared.steps = [*save_steps(self.campaign, name), *prepared.steps]
+        recorded = None
+        if prepared.possible and (verdict is None or verdict.verdict != "refuse"):
+            recorded = ActionStore(actions_path(self.context_file)).add(prepared.action)
+            if state is not None and state.running:
+                state.actions.append(recorded.id)
+        if state is not None and state.running:  # the run's diary (D-075)
+            if not prepared.possible:
+                outcome = "not possible on this save"
+            elif verdict is not None and verdict.verdict == "refuse":
+                outcome = f"refused by the {state.mode} mode"
+            elif verdict is not None and verdict.verdict == "ask":
+                outcome = "to ask the player (a red line)"
+            else:
+                outcome = "allowed"
+            why = str(args.get("why") or "").strip()
+            title = prepared.action.title + (f" (#{recorded.id})" if recorded else "")
+            note_autonomy(
+                state,
+                self._today(),
+                "action",
+                f"{title}: {outcome}" + (f". Why: {why}" if why else ""),
+                action=str(recorded.id) if recorded else "",
+            )
+            save_autonomy(autonomy_path(self.context_file), state)
+        mode = state.mode if verdict is not None and state is not None else None
+        text = render_prepared(self.campaign, prepared, verdict, mode)
+        if state is not None and state.running and state.drill:
+            text = f"{DRILL_NOTE}\n\n{text}"
+        return text
+
+    def _action_facts(self, kind: str, target: Any) -> dict[str, Any]:
+        """What the autonomous mode's guard needs to know about an action (D-070)."""
+        if kind != "declare_war" or not target:
+            return {}
+        report = check_war(
+            self.campaign, str(target), self.campaign.player, **self._call_to_arms_inputs()
+        )
+        ours = report.totals("attackers", worst_case=False).regiments
+        theirs = report.totals("defenders", worst_case=True).regiments
+        odds = ours / theirs if theirs else float(ours > 0) * 99.0
+        odds *= self._quality_ratio(report)  # what each regiment is worth (D-092)
+        risk = report.coalition_risk.level if report.coalition_risk else None
+        return {"odds": odds, "coalition": risk}
+
+    def military_quality(self, tag: str) -> Quality | None:
+        """A country's military quality (D-092), or ``None`` without the game files."""
+        if self.game_dir is None:
+            return None
+        cache = self.__dict__.setdefault("_qualities", {})
+        if tag not in cache:
+            cache[tag] = military_quality(
+                self.campaign,
+                tag,
+                self._military_rules,
+                advisor_types=self._advisor_types(tag),
+                modifiers=self._modifiers,
+            )
+        return cache[tag]
+
+    def _advisor_types(self, tag: str) -> list[str]:
+        if self._power_rules is None:
+            return []
+        from chancellor.context.power import _advisors  # noqa: PLC0415
+
+        people, _power = _advisors(
+            self.campaign, self.campaign.country(tag) or {}, self._power_rules
+        )
+        return [p.kind.replace(" ", "_") for p in people]
+
+    def strengths(self, tags: list[str]) -> dict[str, float]:
+        """Each country's strength per regiment (1.0 for all without the game files)."""
+        found = {}
+        for tag in tags:
+            quality = self.military_quality(tag)
+            found[tag] = quality.strength if quality is not None else 1.0
+        return found
+
+    def _quality_ratio(self, report: Any) -> float:
+        """Attackers' strength per regiment over the defenders' (1.0 when unknown)."""
+        if self.game_dir is None:
+            return 1.0
+        sides = []
+        for side in (report.attackers, report.defenders):
+            members = [p for p in side if p.regiments]
+            qualities = [self.military_quality(p.tag) for p in members]
+            if not members or any(q is None for q in qualities):
+                return 1.0
+            sides.append(side_strength(qualities, [p.regiments for p in members]))  # type: ignore[arg-type]
+        return sides[0] / sides[1] if sides[1] else 1.0
+
+    def _battle_facts(self, before: dict[str, Any]) -> dict[str, Any]:
+        """The moving army's regiments and the enemy's at its destination (D-071)."""
+        tag = self.campaign.player
+        ours = next((a for a in armies_of(self.campaign, tag) if a.id == before.get("army")), None)
+        there = sum(
+            a.size
+            for foe in enemies_at_war(self.campaign, tag)
+            for a in armies_of(self.campaign, foe)
+            if a.location == before.get("to")
+        )
+        foes = [
+            a.tag
+            for foe in enemies_at_war(self.campaign, tag)
+            for a in armies_of(self.campaign, foe)
+            if a.location == before.get("to")
+        ]
+        strengths = self.strengths([tag, *foes])
+        theirs = sum(strengths[f] for f in foes) / len(foes) if foes else 1.0
+        quality = strengths[tag] / theirs if theirs else 1.0
+        return {"ours": ours.size if ours else 0, "enemy_there": there, "quality": quality}
+
+    def _start_autonomy(self, args: dict[str, Any]) -> str:
+        goal_id = int(args["goal"])
+        view = PlayerContextStore(self.context_file).view(self._save_key())
+        entries = view.campaign.entries if view.campaign else []
+        goal = next((e for e in entries if e.id == goal_id and e.kind == "goal"), None)
+        if goal is None:
+            raise ToolInputError(f"No goal #{goal_id}; record it with update_player_context.")
+        if not goal.track:
+            raise ToolInputError(
+                f"Goal #{goal_id} is not measured; tie it to measures with track_goal first, "
+                "so autonomy knows when it is reached."
+            )
+        live = load_figures(self.campaign, self.game_log)
+        items = self.goal_progress(live).get(goal_id, [])
+        if items and all(p.done for p in items):
+            raise ToolInputError(
+                f"Goal #{goal_id} is already reached ({render_goal(items)}); set a new one."
+            )
+        try:
+            state = start_autonomy(
+                goal_id,
+                goal.text,
+                str(args.get("mode") or "prudent"),
+                self.campaign.date,
+                args.get("years"),
+                drill=bool(args.get("drill")),
+            )
+        except AutonomyError as exc:
+            raise ToolInputError(str(exc)) from exc
+        state.earlier_choices = [f"{d}|{e}|{o}" for d, e, o in self._event_choices()]
+        limit = f", until {state.until}" if state.until else ""
+        note_autonomy(
+            state,
+            self._today(live),
+            "start",
+            f"Goal #{goal_id}: {goal.text} ({state.mode} mode{limit}"
+            + ("; a drill" if state.drill else "")
+            + ")",
+            progress=render_goal(items) if items else "",
+        )
+        save_autonomy(autonomy_path(self.context_file), state)
+        return self._autonomy_status({})
+
+    def _autonomy_status(self, args: dict[str, Any]) -> str:
+        path = autonomy_path(self.context_file)
+        state = load_autonomy(path)
+        if state is None:
+            return render_autonomy(self.campaign, None, None, None)
+        progress = None
+        done: bool | None = None
+        live = load_figures(self.campaign, self.game_log)
+        live_date = live.date if live else None
+        if state.running:
+            state.checks += 1  # this conversation's checks (D-086)
+            save_autonomy(path, state)
+        if state.running or state.stop_requested:
+            items = self.goal_progress(live).get(state.goal, [])
+            if items:
+                progress = render_goal(items)
+                done = all(p.done for p in items)
+            today = self._today(live)
+            if progress and progress != last_progress(state):
+                note_autonomy(state, today, "progress", progress, progress=progress)
+                save_autonomy(path, state)
+            figures = live.values if live else None
+            # Before any stop, so the final report has them too (D-083).
+            unseen = self._record_event_choices(state, path)
+            stop = check_autonomy_stop(
+                self.campaign,
+                state,
+                done,
+                war_reports(self.campaign, self.campaign.player),
+                today=live_date,
+                live=figures,
+            )
+            if stop is not None:
+                note_autonomy(state, today, "stop", stop[1])
+                save_autonomy(path, finish_autonomy(state, *stop))
+                return render_autonomy(self.campaign, state, progress, stop[1], live_date)
+            warnings = [
+                text
+                for level, text in check_setbacks(self.campaign, state.mode, figures)
+                if level == "warn"
+            ]
+            warnings += unseen
+            kinds = {item.measure.kind for item in items}
+            pacing = autonomy_pace(
+                at_war=bool(self.campaign.wars_of(self.campaign.player)),
+                warnings=warnings,
+                goal_waits=bool(kinds) and kinds <= {"metric"},
+                events_unseen=bool(unseen),
+                upcoming=self._pending(items, today, figures),
+                today=today,
+            )
+            roadmap = self._roadmap_focus(state, path, today)
+            return render_autonomy(
+                self.campaign,
+                state,
+                progress,
+                None,
+                live_date,
+                warnings,
+                pacing,
+                fresh_conversation_due(state, today),
+                roadmap,
+            )
+        return render_autonomy(self.campaign, state, progress, None, live_date)
+
+    def _roadmap_focus(self, state: Any, path: Path, today: str) -> list[str]:
+        """The roadmap's current step for the autonomous mode, noted when it changes (D-100)."""
+        roadmap, found = self._roadmap_status()
+        if roadmap is None:
+            return []
+        done = sum(1 for s in found if s.state == "done")
+        current = next((s for s in found if s.state == "current"), None)
+        if current is None:
+            return [f"- All {len(found)} steps are done: draw up the next ones with set_roadmap"]
+        step = current.step
+        number = found.index(current) + 1
+        if step.title != last_roadmap_step(state):
+            note_autonomy(
+                state, today, "roadmap", f"Current roadmap step: {step.title}", step=step.title
+            )
+            save_autonomy(path, state)
+        when = f" (by {step.by}{', late' if current.late else ''})" if step.by else ""
+        lines = [f"- Step {number} of {len(found)} ({done} done): **{step.title}**{when}"]
+        if step.why:
+            lines.append(f"- Why: {step.why}")
+        lines += [f"- {'✓ ' if p.done else ''}{p.text}" for p in current.progress]
+        if not current.progress:
+            lines.append("- Not measured: mark it done with set_roadmap once it is")
+        following = found[number] if number < len(found) else None
+        if following is not None:
+            lines.append(f"- Then: {following.step.title}")
+        return lines
+
+    def _autonomy_resume(self, args: dict[str, Any]) -> str:
+        """Carry a run on in a fresh conversation: the brief, then the status (D-086)."""
+        path = autonomy_path(self.context_file)
+        state = load_autonomy(path)
+        if state is None or not state.running:
+            return self._autonomy_status({})
+        today = self._today()
+        state.checks, state.conversation_from = 0, today
+        note_autonomy(state, today, "resume", "Carried on in a new conversation")
+        save_autonomy(path, state)
+        status = self._autonomy_status({})
+        state = load_autonomy(path) or state
+        state.checks = 0  # the status above opened this conversation's count
+        save_autonomy(path, state)
+        store = {a.id: a for a in ActionStore(actions_path(self.context_file)).all()}
+        unverified = [
+            f"#{a.id} {a.title} (prepared on {a.prepared_on})"
+            for i in state.actions
+            if (a := store.get(i)) is not None and a.status == "prepared"
+        ]
+        return render_resume(state, status, unverified)
+
+    def _autonomy_note(self, args: dict[str, Any]) -> str:
+        path = autonomy_path(self.context_file)
+        state = load_autonomy(path)
+        if state is None or not state.running:
+            raise ToolInputError("The autonomous mode is not running: there is no diary to write.")
+        text = str(args["text"]).strip()
+        if not text:
+            raise ToolInputError("The note is empty.")
+        note_autonomy(state, self._today(), "note", text[:500])
+        save_autonomy(path, state)
+        return f"Noted in the run's diary ({len(state.diary)} entries)."
+
+    def _record_event_choices(self, state: Any, path: Path) -> list[str]:
+        """Write the run's event choices from the game log into its diary (D-083).
+
+        The game logs every option picked in an event window. Each one since the run
+        began that the diary does not have yet is added with its option and costs; one
+        whose event never went through get_event also comes back as a warning.
+        """
+        choices = self._event_choices()
+        if not choices:
+            return []
+        seen = {e.get("choice") for e in state.diary} | set(state.earlier_choices)
+        # Events looked up with get_event: marked since D-083, named in the text before.
+        checked = {e.get("event") for e in state.diary if e.get("event")}
+        checked |= {
+            m.group(1)
+            for e in state.diary
+            if e["kind"] == "event" and not e.get("choice")
+            for m in [re.search(r"\(`([^`]+)`\)", e["text"])]
+            if m
+        }
+        started = _date_key(state.started_on)
+        warnings = []
+        added = False
+        for day, event_id, option in choices:
+            key = f"{day}|{event_id}|{option}"
+            if key in seen or not day or _date_key(day) < started:
+                continue
+            text = self._describe_choice(event_id, option)
+            if event_id not in checked:
+                text += "; NOT checked with get_event first"
+                warnings.append(f"an event was answered unseen: {text}")
+            note_autonomy(state, day, "event", text, choice=key)
+            seen.add(key)
+            added = True
+        if added:
+            save_autonomy(path, state)
+        return warnings
+
+    def _pending(self, items: list[Any], today: str, live: dict[str, float] | None) -> list[Any]:
+        """What is pending for the player and when (D-088)."""
+        tag = self.campaign.player
+        ledger = read_ledger(self.campaign, tag)
+        balance = None
+        if ledger is not None and ledger.recurring_income is not None:
+            balance = ledger.recurring_income - (ledger.recurring_expenses or 0.0)
+        power = self._power_report(tag) if self._power_rules else None
+        conditions = [i.measure.condition for i in items if i.measure.kind == "metric"]
+        return pending_dates(
+            self.campaign,
+            tag,
+            today=today,
+            goal_conditions=conditions,
+            monthly_balance=balance,
+            power=power,
+            live=live,
+        )
+
+    def _hired_advisors(self) -> dict[str, str]:
+        """The advisors hired now, category → name (D-090)."""
+        from chancellor.context.power import _advisors  # noqa: PLC0415
+
+        country = self.campaign.country(self.campaign.player) or {}
+        people, power = _advisors(self.campaign, country, self._power_rules)
+        rules = self._power_rules.advisor_categories
+        hired = {}
+        for person in people:
+            category = rules.get(person.kind.replace(" ", "_"))
+            if category and category not in hired:
+                hired[category] = person.name
+        return hired if hired or not power else {c: "?" for c in power}
+
+    def _save_names(self) -> set[str] | None:
+        """The save files' names (without ``.eu4``), when the save folder is known."""
+        if self.game_log is None:
+            return None
+        folder = self.game_log.parent.parent / "save games"
+        return {p.stem for p in folder.glob("*.eu4")} if folder.is_dir() else None
+
+    def _event_choices(self) -> list[tuple[str, str, int]]:
+        """The options picked in event windows this game session (the game log)."""
+        if self.game_log is None or not self.game_log.is_file():
+            return []
+        try:
+            return read_probe(self.game_log).event_choices
+        except OSError:
+            return []
+
+    def _describe_choice(self, event_id: str, option: int) -> str:
+        """``«A noble family…» (`5090`): option B «Refuse» chosen (costs: adm power -50)``."""
+        letter = chr(ord("A") + option)
+        event = self._events.get(event_id) if self.game_dir is not None else None
+        if event is None or option >= len(event.options):
+            return f"`{event_id}`: option {letter} chosen"
+        reading = read_option(self.campaign, event.options[option], None)
+        title = clean_text(self.campaign.loc.get(event.title, "") or event_id, self.campaign)
+        costs = f" (costs: {', '.join(reading.costs)})" if reading.costs else ""
+        return f"«{title}» (`{event_id}`): option {letter} «{reading.text}» chosen{costs}"
+
+    def _today(self, live: LiveFigures | None = None) -> str:
+        """The game's date: the probe mod's when it is newer than the save (D-070)."""
+        live = live or load_figures(self.campaign, self.game_log)
+        return live.date if live is not None else self.campaign.date
+
+    def _stop_autonomy(self, args: dict[str, Any]) -> str:
+        path = autonomy_path(self.context_file)
+        state = load_autonomy(path)
+        if state is None or not state.running:
+            return "# Autonomous mode: off\n\nIt was not running.\n"
+        reason = str(args.get("reason") or "the player asked in the chat")
+        note_autonomy(state, self._today(), "stop", reason)
+        save_autonomy(path, finish_autonomy(state, "stopped", reason))
+        return render_autonomy(self.campaign, state, None, None)
+
+    def _verify_action(self, args: dict[str, Any]) -> str:
+        store = ActionStore(actions_path(self.context_file))
+        actions = store.all()
+        wanted = args.get("id")
+        action = next((a for a in reversed(actions) if wanted is None or a.id == wanted), None)
+        if action is None:
+            raise ToolInputError(
+                "No prepared action"
+                + (f" with id {wanted}." if wanted else "; use prepare_action.")
+            )
+        result = verify_action(self.campaign, action)
+        saved = action.before.get("save_name")
+        names = self._save_names()
+        if action.kind == "save_game" and names is not None:
+            found = saved in names
+            result = (found, f"«{saved}» is {'in' if found else 'not in'} the save folder")
+        elif saved and names is not None and result[0] is not None:
+            made = "was made first" if saved in names else "was not found: it was skipped"
+            result = (result[0], f"{result[1]}; the save «{saved}» {made}")
+        if result[0] is not None:
+            action.status = "done" if result[0] else "not_done"
+            action.checked_on = self.campaign.date
+            store.update(action)
+            path = autonomy_path(self.context_file)
+            state = load_autonomy(path)
+            if state is not None and action.id in state.actions:  # the run's diary (D-075)
+                word = "done" if result[0] else "not done"
+                note_autonomy(
+                    state,
+                    self.campaign.date,
+                    "verified",
+                    f"{action.title} (#{action.id}): {word}, {result[1]}",
+                    done="yes" if result[0] else "no",
+                    action=str(action.id),
+                )
+                save_autonomy(path, state)
+        return render_verified(self.campaign, action, result)
+
     def _get_campaign_journal(self, args: dict[str, Any]) -> str:
         saves = min(max(int(args.get("saves") or JOURNAL_STEPS), 1), 30)
         key = self._save_key()
@@ -1136,13 +2428,35 @@ class Toolbox:
 
     def _get_expansion_targets(self, args: dict[str, Any]) -> str:
         tag = self._tag(args.get("country"))
-        report = find_targets(self.campaign, self._rules, self._missions, self._decisions, tag)
-        return render_targets(
-            self.campaign, report, casus_belli=load_casus_belli(self.campaign, self.game_log)
+        report = find_targets(
+            self.campaign, self._rules, self._missions, self._decisions, tag, self._province_map
         )
+        owners = [t.owner for t in report.targets] if tag == self.campaign.player else []
+        return render_targets(self.campaign, report, casus_belli=self._casus_belli(owners))
+
+    def _casus_belli(self, targets: list[str]) -> CasusBelliLookup:
+        """The probe mod's casus belli, else those the save shows against ``targets`` (D-101)."""
+        probe = load_casus_belli(self.campaign, self.game_log)
+        if self.game_dir is None:
+            return probe
+
+        def evaluator_for(tag: str) -> Evaluator:
+            return Evaluator(self.campaign, self._rules, tag, self._missions)
+
+        return lookup_or_save(probe, self.campaign, self._cb_types, evaluator_for, targets)
 
     def _get_recommendations(self, args: dict[str, Any]) -> str:
         tag = self._tag(args.get("country"))
+        found, goals, missing = self.recommendations(tag)
+        return render_recommendations(self.campaign, found, goals, tag, missing)
+
+    def recommendations(self, tag: str) -> tuple[list[Recommendation], list[Goal], list[str]]:
+        """What a country could do next, with the player's goals and what is unknown.
+
+        Returns:
+            The recommendations, the player's goals they were weighed with, and the data
+            that was missing (said in the output).
+        """
         player = tag == self.campaign.player
         goals: list[Goal] = []
         if player:
@@ -1172,14 +2486,18 @@ class Toolbox:
                     else ready_now(self.campaign, self._rules, self._missions, self._decisions, tag)
                 ),
                 "tree": mission_tree(self.campaign, self._missions, tag, self._rules),
-                "power": (
-                    power_report(self.campaign, self._power_rules, tag)
-                    if self._power_rules
-                    else None
+                "power": (self._power_report(tag) if self._power_rules else None),
+                "coring": coring_costs(
+                    self.campaign, self._coring_rules, self._rules, tag, **self._coring_options(tag)
                 ),
-                "coring": coring_costs(self.campaign, self._coring_rules, self._rules, tag),
+                "ideas": self.idea_fits(tag)[:1],
                 "targets": find_targets(
-                    self.campaign, self._rules, self._missions, self._decisions, tag
+                    self.campaign,
+                    self._rules,
+                    self._missions,
+                    self._decisions,
+                    tag,
+                    self._province_map,
                 ),
             }
         found = recommend(
@@ -1191,7 +2509,7 @@ class Toolbox:
             live=live.data if live else None,
             **inputs,
         )
-        return render_recommendations(self.campaign, found, goals, tag, missing)
+        return found, goals, missing
 
     # --- helpers ------------------------------------------------------------------------
 
@@ -1214,6 +2532,59 @@ class Toolbox:
     @cached_property
     def _decisions(self) -> DecisionLibrary:
         return DecisionLibrary.load(self._game_dir())
+
+    @cached_property
+    def _military_rules(self) -> MilitaryRules:
+        return MilitaryRules.load(self._game_dir())
+
+    @cached_property
+    def _positions(self) -> dict[int, tuple[float, float]] | None:
+        """Each province's city on the map, for marching days (D-097)."""
+        return province_positions(self.game_dir) if self.game_dir is not None else None
+
+    @cached_property
+    def _terrain(self) -> TerrainMap | None:
+        """Each province's terrain, for marching days and supply limits (D-097)."""
+        return TerrainMap.load(self.game_dir) if self.game_dir is not None else None
+
+    @cached_property
+    def _idea_groups(self) -> dict[str, IdeaGroupInfo]:
+        """The basic idea groups from the game files (D-103)."""
+        return idea_groups(self._game_dir())
+
+    @cached_property
+    def _cb_types(self) -> dict[str, CbType]:
+        """The casus belli types whose conditions decide them (D-101)."""
+        return cb_types(self._game_dir())
+
+    @cached_property
+    def _estate_rules(self) -> EstateRules:
+        """The estates' privileges from the game files (D-096)."""
+        return estate_rules(self._game_dir())
+
+    @cached_property
+    def _unit_kinds(self) -> dict[str, str] | None:
+        """Unit type → category, from the game files (D-071)."""
+        return unit_kinds(self.game_dir) if self.game_dir is not None else None
+
+    @cached_property
+    def _province_map(self) -> ProvinceMap | None:
+        """Optional: without the map files, distances are left out (D-079)."""
+        return ProvinceMap.load(self.game_dir) if self.game_dir else None
+
+    @cached_property
+    def _english(self) -> Localisation | None:
+        """The game's English texts: the wiki is in English (D-084)."""
+        if self.game_dir is None:
+            return None
+        try:
+            return Localisation.load(self.game_dir, "english")
+        except OSError:
+            return None
+
+    @cached_property
+    def _events(self) -> EventLibrary:
+        return EventLibrary.load(self._game_dir())
 
     @cached_property
     def _rules(self) -> GameRules:
@@ -1248,6 +2619,29 @@ class Toolbox:
     def _imperial_reforms(self) -> ImperialReformLibrary | None:
         """Optional: briefings work without the game files, just without the next reform."""
         return ImperialReformLibrary.load(self.game_dir) if self.game_dir else None
+
+
+# Actions whose target is a province, given by id or name (D-081).
+PROVINCE_ACTIONS = (
+    "core_province",
+    "build_building",
+    "fabricate_claim",
+    "recruit_regiment",
+    "hire_mercenaries",
+    "develop_province",
+    "mothball_fort",
+    "reactivate_fort",
+)
+# Actions whose target is a country, given by name or tag.
+COUNTRY_ACTIONS = (
+    "declare_war",
+    "offer_alliance",
+    "royal_marriage",
+    "make_peace",
+    "improve_relations",
+    "set_rival",
+    "annex_subject",
+)
 
 
 def validate(name: str, arguments: Any) -> dict[str, Any]:

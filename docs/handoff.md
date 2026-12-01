@@ -3,7 +3,9 @@
 Snapshot for picking the work up in a new session. Written on **2026-11-13**, last
 updated on **2026-11-23** after reading more conditions, scripted titles and the
 steering direction from the save (D-065, D-066), then Phase 5's last items: PDX Tools
-linked from the panel (D-067) and `show_chart` (D-068); 679 tests passing locally.
+linked from the panel (D-067) and `show_chart` (D-068), and Phase 6's Act prototype
+(D-069, `prepare_action` / `verify_action` for Claude Desktop's computer use); 696 tests
+passing locally.
 
 Read [CLAUDE.md](../CLAUDE.md) first for the conventions, then this file. For depth:
 [ROADMAP](ROADMAP.md) (task list), [DECISIONS](DECISIONS.md) (D-001 to D-064),
@@ -91,7 +93,18 @@ In priority order. The full list is in [ROADMAP](ROADMAP.md).
      in ROADMAP under *Ideas / later*; not scheduled);
    - an evaluation set of real questions;
    - Phase 5: done (charts, trends, PDX Tools linked D-067, `show_chart` D-068);
-   - Phase 6: Claude acting in-game through computer use.
+   - Phase 6: the Act prototype is built (D-069; PR #68, held until a new campaign), and
+     the first part of the autonomous mode (D-070: goal, three modes, guardrails, stops,
+     the panel's banner and Stop, the probe's monthly goal figures, and actions for
+     loans, buildings, alliances, royal marriages and peace; armies with D-071:
+     `get_armies`, recruiting, mercenaries, marching; events with D-072: `get_event`
+     reads each option's script, hidden effects included; drills with D-073:
+     `chancellor drill` on the user's saves, six committed; the run's diary with
+     D-075; setback stops and warnings with D-076; `get_war_plan` with D-077; diplomatic actions with D-078; map distances with D-079). Stop on
+     the icon and the
+     hotkey and a frame round the game are deferred by the user. Next: reinstall the
+     probe (`chancellor probe install`) and check its goal figures in game, then a first
+     live run in a new Portugal campaign with a peaceful goal and monthly autosave.
 
 ## Decisions and why
 

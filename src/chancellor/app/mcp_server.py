@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import contextlib
 import json
-import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,6 +23,7 @@ from typing import Any, Literal, NotRequired
 
 from typing_extensions import TypedDict
 
+from chancellor.app.frozen import command
 from chancellor.config import Settings
 from chancellor.context.campaign import Campaign, CountryLookupError
 from chancellor.context.tools import TOOL_DEFINITIONS, Toolbox, ToolInputError
@@ -46,10 +46,25 @@ numbers) and say what you measure. When they ask to be told when something happe
 a watch with create_watch and say which thresholds you chose. For what happened recently in \
 the campaign, read get_campaign_journal; for how the numbers moved over time, \
 get_trends, and show_chart to open that chart in the player's panel and cite it. \
-For trade, get_trade; for a war in progress, get_wars, and before advising a peace, \
+For trade, get_trade; for a war in progress, get_wars, get_war_plan (what to \
+besiege, battle or not, when to ask for peace) and get_armies, and before advising a \
+peace, \
 get_peace_options (what each demand costs); for income and \
-expenses, get_budget. For what to do next, get_recommendations, then weigh its options \
-with the player's goals.
+expenses, get_budget; for estates and privileges, get_estates; before choosing an idea \
+group, get_idea_groups. For what to do next, \
+get_recommendations, then weigh its options \
+with the player's goals. For a plan of the whole campaign, get_roadmap; when the player \
+asks for one, draw it up with set_roadmap from their goals, the missions, the formable \
+nations and the expansion targets, and update it as steps are met or plans change. When \
+the player asks you to do something in the game for \
+them and you can control their computer, call prepare_action first, follow its steps \
+and rules one at a time, confirm the marked click with the player, and after they save, \
+call verify_action. When the player asks you to play on your own towards a goal, \
+record and measure the goal, start_autonomy with the mode they pick, and follow the \
+loop autonomy_status gives until it says STOP; when they ask you to carry it on in a \
+new conversation, call autonomy_resume first. For an event the player asks \
+about, or one on screen, get_event says what each option does, hidden effects \
+included.
 - Call them whenever a question depends on the campaign: the player's country, another \
 country, a possible war, the world, missions, formable nations or where to expand. \
 Several independent lookups can be made in parallel.
@@ -57,10 +72,11 @@ Several independent lookups can be made in parallel.
 - Every call reads the newest save, so after the player saves, look things up again.
 - The war score is against the enemy war leader: get_wars gives it monthly when the \
 Chancellor probe mod runs, otherwise as the game's last quarterly check; a separate peace \
-with an ally has its own score, only on the game's peace screen. Casus belli are known \
-only when the Chancellor probe mod runs in the \
-game (check_war and get_expansion_targets then list them, the subjects' included); \
-otherwise those tools say so. Truces are known, but their end dates are estimates. \
+with an ally has its own score, only on the game's peace screen. Casus belli: \
+check_war and get_expansion_targets list them, the subjects' included, from the \
+Chancellor probe mod's check when it runs, otherwise read from the save (claims, cores, \
+rivals, religion...; types granted by events or missions, such as fabricated claims, \
+need the mod). Truces are known, but their end dates are estimates. \
 Requirements marked [?] could not be checked automatically.
 - Use the computed mechanics instead of rules of thumb: the country briefing says what \
 monarch power buys (technology, ideas, stability, generals, development) and the war check \
@@ -103,6 +119,17 @@ class GoalMeasure(TypedDict):
     subjects: NotRequired[bool]
     state: NotRequired[Literal["subject", "gone"]]
     condition: NotRequired[WatchCondition]
+
+
+class RoadmapStep(TypedDict):
+    """One step of the campaign's roadmap (D-094)."""
+
+    title: str
+    why: NotRequired[str]
+    by: NotRequired[int]
+    goal: NotRequired[int]
+    measures: NotRequired[list[GoalMeasure]]
+    done: NotRequired[bool]
 
 
 @dataclass
@@ -240,13 +267,109 @@ def build_server(provider: CampaignProvider) -> Any:
     def show_chart(chart: str, countries: list[str] | None = None) -> str:
         return call("show_chart", chart=chart, countries=countries)
 
+    @server.tool(
+        description=_DESCRIPTIONS["prepare_action"],
+        annotations=ToolAnnotations(readOnlyHint=False, openWorldHint=False),
+    )
+    def prepare_action(
+        kind: str,
+        target: str | None = None,
+        building: str | None = None,
+        terms: str | None = None,
+        unit: str | None = None,
+        to: str | None = None,
+        why: str | None = None,
+        demands: list[str] | None = None,
+        category: str | None = None,
+        level: str | None = None,
+        mode: str | None = None,
+    ) -> str:
+        return call(
+            "prepare_action",
+            kind=kind,
+            target=target,
+            building=building,
+            terms=terms,
+            unit=unit,
+            to=to,
+            why=why,
+            demands=demands,
+            category=category,
+            level=level,
+            mode=mode,
+        )
+
+    @server.tool(
+        description=_DESCRIPTIONS["verify_action"],
+        annotations=ToolAnnotations(readOnlyHint=False, openWorldHint=False),
+    )
+    def verify_action(id: int | None = None) -> str:  # noqa: A002 - the tool's argument
+        return call("verify_action", id=id)
+
+    @server.tool(
+        description=_DESCRIPTIONS["start_autonomy"],
+        annotations=ToolAnnotations(readOnlyHint=False, openWorldHint=False),
+    )
+    def start_autonomy(
+        goal: int, mode: str | None = None, years: int | None = None, drill: bool | None = None
+    ) -> str:
+        return call("start_autonomy", goal=goal, mode=mode, years=years, drill=drill)
+
+    @server.tool(
+        description=_DESCRIPTIONS["autonomy_status"],
+        annotations=ToolAnnotations(readOnlyHint=False, openWorldHint=False),
+    )
+    def autonomy_status() -> str:
+        return call("autonomy_status")
+
+    @server.tool(
+        description=_DESCRIPTIONS["autonomy_resume"],
+        annotations=ToolAnnotations(readOnlyHint=False, openWorldHint=False),
+    )
+    def autonomy_resume() -> str:
+        return call("autonomy_resume")
+
+    @server.tool(
+        description=_DESCRIPTIONS["autonomy_note"],
+        annotations=ToolAnnotations(readOnlyHint=False, openWorldHint=False),
+    )
+    def autonomy_note(text: str) -> str:
+        return call("autonomy_note", text=text)
+
+    @server.tool(
+        description=_DESCRIPTIONS["stop_autonomy"],
+        annotations=ToolAnnotations(readOnlyHint=False, openWorldHint=False),
+    )
+    def stop_autonomy(reason: str | None = None) -> str:
+        return call("stop_autonomy", reason=reason)
+
     @server.tool(description=_DESCRIPTIONS["get_peace_options"], annotations=read_only)
     def get_peace_options() -> str:
         return call("get_peace_options")
 
+    @server.tool(description=_DESCRIPTIONS["get_event"], annotations=read_only)
+    def get_event(title: str, options: list[str] | None = None) -> str:
+        return call("get_event", title=title, options=options)
+
+    @server.tool(description=_DESCRIPTIONS["get_war_plan"], annotations=read_only)
+    def get_war_plan(enemy: str | None = None) -> str:
+        return call("get_war_plan", enemy=enemy)
+
+    @server.tool(description=_DESCRIPTIONS["get_armies"], annotations=read_only)
+    def get_armies(country: str | None = None) -> str:
+        return call("get_armies", country=country)
+
     @server.tool(description=_DESCRIPTIONS["get_wars"], annotations=read_only)
     def get_wars(country: str | None = None) -> str:
         return call("get_wars", country=country)
+
+    @server.tool(description=_DESCRIPTIONS["get_idea_groups"], annotations=read_only)
+    def get_idea_groups(country: str | None = None) -> str:
+        return call("get_idea_groups", country=country)
+
+    @server.tool(description=_DESCRIPTIONS["get_estates"], annotations=read_only)
+    def get_estates(country: str | None = None) -> str:
+        return call("get_estates", country=country)
 
     @server.tool(description=_DESCRIPTIONS["get_budget"], annotations=read_only)
     def get_budget(country: str | None = None) -> str:
@@ -287,6 +410,19 @@ def build_server(provider: CampaignProvider) -> Any:
     def track_goal(goal: int, measures: list[GoalMeasure]) -> str:
         return call("track_goal", goal=goal, measures=[dict(m) for m in measures])
 
+    @server.tool(description=_DESCRIPTIONS["get_roadmap"], annotations=read_only)
+    def get_roadmap() -> str:
+        return call("get_roadmap")
+
+    @server.tool(
+        description=_DESCRIPTIONS["set_roadmap"],
+        annotations=ToolAnnotations(
+            readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False
+        ),
+    )
+    def set_roadmap(steps: list[RoadmapStep], summary: str | None = None) -> str:
+        return call("set_roadmap", steps=[dict(s) for s in steps], summary=summary)
+
     @server.tool(
         description=(
             "Which save the tools are reading: file name, in-game date and the player's "
@@ -318,11 +454,14 @@ def desktop_config(settings: Settings, executable: str | None = None) -> dict[st
         env["EU4_GAME_DIR"] = str(settings.game_dir)
     if settings.language:
         env["EU4_LANGUAGE"] = settings.language
+    program, args = command("mcp")  # the packaged chancellor.exe when frozen (D-108)
+    if executable:
+        program, args = Path(executable), ["-m", "chancellor.app.cli", "mcp"]
     return {
         "mcpServers": {
             SERVER_NAME: {
-                "command": executable or sys.executable,
-                "args": ["-m", "chancellor.app.cli", "mcp"],
+                "command": str(program),
+                "args": args,
                 "env": env,
             }
         }

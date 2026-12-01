@@ -9,12 +9,45 @@
   --accent: #c9a24a;
   --accent-soft: rgba(201, 162, 74, 0.14);
   --danger: #e07a64;
+  --autonomy: #d9622b; /* Claude playing on its own (D-070): one hue, not the gold accent */
+  --autonomy-soft: rgba(217, 98, 43, 0.16);
   --radius: 8px;
   --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
+
+/* Autonomous mode (D-070): the whole panel is framed in its colour, with a banner. */
+body.autonomous { box-shadow: inset 0 0 0 3px var(--autonomy); }
+.autonomy {
+  display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; padding: 8px 10px;
+  border: 1px solid var(--autonomy); border-radius: var(--radius);
+  background: var(--autonomy-soft);
+}
+.autonomy[hidden] { display: none; }
+.autonomy-row { display: flex; align-items: center; gap: 10px; }
+/* The run's report after it stopped: the same box, quieter (D-075). */
+.autonomy.finished { border-color: var(--border); background: transparent; }
+.autonomy.finished .autonomy-text strong { color: var(--text); }
+.autonomy-close { padding: 4px 12px; }
+.autonomy-close[hidden], .autonomy-stop[hidden] { display: none; }
+.autonomy-diary {
+  margin: 0; padding: 0 0 0 4px; list-style: none; font-size: 11.5px;
+  color: var(--text-secondary); max-height: 160px; overflow-y: auto;
+}
+.autonomy-diary:empty { display: none; }
+.autonomy-diary li { padding: 1px 0; overflow-wrap: anywhere; }
+.autonomy-diary .when { font-variant-numeric: tabular-nums; margin-right: 4px; }
+.autonomy-diary .kind { color: var(--text); margin-right: 4px; }
+.autonomy-text { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 12px; }
+.autonomy-text strong { color: var(--autonomy); font-size: 13px; }
+.autonomy-text span { color: var(--text-secondary); overflow-wrap: anywhere; }
+.autonomy-stop {
+  border: 1px solid var(--autonomy); background: var(--autonomy); color: var(--bg);
+  font-weight: 600; padding: 4px 14px;
+}
+.autonomy-stop:hover { filter: brightness(1.1); border-color: var(--autonomy); }
 
 html, body {
   margin: 0;
@@ -152,6 +185,85 @@ main {
 .legend { flex-wrap: wrap; }
 .legend .swatch.dashed { height: 0; border-top: 2px dashed; background: none; }
 .charts { flex: 1; min-height: 0; overflow-y: auto; padding-top: 10px; }
+
+/* Claude's decisions while it plays (D-110). */
+.claude-log { flex: 1; min-height: 0; overflow-y: auto; padding-top: 10px; }
+.claude-entries { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.claude-entry { padding: 6px 10px; border-left: 3px solid var(--border); border-radius: 0 var(--radius) var(--radius) 0; background: var(--surface); }
+.claude-entry.kind-action { border-left-color: var(--autonomy); }
+.claude-entry.kind-event, .claude-entry.kind-note { border-left-color: var(--accent); }
+.claude-entry.kind-stop { border-left-color: var(--danger); }
+.claude-entry.done { border-left-color: #9cc58a; }
+.claude-head { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); }
+.claude-kind { text-transform: uppercase; letter-spacing: 0.04em; }
+.claude-what { margin: 2px 0 0; font-size: 13px; color: var(--text); }
+.claude-why { margin: 3px 0 0; font-size: 12px; color: var(--text-secondary); }
+.claude-why::before { content: "Why: "; color: var(--accent); }
+
+/* The roadmap (D-094). */
+.roadmap-ask { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding-top: 6px; }
+.primary-button { padding: 7px 14px; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--accent-soft); color: var(--text); font-size: 13px; cursor: pointer; }
+.primary-button:hover { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+.primary-button:disabled { opacity: 0.5; cursor: default; }
+.roadmap { flex: 1; min-height: 0; overflow-y: auto; padding-top: 10px; }
+.roadmap-summary { margin: 0 0 4px; font-size: 14px; color: var(--text); }
+.steps { list-style: none; margin: 12px 0 0; padding: 0; }
+.step { margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); }
+.step.current { border-color: var(--accent); background: var(--accent-soft); }
+.step.done { opacity: 0.65; }
+.step.late .step-tags { color: var(--danger); }
+.step-head { display: flex; align-items: baseline; gap: 8px; }
+.step-mark { flex: none; width: 18px; color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+.step-title { flex: 1; font-size: 14px; color: var(--text); }
+.step-tags { flex: none; font-size: 11px; color: var(--text-muted); }
+.step-why { margin: 4px 0 0 26px; font-size: 12px; color: var(--text-secondary); }
+.step-bar { margin: 6px 0 0 26px; height: 4px; border-radius: 2px; background: var(--surface-raised); overflow: hidden; }
+.step-bar span { display: block; height: 100%; background: var(--accent); }
+.step-progress { margin: 6px 0 0 26px; padding: 0; list-style: none; font-size: 12px; color: var(--text-secondary); }
+.step-progress li.done { color: var(--text-muted); }
+
+/* The war room (D-091). */
+.war { flex: 1; min-height: 0; overflow-y: auto; padding-top: 10px; }
+.war-card { margin: 0 0 18px; }
+.war-card h2 { margin: 0 0 6px; font-size: 15px; color: var(--text); }
+.war-score { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-secondary); }
+.war-bar { position: relative; flex: 1; height: 8px; border-radius: 4px; background: var(--surface-raised); }
+.war-bar span { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
+.war-bar::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--text-muted); }
+.war-peace { margin: 10px 0; padding: 8px 10px; border: 1px solid var(--accent); border-radius: var(--radius); font-size: 13px; }
+.war-peace strong { color: var(--accent); }
+.war h3 { margin: 12px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent); }
+.war ol { margin: 0; padding-left: 18px; font-size: 13px; }
+.war ol li { margin: 2px 0; }
+.war-table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.war-table th, .war-table td { padding: 3px 4px; text-align: right; border-bottom: 1px solid var(--border); }
+.war-table th:first-child, .war-table td:first-child { text-align: left; }
+.war-table th { color: var(--text-muted); font-weight: 500; }
+.war-table tr.total td { font-weight: 600; color: var(--text); }
+.war-table tr.theirs td:first-child { color: var(--danger); }
+.war-table td.why, .war-table th.why { text-align: left; }
+.war-table td.why { color: var(--text-secondary); }
+/* The war room on the wide panel (D-110): two columns, sides compared, one sortable table. */
+.war-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0 18px; }
+@media (max-width: 820px) { .war-grid { grid-template-columns: minmax(0, 1fr); } }
+.war-column { min-width: 0; }
+.compare { display: flex; flex-direction: column; gap: 3px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.compare-row { display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; gap: 8px; }
+.compare-row .ours { text-align: right; color: var(--text); }
+.compare-row .theirs { color: var(--danger); }
+.compare-head span { font-size: 11px; color: var(--text-muted); }
+.compare-head .ours { color: var(--accent); }
+.compare-bar { position: relative; height: 14px; border-radius: 3px; background: color-mix(in srgb, var(--danger) 45%, transparent); overflow: hidden; }
+.compare-bar span { position: absolute; left: 0; top: 0; bottom: 0; background: color-mix(in srgb, var(--accent) 75%, transparent); }
+.compare-bar em { position: absolute; inset: 0; text-align: center; font-style: normal; font-size: 11px; line-height: 14px; color: var(--text); }
+.compare-force .compare-bar { height: 18px; }
+.compare-force .compare-bar em { line-height: 18px; font-weight: 600; }
+.compare-force .ours, .compare-force .theirs { font-weight: 600; }
+.war-table.sortable th { cursor: pointer; user-select: none; white-space: nowrap; }
+.war-table.sortable th:hover, .war-table.sortable th.sorted { color: var(--accent); }
+.war-table tr.ours td:first-child { box-shadow: inset 3px 0 var(--accent); padding-left: 7px; }
+.war-table tr.theirs td:first-child { box-shadow: inset 3px 0 var(--danger); padding-left: 7px; }
+.link-button { margin-top: 4px; border: none; background: none; color: var(--accent); cursor: pointer; font-size: 12px; padding: 0; }
 .chart { position: relative; margin: 0 0 14px; }
 /* The chart the Chancellor pointed to (show_chart, D-068), marked for a few seconds. */
 .chart { border-radius: 6px; transition: background-color 0.6s, box-shadow 0.6s; }
@@ -195,34 +307,9 @@ main {
   flex: none; min-width: 74px; color: var(--accent);
   font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em;
 }
-.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
-.cell {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 10px 12px;
-  min-width: 0;
-}
-.cell.wide { grid-column: 1 / -1; }
-.cell dt { color: var(--text-secondary); font-size: 12px; }
-.cell dd { margin: 2px 0 0; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
-.cell dd.sub { font-size: 12px; font-weight: 400; color: var(--text-muted); }
-.cell dd.sub:empty { display: none; }
-.cell dd.positive, .positive { color: #9cc58a; }
-.cell dd.negative, .negative { color: var(--danger); }
+.positive { color: #9cc58a; }
+.negative { color: var(--danger); }
 
-.ask { display: flex; flex-direction: column; gap: 8px; }
-.ask .section-title { margin-bottom: 0; }
-.questions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.questions button {
-  font-size: 13px;
-  text-align: left;
-  padding: 8px 10px;
-  line-height: 1.3;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.questions button.sent { border-color: var(--accent); background: var(--accent-soft); }
 /* Status line: results and errors, shown only while there is something to say. */
 .status { margin: -4px 0 0; font-size: 12px; color: var(--text-secondary); }
 .status.error { color: var(--danger); }

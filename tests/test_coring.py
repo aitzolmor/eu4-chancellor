@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from chancellor.context.campaign import Campaign
-from chancellor.context.coring import coring_costs, render_coring
+from chancellor.context.coring import coring_costs, permanent_claims, render_coring
 from chancellor.game.coring_rules import CoringRules, IdeaGroup, parse_idea_group
 from chancellor.game.localisation import Localisation
 from chancellor.game.rules import GameRules
@@ -153,7 +153,7 @@ def test_rules_are_read_from_the_game_files(tmp_path: Path):
     assert rules.idea_groups == {"adm_ideas": IdeaGroup(0.0, [0.0, -0.25], -0.05)}
     assert rules.war_exhaustion == 0.04
     assert rules.corruption_power_cost == 0.9
-    assert rules.modifiers == {"overextension": 0.5}
+    assert rules.modifiers == {"overextension": 0.5, "corruption": 0.9}  # all_power_cost (D-109)
     assert rules.government_reforms == {"strong_duchies": 0.05}
     assert rules.privileges == {"land": -0.1}
 
@@ -162,3 +162,60 @@ def test_parse_idea_group():
     assert parse_idea_group({"start": {"core_creation": -0.1}}) == IdeaGroup(-0.1, [], 0.0)
     assert parse_idea_group({"category": "MIL", "a": {"discipline": 0.05}}) is None
     assert parse_idea_group("not a block") is None
+
+
+def test_permanent_claims_ideas_against_cores_and_more_efficiency(campaign, rules, game_rules):
+    plain = {c.name: c for c in coring_costs(campaign, rules, game_rules)}
+    costs = {
+        c.name: c
+        for c in coring_costs(
+            campaign,
+            rules,
+            game_rules,
+            extra_efficiency=0.1,
+            permanent={4751},
+            enemy_core_creation=lambda tag: 0.5 if tag == "VEN" else 0.0,
+        )
+    }
+    celje = costs["Celje"]
+    assert ("permanent claim", -0.25) in celje.parts and celje.admin_efficiency == 0.1
+    assert celje.cost < plain["Celje"].cost
+    friaul = costs["Friaul"]
+    assert ("VEN's core (its ideas)", 0.5) in friaul.parts
+    assert friaul.cost > plain["Friaul"].cost
+
+
+def test_permanent_claims_come_from_completed_missions():
+    world = WORLD.replace(
+        "core_provinces={ 134 }", 'core_provinces={ 134 } completed_missions={ "hab_carniola" }'
+    )
+    c = Campaign({"player": "HAB", "date": "1492.2.2"}, parse(world), Localisation())
+
+    class Missions:
+        def mission(self, name):
+            effect = {
+                "carniola_area": {
+                    "limit": {"NOT": {"is_core": "ROOT"}},
+                    "add_permanent_claim": "ROOT",
+                },
+                "111": {"add_claim": "ROOT"},  # a claim, not a permanent one
+            }
+            return type("M", (), {"effect": effect})() if name == "hab_carniola" else None
+
+    geography = {"carniola_area": frozenset({4751}), "veneto_area": frozenset({111, 1774})}
+    assert permanent_claims(c, "HAB", Missions(), geography) == {4751}  # Celje, claimed
+
+
+def test_give_claims_in_a_mission_gives_permanent_claims():
+    world = WORLD.replace(
+        "core_provinces={ 134 }", 'core_provinces={ 134 } completed_missions={ "hab_crusade" }'
+    )
+    c = Campaign({"player": "HAB", "date": "1492.2.2"}, parse(world), Localisation())
+
+    class Missions:
+        def mission(self, name):
+            effect = {"give_claims": {"region": "balkan_region"}}
+            return type("M", (), {"effect": effect})() if name == "hab_crusade" else None
+
+    geography = {"balkan_region": frozenset({4751, 111})}
+    assert permanent_claims(c, "HAB", Missions(), geography) == {4751}  # Celje, claimed

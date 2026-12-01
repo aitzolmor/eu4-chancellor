@@ -11,15 +11,17 @@ The result is structured (:class:`WarCheck`) so the chat agent can use it as a t
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Any, Literal
 
 from chancellor.context.campaign import Campaign, Grievance, Truce, as_list, count_regiments
+from chancellor.context.wars import war_reports, war_score
 from chancellor.live.casus_belli import CasusBelliLookup, describe_against
 from chancellor.save.parser import get_all
 
-Likelihood = Literal["certain", "likely", "possible"]
-_LIKELIHOOD_ORDER = {"certain": 0, "likely": 1, "possible": 2}
+Likelihood = Literal["certain", "likely", "possible", "unlikely"]
+_LIKELIHOOD_ORDER = {"certain": 0, "likely": 1, "possible": 2, "unlikely": 3}
 
 RiskLevel = Literal["low", "medium", "high"]
 
@@ -32,10 +34,29 @@ AE_YEARLY_DECAY = 2.0
 NEAR_COALITION_AE = 35.0
 # Neighbours at the threshold that make the risk high on their own.
 _HIGH_RISK_NEIGHBOURS = 3
-# Below these, an ally is only a possible participant (a heuristic: the AI also weighs
-# the war's odds, its own wars and debts). Trust defaults to 50 when the save omits it.
-ALLY_MIN_OPINION = 25.0
-ALLY_MIN_TRUST = 30.0
+# An ally's answer to a call to arms (D-095): the AI sums these factors (the wiki's
+# "Calling the AI into wars", 1.30) and joins above zero. A blocker is -1000.
+CTA_LIKELY = 0.0  # from this score an ally is counted on (the AI joins above zero)
+CTA_POSSIBLE = -20.0  # below this it is unlikely to come
+CTA_BLOCKED = -1000.0
+# A distant war, fitted to the game's window (D-109): Brandenburg, 126 map pixels from
+# France's nearest province, -21; the Mamluks, 325 pixels, -244; Spain and the
+# Palatinate, bordering it, nothing.
+DISTANT_FROM = 107.0
+DISTANT_PER_PIXEL = 1.12
+_CALLER_ATTITUDE = {  # the ally's attitude towards the caller
+    True: {"attitude_hostile": -20, "attitude_threatened": -20},  # defensive call
+    False: {"attitude_defensive": -30, "attitude_threatened": -120, "attitude_hostile": -150},
+}
+_ENEMY_ATTITUDE = {  # the ally's attitude towards the enemy
+    True: {"attitude_friendly": -20},
+    False: {
+        "attitude_rivalry": 40,
+        "attitude_hostile": 20,
+        "attitude_threatened": -40,
+        "attitude_friendly": -60,
+    },
+}
 
 # Subject types with `joins_overlords_wars = no` in common/subject_types (game 1.37).
 # Every other type inherits `joins_overlords_wars = yes` from the default.
@@ -176,13 +197,22 @@ class WarCheck:
         )
 
 
-def check_war(campaign: Campaign, target: str, attacker: str | None = None) -> WarCheck:
+def check_war(
+    campaign: Campaign,
+    target: str,
+    attacker: str | None = None,
+    *,
+    reputation: Callable[[str], float | None] | None = None,
+    distance: Callable[[str, str], float | None] | None = None,
+) -> WarCheck:
     """Work out who would fight if ``attacker`` declared war on ``target``.
 
     Args:
         campaign: The loaded save.
         target: Tag of the country to attack.
         attacker: Tag of the attacking country. Defaults to the player.
+        reputation: A country's diplomatic reputation, for allies' calls to arms (D-109).
+        distance: Map pixels between two countries' nearest provinces, for a distant war.
 
     Returns:
         The expected participants and notes.
@@ -231,7 +261,7 @@ def check_war(campaign: Campaign, target: str, attacker: str | None = None) -> W
         for member in _coalition(att):
             add(defenders, member, "coalition member", "certain")
     for ally in as_list(tgt.get("allies")):
-        add(defenders, ally, *_ally(campaign, ally, target))
+        add(defenders, ally, *_ally(campaign, ally, target, attacker, True, reputation, distance))
     for guarantor in campaign.guarantors_of(target):
         add(defenders, guarantor, "guarantor", "possible")
     emperor = campaign.emperor
@@ -257,7 +287,7 @@ def check_war(campaign: Campaign, target: str, attacker: str | None = None) -> W
             _subject_likelihood(kind),
         )
     for ally in as_list(att.get("allies")):
-        add(attackers, ally, *_ally(campaign, ally, attacker))
+        add(attackers, ally, *_ally(campaign, ally, attacker, target, False, reputation, distance))
 
     # Countries on both lists will not fight their own ally; treat them as neutral,
     # unless they are bound to one side (the target itself, subjects, coalition).
@@ -390,7 +420,11 @@ def _grievance_list(campaign: Campaign, grievances: list[Grievance], limit: int 
 
 
 def render_war_check(
-    campaign: Campaign, check: WarCheck, casus_belli: CasusBelliLookup | None = None
+    campaign: Campaign,
+    check: WarCheck,
+    casus_belli: CasusBelliLookup | None = None,
+    qualities: dict[str, Any] | None = None,
+    live: Any = None,
 ) -> str:
     """Render a :class:`WarCheck` as Markdown.
 
@@ -399,6 +433,9 @@ def render_war_check(
         check: The war check.
         casus_belli: The probe mod's casus belli check (D-051); shown when the player is
             the attacker. ``None`` leaves casus belli out, as before the mod.
+        qualities: Each participant's military quality (D-092), to weigh the balance by
+            what a regiment is worth; ``None`` without the game files.
+        live: The probe mod's war score, for a war already being fought (D-102).
     """
     lines = [
         f"# War check: {campaign.label(check.attacker)} vs {campaign.label(check.target)}, "
@@ -410,13 +447,23 @@ def render_war_check(
     ]
     if check.truce:
         lines += [f"**{_truce_warning(campaign, check)}**", ""]
+    for war in war_reports(campaign, check.attacker):  # already fighting it (D-102)
+        if check.target in war.their_side:
+            score, source = war_score(campaign, war, live)
+            scored = (
+                f"war score {score:+g} ({source})" if score is not None else "war score unknown"
+            )
+            lines += [
+                f"**Already at war** with {campaign.name(check.target)} in {war.name}: "
+                f"{scored}; get_war_plan says what to do in it.",
+                "",
+            ]
     lookup = casus_belli if check.attacker == campaign.player else None
     player_attacks = lookup is not None
     if lookup is not None and lookup.data is not None:
         lines += [
             f"**Casus belli:** {describe_against(campaign, lookup.data, check.target)} "
-            f"(the probe mod's check on {lookup.data.date}; a subject's casus belli can be "
-            "used by its overlord).",
+            f"({lookup.data.origin}; a subject's casus belli can be used by its overlord).",
             "",
         ]
     elif lookup is not None:
@@ -438,6 +485,8 @@ def render_war_check(
         "",
         "Expected counts certain and likely participants; worst case adds possible ones.",
     ]
+    if qualities:
+        lines += ["", *_quality_section(campaign, check, qualities)]
     if check.coalition_risk:
         lines += [
             "",
@@ -483,6 +532,43 @@ def render_war_check(
 # --- helpers ---------------------------------------------------------------------------
 
 
+def _quality_section(campaign: Campaign, check: WarCheck, qualities: dict[str, Any]) -> list[str]:
+    """Military quality (D-092): what each regiment is worth, and the balance it gives."""
+    from chancellor.context.military import describe, side_strength  # noqa: PLC0415
+
+    lines = ["## Military quality", ""]
+    shown = [p for p in (*check.attackers, *check.defenders) if p.tag in qualities and p.regiments]
+    for p in sorted(shown, key=lambda p: -p.regiments)[:8]:
+        quality = qualities[p.tag]
+        lines.append(
+            f"- **{campaign.name(p.tag)}** (strength {quality.strength:.2f} a regiment): "
+            f"{describe(quality)}"
+        )
+    balance = []
+    for side, worst in (("attackers", False), ("defenders", True)):
+        members = [
+            p
+            for p in getattr(check, side)
+            if p.tag in qualities
+            and p.regiments
+            and (worst or p.likelihood in ("certain", "likely"))
+        ]
+        strength = side_strength(
+            [qualities[p.tag] for p in members], [p.regiments for p in members]
+        )
+        balance.append(sum(p.regiments for p in members) * strength)
+    if balance[1]:
+        lines += [
+            "",
+            f"Weighed by quality, the attackers' expected force against the defenders' worst "
+            f"case is **{balance[0] / balance[1]:.1f} to 1** (regiments × strength). Strength "
+            "multiplies discipline, morale, fire and shock damage, unit power, unit pips, the "
+            "damage taken and the best general (reforms, privileges, ages and religion "
+            "included); terrain is not counted.",
+        ]
+    return lines
+
+
 def _coalition(country: dict) -> list[str]:
     """Coalition members against ``country``; saves repeat the key once per member."""
     members: list[str] = []
@@ -491,22 +577,127 @@ def _coalition(country: dict) -> list[str]:
     return members
 
 
-def _ally(campaign: Campaign, ally: str, leader: str) -> tuple[str, Likelihood]:
-    """Role and likelihood of an ally answering ``leader``'s call to arms.
+@dataclass
+class CallToArms:
+    """How an AI ally would answer a call to arms (D-095).
 
-    The AI weighs opinion and trust when it answers a call. An ally that barely likes
-    the leader, or distrusts it, is only a possible participant.
+    Attributes:
+        score: The sum of the factors; the AI joins above zero.
+        factors: ``(what, points)`` for each factor that counts, largest first.
     """
-    opinion = campaign.opinion(ally, leader)
-    trust = campaign.trust(ally, leader)
-    reasons = []
-    if opinion is not None and opinion < ALLY_MIN_OPINION:
-        reasons.append(f"opinion {opinion:+.0f}")
-    if trust is not None and trust < ALLY_MIN_TRUST:
-        reasons.append(f"trust {trust:.0f}")
-    if reasons:
-        return f"ally (low {', '.join(reasons)})", "possible"
-    return "ally", "likely"
+
+    score: float
+    factors: list[tuple[str, float]]
+
+    @property
+    def likelihood(self) -> Likelihood:
+        """``likely`` from :data:`CTA_LIKELY`, ``unlikely`` below :data:`CTA_POSSIBLE`."""
+        if self.score >= CTA_LIKELY:
+            return "likely"
+        return "possible" if self.score >= CTA_POSSIBLE else "unlikely"
+
+    def describe(self, top: int = 3) -> str:
+        """``+35: rivalry towards Polonia +40, ...`` with the largest factors."""
+        parts = [f"{what} {points:+.0f}" for what, points in self.factors[:top]]
+        return f"{self.score:+.0f}" + (f": {', '.join(parts)}" if parts else "")
+
+
+def call_to_arms(
+    campaign: Campaign,
+    ally: str,
+    caller: str,
+    enemy: str,
+    defensive: bool,
+    *,
+    reputation: float | None = None,
+    distance: float | None = None,
+) -> CallToArms:
+    """Score ``ally``'s answer to ``caller``'s call to arms against ``enemy``.
+
+    The factors as the 1.37 declare-war window lists them (D-095, checked in the game in
+    D-109): the caller's diplomatic reputation (+5 a point), trust (on offense),
+    attitudes towards the caller and the enemy, a defensive war, a truce or an alliance
+    with the enemy or another war (-1000 each), war exhaustion (-5 a point), debt (-2.5
+    a month of income) and a distant war. Left out: a stability hit, the AI's view of
+    the odds.
+
+    Args:
+        campaign: The loaded save.
+        ally: The ally called.
+        caller: The country calling.
+        enemy: The war's enemy.
+        defensive: Whether the caller defends.
+        reputation: The caller's diplomatic reputation, when known (game files).
+        distance: Map pixels between the ally's and the enemy's nearest provinces, when
+            known (the map files).
+    """
+    factors: list[tuple[str, float]] = []
+    ally_country = campaign.country(ally) or {}
+    if reputation:
+        factors.append(
+            (f"{campaign.name(caller)}'s diplomatic reputation {reputation:+.1f}", 5.0 * reputation)
+        )
+    if distance is not None and distance > DISTANT_FROM:
+        factors.append(("a distant war", -DISTANT_PER_PIXEL * (distance - DISTANT_FROM)))
+    if defensive:
+        factors.append(("a defensive war", 30.0))
+    else:
+        trust = campaign.trust(ally, caller)
+        trust = 50.0 if trust is None else trust
+        if trust != 50.0:
+            factors.append((f"trust {trust:.0f}", trust - 50.0))
+    relations = ally_country.get("active_relations") or {}
+    for other, table in (
+        (caller, _CALLER_ATTITUDE[defensive]),
+        (enemy, _ENEMY_ATTITUDE[defensive]),
+    ):
+        relation = relations.get(other) if isinstance(relations, dict) else None
+        attitude = relation.get("attitude") if isinstance(relation, dict) else None
+        if attitude in table:
+            name = str(attitude).removeprefix("attitude_")
+            factors.append((f"{name} towards {campaign.name(other)}", float(table[attitude])))
+    if campaign.truce(ally, enemy) is not None:
+        factors.append((f"a truce with {campaign.name(enemy)}", CTA_BLOCKED))
+    if not defensive and enemy in as_list(ally_country.get("allies")):
+        factors.append((f"allied with {campaign.name(enemy)}", CTA_BLOCKED))
+    if campaign.wars_of(ally):  # the game showed -1000, not the wiki's -20 (D-109)
+        factors.append(("fighting another war", CTA_BLOCKED))
+    exhaustion = ally_country.get("war_exhaustion")
+    if isinstance(exhaustion, int | float) and exhaustion >= 0.5:
+        factors.append((f"war exhaustion {exhaustion:.1f}", -5.0 * exhaustion))
+    debt = sum(
+        float(loan.get("amount") or 0)
+        for loan in get_all(ally_country, "loan")
+        if isinstance(loan, dict)
+    )
+    income = ally_country.get("estimated_monthly_income")
+    if debt and isinstance(income, int | float) and income > 0:
+        months = debt / income  # -2.5 a month on offense too: Spain, 4 months, -10 (D-109)
+        factors.append((f"debt ({months:.0f} months of income)", -2.5 * months))
+    factors.sort(key=lambda f: -abs(f[1]))
+    return CallToArms(round(sum(points for _, points in factors), 1), factors)
+
+
+def _ally(
+    campaign: Campaign,
+    ally: str,
+    leader: str,
+    enemy: str,
+    defensive: bool,
+    reputation: Callable[[str], float | None] | None = None,
+    distance: Callable[[str, str], float | None] | None = None,
+) -> tuple[str, Likelihood]:
+    """Role and likelihood of an ally answering ``leader``'s call to arms (D-095)."""
+    answer = call_to_arms(
+        campaign,
+        ally,
+        leader,
+        enemy,
+        defensive,
+        reputation=reputation(leader) if reputation else None,
+        distance=distance(ally, enemy) if distance else None,
+    )
+    return f"ally (call to arms {answer.describe()})", answer.likelihood
 
 
 def _subject_likelihood(kind: str) -> Likelihood:

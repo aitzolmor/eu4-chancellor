@@ -32,6 +32,8 @@ class CasusBelli:
         own: Target tag → the player's casus belli types against it.
         by_subject: Subject tag → target tag → the subject's casus belli types.
         subjects: Subject tag → name.
+        source: ``probe`` (the mod checked every type) or ``save`` (the types whose
+            conditions the save shows; D-101).
     """
 
     date: str
@@ -39,6 +41,18 @@ class CasusBelli:
     own: dict[str, list[str]] = field(default_factory=dict)
     by_subject: dict[str, dict[str, list[str]]] = field(default_factory=dict)
     subjects: dict[str, str] = field(default_factory=dict)
+    source: str = "probe"
+
+    @property
+    def origin(self) -> str:
+        """Where the check comes from, for a sentence."""
+        if self.source == "save":
+            return (
+                f"read from the save of {self.date} (each type's conditions in the game files; "
+                "types granted by events or missions, such as fabricated claims, need the "
+                "probe mod)"
+            )
+        return f"the probe mod's check on {self.date}"
 
     def against(self, target: str) -> list[tuple[str | None, str]]:
         """``(holder, type)`` for each casus belli against ``target``.
@@ -128,7 +142,7 @@ def describe_against(campaign: Campaign, data: CasusBelli, target: str) -> str:
             for who, cb in found
         )
     if data.covers(target):
-        return "none"
+        return "none found in the save" if data.source == "save" else "none"
     return (
         "not checked (the mod checks your continent, neighbours, rivals and holders of your "
         "claims or cores; reinstall it with `chancellor probe install` if it is older)"

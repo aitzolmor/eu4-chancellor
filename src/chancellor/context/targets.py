@@ -55,6 +55,8 @@ _OWNERSHIP_KEYS = {
     "is_core",
     "controlled_by",
 }
+# Marks a quota that is one way among several to meet a condition (D-074).
+OPTIONAL_WAY = "one of several ways"
 # Geography that is narrow enough to be a real target (continents and superregions are not).
 _TARGET_GEOGRAPHY_KEYS = {"area", "region"}
 _GEOGRAPHY_SUFFIXES = ("_area", "_region")
@@ -101,6 +103,10 @@ class Target:
         allied_defenders: The country's allies bound to defend the owner (its overlord,
             subjects or coalition); the war would turn them into enemies.
         coalition_risk: How close taking land from the owner brings a coalition.
+        border: Whether the country's armies can march to the owner: it borders the
+            country, a subject, or a country giving military access (D-074).
+        by_sea: Without a border, whether the wanted land has a coast and so does the
+            country: a fleet can carry an army there (D-079).
     """
 
     owner: str
@@ -118,6 +124,17 @@ class Target:
     truce: Truce | None = None
     allied_defenders: list[str] = field(default_factory=list)
     coalition_risk: CoalitionRisk | None = None
+    border: bool = True
+    by_sea: bool = False
+
+    @property
+    def optional_only(self) -> bool:
+        """Whether every reason is one way among several to meet a condition (D-074).
+
+        Owning "any 4 provinces in Iberia" may be one way to complete a mission that
+        alliances or marriages complete too; a war is then a choice, not the path.
+        """
+        return bool(self.reasons) and all(OPTIONAL_WAY in reason for reason in self.reasons)
 
     @property
     def risky(self) -> bool:
@@ -163,6 +180,7 @@ def find_targets(
     missions: MissionLibrary,
     decisions: DecisionLibrary,
     tag: str | None = None,
+    province_map: Any = None,
 ) -> TargetReport:
     """Find where a country should expand and how hard each target is.
 
@@ -172,6 +190,8 @@ def find_targets(
         missions: Mission definitions.
         decisions: Decision definitions (for formable nations).
         tag: The expanding country; defaults to the player.
+        province_map: Which provinces touch (the map files), to tell land reachable by
+            sea (D-079).
 
     Returns:
         The report.
@@ -225,8 +245,47 @@ def find_targets(
     targets = [
         _target(campaign, tag, owner, provinces, wanted) for owner, provinces in by_owner.items()
     ]
+    reach = reachable(campaign, tag)
+    coast = _coast(campaign, tag, province_map)
+    for target in targets:
+        target.border = reach is None or target.owner in reach
+        if not target.border and coast and province_map is not None:
+            target.by_sea = any(province_map.coastal(p) for p in target.provinces)
     targets.sort(key=_attractiveness)
     return TargetReport(tag=tag, date=campaign.date, targets=targets, unowned=unowned)
+
+
+def reachable(campaign: Campaign, tag: str) -> set[str] | None:
+    """Countries the country's armies can march into (the save's ``neighbours``).
+
+    Its own neighbours, its subjects' (whose land its armies cross), and those of the
+    countries that give it military access (``military_access``: ``first`` grants
+    ``second``). Any other owner is reached only by sea or through land the armies may
+    not cross (D-074). ``None`` when the save does not list neighbours: unknown, not none.
+    """
+    country = campaign.country(tag) or {}
+    if "neighbours" not in country:
+        return None
+    found = {str(t) for t in as_list(country.get("neighbours"))}
+    passage = [str(s) for s in as_list(country.get("subjects"))]
+    passage += [
+        str(link.get("first"))
+        for link in campaign.active_links("military_access")
+        if link.get("second") == tag
+    ]
+    for other in passage:
+        block = campaign.country(other) or {}
+        found |= {str(t) for t in as_list(block.get("neighbours"))}
+    return found - {tag}
+
+
+def _coast(campaign: Campaign, tag: str, province_map: Any) -> bool:
+    """Whether the country owns a coastal province (needs the map files)."""
+    if province_map is None or not province_map.neighbours:
+        return False
+    country = campaign.country(tag) or {}
+    owned = [p for p in as_list(country.get("owned_provinces")) if isinstance(p, int)]
+    return any(province_map.coastal(p) for p in owned)
 
 
 def provinces_in(script: Any, rules: GameRules) -> set[int]:
@@ -321,7 +380,7 @@ def _describe_quota(campaign: Campaign, quota: Quota) -> str:
     names = [campaign.text(name) for name in quota.scope]
     where = ", ".join(names) if len(names) <= 2 else f"{names[0]}, {names[1]} and nearby"
     text = f"any {quota.needed} of {quota.size} provinces in {where}"
-    return text + ("; one of several ways" if quota.optional else "")
+    return text + (f"; {OPTIONAL_WAY}" if quota.optional else "")
 
 
 def _about_ownership(block: Any) -> bool:
@@ -471,8 +530,8 @@ def render_targets(
     if cb:
         lines += [
             "",
-            f"Casus belli are the probe mod's check on {cb.date}: yours and your subjects' "
-            "(an overlord can use a subject's); ? means the mod did not check that country.",
+            f"Casus belli are {cb.origin}: yours and your subjects' (an overlord can use a "
+            "subject's); ? means that country was not checked.",
         ]
     elif lookup is not None:
         lines += ["", f"Casus belli unknown: {lookup.reason}"]
@@ -565,7 +624,7 @@ def _attractiveness(target: Target) -> tuple[Any, ...]:
     if target.peaceful:
         return (0, 0, 0, 0, -target.development)
     tier = 0 if target.odds >= 2 else 1 if target.odds >= 1 else 2
-    return (1, target.blocked, target.risky, tier, -target.development)
+    return (1, target.blocked, target.risky, not target.border, tier, -target.development)
 
 
 def _notes(campaign: Campaign, target: Target) -> str:
@@ -580,6 +639,13 @@ def _notes(campaign: Campaign, target: Target) -> str:
         notes.append("in a coalition against you")
     if target.owner_at_war:
         notes.append("already at war")
+    if not target.border and not target.peaceful:  # no war on subjects or allies
+        if target.by_sea:  # D-079
+            notes.append("no border, but both coasts: an army can land by sea (transports)")
+        else:
+            notes.append("no border: ships or other countries' land between")  # D-074
+    if target.optional_only and not target.peaceful:
+        notes.append("the condition has other ways too: war is optional")
     obstacles = _obstacles(campaign, target)
     if obstacles:
         notes.append(obstacles)

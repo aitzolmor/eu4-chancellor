@@ -124,8 +124,10 @@ def load_eval(path: Path) -> EvalSet:
 
 
 def eval_files(folder: Path = EVALS_DIR) -> list[Path]:
-    """The sets in a folder, by name."""
-    return sorted(folder.glob("*.toml")) if folder.is_dir() else []
+    """The sets in a folder, by name (drill files, ``drills*.toml``, are not sets)."""
+    if not folder.is_dir():
+        return []
+    return sorted(p for p in folder.glob("*.toml") if not p.name.startswith("drills"))
 
 
 def check(case: Case, output: str) -> list[str]:

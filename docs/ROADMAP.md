@@ -18,7 +18,8 @@ Goal: know exactly where every piece of data we need lives in a `.eu4` file.
 - [ ] Map advisors and province internals (ledger category indices: done, D-052)
 - [x] Document findings in [SAVE_FORMAT.md](SAVE_FORMAT.md)
 - [x] Decide parsing strategy (own parser vs. existing library) — D-003, D-008
-- [ ] Trim small fixtures from a real save into `tests/fixtures/`
+- [x] Trim small fixtures from a real save into `tests/fixtures/` (D-107):
+  `chancellor trim-save`; `austria_1535_trimmed.txt` (Austria and Poland, 132 KB)
 
 ## Phase 1 — Summary to clipboard (MVP) ✅
 
@@ -50,10 +51,19 @@ the chat agent as a tool (D-009).
 - [x] `chancellor war-check <name>`: who would defend the target (allies, guarantors,
   overlord, subjects, Emperor, coalitions), combined strength of each side, shared allies
 - [x] War check: truces, with an estimated end date (D-017)
-- [ ] War check: casus belli available and AI willingness to answer calls to arms
+- [x] War check: casus belli without the probe mod (D-101), from each type's conditions
+  in `common/cb_types` checked against the save
+- [x] War check: AI willingness to answer calls to arms (D-095), scored from the wiki's
+  factors the save holds (trust, attitudes, defensive war, truces, other wars, war
+  exhaustion, debt, the caller's ruler's diplomacy)
+- [x] Calls to arms checked against the declare-war window (D-109): another war -1000,
+  diplomatic reputation +5 a point, war exhaustion -5, debt -2.5 a month, a distant war
+- [x] Diplomatic reputation matches the game's tooltip (9.46, D-109)
+- [ ] Calls to arms: a stability hit (-50 a point) and the AI's view of the odds
 - [x] `chancellor world`: great powers, rankings, alliance networks, major wars, unions, HRE
-- [ ] Structured return types (dataclasses) shared by CLI rendering and agent tools
-  (done for `war-check` and `world`; briefings still render directly to Markdown)
+- [x] Structured return types (dataclasses) shared by CLI rendering and agent tools
+  (D-107): briefings are a `Briefing` of keyed sections; `--json` prints the structured
+  result of `summary`, `country`, `war-check` and `world`
 - [x] Run from any folder: `chancellor setup` finds the game and the player's folder
   and writes `~/.eu4-chancellor/config.env` (D-047)
 
@@ -70,7 +80,9 @@ Goal: the assistant knows the game's content and can cross it with the campaign 
 - [x] Cache parsed game files on disk, and scan two levels of the save in one pass
   (`decisions` 10.3 s → 6.2 s; other commands 4–5 s, now dominated by the save scan)
 - [x] Evaluate mission triggers to tell "available" from "completable now" (D-054)
-- [ ] Index events and idea groups from `events/` and `common/`
+- [x] Index events from `events/` (D-072: `get_event`, options with hidden effects)
+- [x] Index idea groups from `common/ideas` for idea-group advice (D-103):
+  `get_idea_groups`, and a recommendation for an empty slot
 - [x] `chancellor missions [<country>]`: mission tree with completion status from the save
 - [x] Readable trigger/effect descriptions (`context.script`), localised names and tooltips
 - [x] Resolve modifier effects (`common/event_modifiers`, triggered modifiers) so rewards show
@@ -113,7 +125,8 @@ own context with the Phase 2–3 tools. See [VISION.md](VISION.md) for the comfo
 - [x] Docking: follow a screen appearing or dropping while the app runs, remember the
   icon's place, let the player choose the overlay side, and move the rarely used
   actions into a menu (D-027; docking over Miracast verified 2026-11-14)
-- [ ] Docking: dock automatically at start
+- [x] Docking: dock automatically at start (D-106), once Claude Desktop is open;
+  `CHANCELLOR_AUTO_DOCK=0` turns it off
 - [x] Quick questions (copy the prompt and bring Claude Desktop forward) and a
   system-wide hotkey, `Ctrl+Shift+Space` by default (D-026); verified live on two
   screens with EU4 running as administrator. Sending them to the API tab comes with
@@ -144,11 +157,11 @@ own context with the Phase 2–3 tools. See [VISION.md](VISION.md) for the comfo
   - [x] Coring cost per uncored province (D-033), in the briefing; matches the game's
     tooltips (Friaul 61 in 37 months, Treviso 102); administrative efficiency now
     multiplies after the sum (D-035)
-  - [ ] Coring: permanent claims (-25%; the save lists only `claims`, so every claim
-    counts as temporary, -10%) and the higher cost of provinces whose core belongs to a
-    country with `enemy_core_creation` ideas
-  - [ ] Technology cost changes from idea bonuses, policies, reforms and estate
-    privileges
+  - [x] Coring (D-105): permanent claims (-25%) from the completed missions'
+    `add_permanent_claim`, and the higher cost of provinces whose core belongs to a
+    country with `enemy_core_creation`
+  - [x] Technology cost changes from ideas, policies, reforms and estate privileges
+    (D-105)
   - [x] The player's context kept per campaign (D-039): goals, wants and limits,
     decisions and notes, and what the player says about themselves, read at the start of
     a chat (`get_player_context`) and recorded as the player states them
@@ -174,8 +187,9 @@ own context with the Phase 2–3 tools. See [VISION.md](VISION.md) for the comfo
     save* in the panel; verified in Claude Desktop (2026-11-17)
   - [x] A fired watch is noticed outside the page (D-042): a red dot on the floating
     icon (one screen) and a flashing taskbar button for the docked panel (two screens)
-  - [ ] Watches (the dot and the flash were verified live on 2026-11-16): a Windows
-    notification only if those prove not enough; more metrics as requests show (an ally declaring war, a ruler or heir
+  - [x] Watches: a Windows notification when one fires, and when the autonomous mode
+    stops (D-106); `CHANCELLOR_NOTIFICATIONS=0` turns them off
+  - [ ] Watches: more metrics as requests show (an ally declaring war, a ruler or heir
     dying); "or" between conditions if a request needs it
   - [x] Strategy knowledge: the wiki as a searchable source (`search_wiki`, D-032), from
     the player's own `Special:Export` files. Retrieval checked on 2026-11-16 with 12
@@ -190,8 +204,8 @@ own context with the Phase 2–3 tools. See [VISION.md](VISION.md) for the comfo
   - [x] Briefing: idea slots chosen and free, and the administrative technology that
     unlocks the next with the year its penalty ends (D-037); the model had to recall the
     thresholds or search the wiki for them
-  - [ ] Administrative efficiency from absolutism (+0.3% a point, up to 30%) and from
-    government reforms, for AE and coring; only technology is counted
+  - [x] Administrative efficiency from absolutism (30% at 100), reforms, ideas and
+    policies, for AE and coring (D-105)
 
 ### Play-test findings (2026-11-13, Austria 1475 save, through the MCP tools)
 
@@ -301,7 +315,142 @@ Goal: explore how far the assistant can act, not just advise.
 - [x] Advise: the probe mod's casus belli feed the war targets (D-063)
 - [x] Guide: exact UI steps for each recommendation (D-059): a *How* line per
   recommendation, naming the game's screens and buttons in the player's language
-- [ ] Act: computer-use prototype that performs approved actions while the game is paused
+- [x] Act, prototype (D-069): Claude Desktop's computer use does the clicking; the
+  Chancellor's `prepare_action` checks the action against the save, gives the steps in
+  the game's words, marks the click to confirm and the rules, and `verify_action` reads
+  the next save to say whether it happened. Eight kinds (missions, formables,
+  technology, ideas, stability, loans, cores, war)
+- [ ] Act, first live run: EU4 and Claude Desktop at the same privilege level (both as
+  administrator, or neither), the game paused, one cheap action (a loan, stability),
+  then verify_action on the next save
+
+### Autonomous mode (designed, D-070)
+
+Claude plays alone towards a goal the player sets, in a mode the player picks.
+
+- [x] Goal and mode: `start_autonomy` with a measured goal and a mode (prudent, urgent,
+  desperate); `autonomy_status` ends it when the goal is met, a time limit passes, the
+  country goes bankrupt or a war is being lost
+- [x] Guardrails per mode in `prepare_action` (costs per mode, war odds and coalition
+  risk), and red lines that ask the player in every mode
+- [x] Stop in the panel: its colour, a banner and a *Stop* button writing a stop request
+  Claude reads before each action (warn, do not lock input)
+- [x] Fresh state without saving: the probe mod logs the goal's figures monthly
+  (stability, prestige, manpower, monarch power, technology, development, war
+  exhaustion, overextension, treasury); `autonomy_status` uses them when newer than the
+  save. The monthly autosave is the player's game setting before a run
+- [x] Check the probe's goal figures against the game's screens (`chancellor probe read`
+  after a month with the reinstalled mod)
+  (2026-11-24, D-080: all match the save but manpower, now derived from its percentage)
+- [x] Actions for playing on its own: take_loan, build_building, offer_alliance,
+  royal_marriage, make_peace (demand, white peace, or concede: a red line)
+- [x] The loop's instructions for Claude Desktop (in `autonomy_status`): pause, read,
+  choose, prepare, act, unpause, repeat; one action at a time; verify on the next save
+- [ ] First run: a new Portugal campaign with a peaceful goal
+- [x] Armies (D-071): `get_armies` (where each army is, its regiments, general and
+  march; recruits; the enemy's at war), and the actions recruit_regiment,
+  hire_mercenaries and move_army, with a guardrail for marching on enemy armies
+- [x] Check in game: an army's `path` while it marches (2026-11-24: as assumed)
+- [x] Check in game: the mercenary steps (2026-11-30): it worked, but Claude first
+  offered only the three companies in view; the list scrolls to about ten. The steps now
+  say to scroll it
+- [x] Events (D-072): `get_event` finds the window's event by its title and reads out
+  each option (hidden effects, events fired next, costs, red lines, the AI's weight),
+  with the mode's verdict while autonomy runs
+- [ ] Check `get_event` against real event windows (titles with names in them)
+- [x] Drills (D-073): `chancellor drill` runs the decision chain on the user's saves
+  (goal, drill mode, the goal's action and the advice through `prepare_action`), with
+  six committed drills (Austria 1483/1535, Castile 1446); `--model` lets a local model
+  take the next step; `start_autonomy(drill=true)` does the same in Claude Desktop
+- [x] Drill finding fixed (D-074): the advice proposed wars far from home (Austria on
+  Portugal in 1483, Castile on Jolof and Benin in 1446); now a war needs a border
+- [ ] A Portugal 1444 save as the first run's starting drill
+- [x] The run's diary (D-075): start, each action with its verdict and Claude's reason
+  (`why`), checks, goal progress, events, Claude's notes (`autonomy_note`) and the stop,
+  in `autonomy.json`; the latest entries in `autonomy_status` and the panel, and a
+  report of the whole run when it ends
+- [x] More stops (D-076): stability at -3, rebels holding the capital or three
+  provinces, war exhaustion and overextension past each mode's limit, a coalition
+  formed (the desperate mode goes on); warnings at three quarters of each limit
+- [x] War plan (D-077): `get_war_plan` per war: sieges in order (war goal, the leader's
+  forts and capital, claims, development; allies' land after; harsh winters flagged),
+  seek or avoid battle, retake, and peace when the score covers occupied land
+- [x] Diplomatic actions (D-078): improve_relations, fabricate_claim, set_rival,
+  choose_idea_group and annex_subject (annex a vassal, integrate a union), each checked
+  and verified in the save
+- [x] Distances on the map (D-079): which provinces touch, from `provinces.bmp` and
+  `adjacencies.csv`; the war plan names each siege's closest army (moves by land) or
+  that only a fleet gets there; targets without a border say whether an army can land
+  by sea
+- [x] Military quality (D-092): discipline, morale, tactics, siege ability, damage, unit
+  power and the best general, from the game files; the war check's balance, the
+  autonomous mode's war and battle odds, the war plan's battle advice and the war room
+  weigh regiments by it
+- [x] Military quality (D-104): government reforms, estate privileges, age abilities,
+  religion, the best general's trait, unit pips and damage taken
+- [x] Military quality checked against the game's screens (D-109, 1567 save):
+  discipline 120%, morale 4.73 (game 4.72), tactics 2.10, siege +44%
+- [x] Coring checked against the game (D-109): Konstantinopel 117 (a permanent claim
+  from `give_claims`), Molise 103 (Control over monetary policy +5%)
+- [x] War plan (D-097): marching days (map positions and terrain), fort levels against
+  the closest army's artillery with the siege's length simulated from the game's dice,
+  and supply limits against the army's size
+- [ ] War plan: check marching days (2 pixels a day on flat land) and siege months against
+  the game; generals' siege skill, blockades and breaches
+- [x] Pace (D-085): autonomy_status gives a speed (1-5) and how long to let the game run
+  (slow at war, near a setback or after an unseen event; fast when the goal only needs
+  time), set with the keys '+' and '-'; keys over clicks wherever a key exists
+- [x] Pace from what is pending (D-088): the goal at this month's rate (treasury,
+  monarch power), constructions finishing, truces with neighbours and rivals ending, the
+  next technology affordable; a calm stretch runs until the first of them (six months at
+  most), and a goal years away says waiting alone will not reach it
+- [x] A named save before anything risky (D-087): prepare_action's steps begin with a
+  save named "chancellor before <the action> <date>" before a war, a peace, a red line
+  or (while autonomy runs) an even war, battle or coalition risk; verify_action says
+  whether that save exists; save_game saves on demand
+- [x] Economy actions (D-090): hire_advisor and dismiss_advisor (by category),
+  set_maintenance (army or navy to min or max; min only at peace), develop_province
+  (by category, checked against the development cost)
+- [x] More economy actions (D-096): grant_privilege, revoke_privilege, seize_land,
+  send_merchant (collect or steer), recall_merchant, mothball_fort, reactivate_fort;
+  get_estates lists the estates and privileges, get_budget the forts (inland ones to
+  mothball at peace)
+- [x] Estates (D-098): privileges filtered by their conditions (`is_valid`,
+  `can_select`) with the condition evaluator; grant_privilege checks them
+- [ ] Estates: estate influence, the other estate interactions; check the steps in the
+  game
+- [x] Resume in a fresh conversation (D-086): after 12 status checks or 6 game months
+  in one conversation, autonomy_status asks Claude to pause, note its plan and have the
+  player open a new conversation; there autonomy_resume gives the brief (goal, mode,
+  the latest plan, actions to verify, the diary) and the status
+- [x] Exact peace terms (D-093): make_peace names the provinces to demand (the occupied
+  ones the war score covers, war goal and claims first, then war reparations, or the
+  ones passed in `demands`), checks the deal fits the score and verifies which provinces
+  changed hands
+- [x] Peace demands (D-099): the deal's AE is estimated; the autonomous mode's guard
+  weighs it, and a deal the mode chose drops unclaimed provinces until the AE is within
+  its limits
+- [ ] Peace demands: releases and other treaties; check the deal's AE against the peace
+  screen
+- [x] First live autonomous run (2026-11-24, Austria 1540.7 to 1541.9, prudent, "save
+  600 ducats"): goal reached, autonomy ended itself; it moved armies to beat a revolt
+  in Poznan, answered events and kept a diary. Findings: move_army ids guessed wrong
+  (names now accepted, D-081); 50 administrative points lost between 1541.1 and 1541.3
+  with no action recorded, and a stray click changed the map mode
+- [x] Found where the 50 administrative points went in the first run: event 5090 «A
+  noble family asks for help», option B «Refuse» (-50 adm, nobles' loyalty down),
+  chosen between 1541.3.22 and 1541.4.26 (the probe's monthly adm_power and the game
+  log's "Selected event option 1 for event 5090"); it never went through get_event and
+  is not in the diary
+- [x] Event choices from the game log (D-083): autonomy_status reads "Selected event option"
+  lines since the run began and writes any choice not checked with get_event into the
+  diary with its costs, so no option is taken unseen
+- [ ] The panel while Claude Desktop uses the computer: it hides apps it was not
+  granted; check whether granting the Chancellor panel keeps it on screen
+- [ ] Then a Castile run (Granada, Spain)
+- Deferred (2026-11-23, the user's call; revisit after the first live run): *Stop* on
+  the floating icon and the hotkey, and a coloured frame round the game's window. The
+  panel's banner and *Stop* stay the way to stop it
 
 ## Real-time data (prototype, D-044)
 
@@ -320,12 +469,64 @@ Goal: explore how far the assistant can act, not just advise.
 - [x] The live war score in get_wars and the recommendations (D-063): monthly from the
   probe mod, the quarterly score otherwise; a peace to ask for or to seek
 - [x] Casus belli in the war check and the targets (D-051), from the probe mod's log
-- [ ] War score in the war check and the briefing, once a session at war confirms it
+- [x] War score in the war check and the briefing (D-102): the probe mod's monthly
+  reading or the quarterly check, turned round for a defender
+
+- [x] Start the panel like any game (D-089): `chancellor shortcut` puts «EU4 Chancellor»
+  on the Desktop and in Start, opening the panel without a console
+- [ ] The shortcut's icon shows blank on the user's Desktop (D-106: PNG only at 256 now,
+  and a new file name when the icon changes, so Explorer's cache cannot keep the blank
+  one); check on the Desktop
 
 ## Ideas / later
 
+### Idea: the panel in several languages (2026-11-30, the user's)
+
+- [ ] Let the player choose the panel's language: English, French or Spanish. The
+  panel's own texts (tabs, headings, buttons, notes) would come from one table per
+  language; names from the game already follow the game's language. Not scheduled yet.
+
+### Ideas from the first autonomous session with the new tools (2026-11-30, the user's)
+
+Every action of block 2 worked in the game (privilege, merchant, the fort refused at
+war, mercenaries after scrolling their list). Ideas from watching it play:
+
+- [x] **No scrolling in the panel**: the War tab is worth reading but needs the scroll
+  bar. Docked, give the panel 60% of the second screen and Claude Desktop 40% (it was
+  the other way round), and use the room.
+- [x] **War tab**: tables sortable by any column (the countries with most or least
+  discipline...), and a side-by-side comparison of the player's side against the
+  enemy's (regiments by kind, ships, manpower, quality, regiments times strength).
+- [x] **A tab for the autonomous mode** while it runs: Claude's decisions and the
+  reasons it gave (actions, event choices, notes), as they happen.
+- [x] **Roadmap button**: an empty Roadmap tab offers «Draw up a roadmap»; pressing it
+  asks Claude Desktop for one and the tab fills in by itself. Unseen if possible;
+  otherwise like the early quick questions (the prompt pasted into Claude Desktop).
+  Built (D-110): it cannot be unseen (Claude Desktop takes no message from other
+  programs; only the paid API could answer unseen), so the button pastes and sends it.
+
+### Idea: a war room and a roadmap tab for the panel (2026-11-27, the user's)
+
+The panel as it is goes unopened while playing: most of it repeats the game. Two views
+would earn their place:
+
+- **War room**, while at war (built: D-091, the panel's War tab): each side's armies
+  (infantry, cavalry, artillery), navies and totals; the war score; when to ask for
+  peace and what to demand; the war's objectives in order, from get_war_plan.
+- **Roadmap** (built: D-094, the panel's Roadmap tab): Claude draws up a roadmap for the
+  campaign (`set_roadmap`, from the player's goals, the missions, the formables and the
+  targets) and the tab shows how each step is being met, with the goals' progress.
+  The autonomous mode follows the roadmap's current step (D-100).
+
+Other ideas on the table: Windows notifications instead of a panel to look at (a watch
+fires, the autonomous mode stops, a truce ends, a coalition forms).
+
 - Ironman support via a token file
-- Package as a single executable
+- [x] Package as executables (D-108): `python packaging/build_exe.py` builds
+  `dist/EU4 Chancellor/` with `EU4 Chancellor.exe` (the panel) and `chancellor.exe`
+  (the CLI and the MCP server); no Python needed
+- [ ] Releases: the packaged folder zipped on GitHub, and a check on a computer without
+  Python
 
 ### Idea: other models, and no need for a paid Claude plan (2026-11-16)
 

@@ -106,8 +106,19 @@ monarch power points (adm, dip, mil).
 
 #### Armies and navies
 
-`army` (repeated): `name`, `location` (province id), `leader` reference, and `regiment`
-(repeated) with `type`, `morale`, `home`. Strength per regiment is not stored when full.
+`army` (repeated): `id={ id=… type=54 }`, `name`, `location` (province id), `leader`
+reference (resolved in the country's `history`, `leader={ name=… id=… }`), `previous`,
+`movement_progress_last_updated`, `mission` (AI-style missions such as
+`drill_army_mission`), while marching `path` (the provinces still ahead, in order, the
+destination last; seen 2026-11-24: `path={ 1863 134 1770 265 4237 4723 }` for an army
+in Cilli bound for Oppeln) and `movement_progress` (0.964: how far towards the first),
+and `regiment` (repeated) with `id`, `name`, `type` (a unit key, whose
+category is `type = infantry|cavalry|artillery` in `common/units/<key>.txt`), `morale`,
+`home`, `drill`. Strength per regiment is not stored when full. The country's
+`sub_unit={ infantry=… cavalry=… artillery=… }` names the types it recruits now. A
+regiment being recruited is `military_construction={ start_date date progress cost
+country type }` in the province. Country-level `mercenary_company` blocks (`tag`,
+`leader`) are the companies on offer, not hired troops.
 `navy` has the same shape with `ship`. Totals by unit category are cached in
 `num_subunits_type_and_cat={ infantry={ normal=28 } cavalry={…} … }`.
 
@@ -167,7 +178,10 @@ player.
 
 `dependency` entries have `first` (overlord), `second` (subject) and `subject_type`
 (`personal_union`, `march`, `vassal`, …). `royal_marriage`, `alliance` and `guarantee`
-use the same `first`/`second` shape; in `guarantee`, `first` guarantees `second`.
+use the same `first`/`second` shape; in `guarantee`, `first` guarantees `second`. So do
+the actions under way: `improve_relation` and `annexation` (`first` acts on `second`),
+`military_access` (`first` grants it to `second`), `warning`, `support_independence`…
+A country's rivals are `rival={ country="TUR" date=… }` (repeated) in its block.
 
 Links are **kept after they end**: a `dependency` or `guarantee` may carry an `end_date`
 in the past (e.g. Denmark's 1444 unions). Filter by comparing `end_date` with the save
@@ -222,7 +236,13 @@ and `cultural_sphere_of_influence_subject` override it to `no`.
 
 `owner`, `controller`, `cores` (list of tags), `culture`, `religion`, `hre`, `trade_goods`,
 `base_tax`/`base_production`/`base_manpower`, `discovered_by` (list of tags) and
-`modifier` (repeated `{ modifier="name" date=… }`). The gamestate also has `flags`
+`garrison` (men in its fort, or the capital's own), `fort_influencing` (the province or
+provinces whose fort's zone of control covers it), `winter` and `previous_winter`
+(0 to 3, absent when mild), `modifier` (repeated `{ modifier="name" date=… }`),
+`buildings` (forts are `fort_15th` to `fort_18th`; `{ marketplace=yes
+temple=yes }`) and, while one is being built, `building_construction` (`start_date`,
+`date` it finishes, `progress`, `cost`, and `building` as a number, not a key). The
+gamestate also has `flags`
 (global flags) and `current_age`. Country modifiers use the same repeated
 `modifier={ modifier="…" }` shape.
 

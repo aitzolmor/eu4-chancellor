@@ -3,18 +3,21 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from chancellor import __version__
 from chancellor.app.clipboard import ClipboardError, copy_to_clipboard
+from chancellor.app.state import state_dir
 from chancellor.config import Settings, load_settings, write_user_config
 from chancellor.context.ae import render_ae_section
 from chancellor.context.campaign import Campaign, CountryLookupError
 from chancellor.context.decisions import check_decisions, render_decisions
 from chancellor.context.missions import mission_tree, render_missions
-from chancellor.context.summarizer import summarize
+from chancellor.context.summarizer import briefing
 from chancellor.context.targets import find_targets, render_targets
 from chancellor.context.tools import Toolbox, ToolInputError
 from chancellor.context.war_check import check_war, render_war_check
@@ -30,12 +33,15 @@ from chancellor.game.localisation import Localisation, detect_language
 from chancellor.game.missions import MissionLibrary
 from chancellor.game.modifiers import ModifierLibrary
 from chancellor.game.power_rules import PowerRules
+from chancellor.game.province_map import ProvinceMap
 from chancellor.game.rules import GameRules
 from chancellor.live.casus_belli import load_casus_belli
 from chancellor.live.gamelog import game_log_for, game_log_path, read_probe, render_probe
 from chancellor.live.probe import MOD_NAME, cb_types_from, install
+from chancellor.plain import to_plain
 from chancellor.player.backfill import backfill, pick, render_groups, save_groups
 from chancellor.player.context import context_path
+from chancellor.save.loader import ENCODING as SAVE_ENCODING
 from chancellor.save.loader import SaveFormatError, find_current_save, load_save
 from chancellor.wiki.store import import_exports, render_hits, search, wiki_path
 
@@ -62,6 +68,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--copy", action="store_true", help="Also copy the output to the clipboard."
     )
     common.add_argument("--output", type=Path, help="Also write the output to this file.")
+    common.add_argument(
+        "--json",
+        action="store_true",
+        help="Print the structured result as JSON instead of Markdown (summary, country, "
+        "war-check, world; D-107).",
+    )
     common.add_argument(
         "--language", help="Name language, e.g. english or spanish (default: game setting)."
     )
@@ -202,6 +214,26 @@ def build_parser() -> argparse.ArgumentParser:
     )
     evaluate.add_argument("--cases", help="Comma-separated case ids to ask (default: all).")
 
+    drill = sub.add_parser(
+        "drill",
+        help="Drill the autonomous mode on your saves: goal, mode, verdicts (D-073).",
+        description=(
+            "Runs each drill in evals/drills*.toml (or the files given) on the save it names: "
+            "records the goal, starts autonomy in drill mode, and puts the goal's action and "
+            "every recommendation through prepare_action, reporting the mode's verdicts and "
+            "the checks that fail. With --model, a local model takes the next step instead. "
+            "Drills whose save is missing are skipped."
+        ),
+    )
+    drill.add_argument("files", nargs="*", type=Path, help="Drill files (default: evals/).")
+    drill.add_argument("--cases", help="Comma-separated drill ids (default: all).")
+    drill.add_argument(
+        "--model", help="A model on an OpenAI-compatible server (e.g. LM Studio's qwen3-4b)."
+    )
+    drill.add_argument(
+        "--base-url", default="http://localhost:1234/v1", help="The server (default: LM Studio)."
+    )
+
     journal = sub.add_parser(
         "journal",
         parents=[common],
@@ -267,6 +299,30 @@ def build_parser() -> argparse.ArgumentParser:
         help="Delete cached game data (it is rebuilt automatically when needed).",
     )
 
+    trim = sub.add_parser(
+        "trim-save",
+        help="Trim a real save to a small text fixture for the tests (D-107).",
+        description=(
+            "Keeps the chosen countries (without the ledger and other bulky blocks), "
+            "their provinces (the fields the tools read), their wars and the diplomacy "
+            "between them. The result loads like a save."
+        ),
+    )
+    trim.add_argument("save", type=Path, help="The .eu4 save to trim (not ironman).")
+    trim.add_argument("--countries", required=True, help="Tags, comma separated: HAB,POL.")
+    trim.add_argument("--out", type=Path, required=True, help="Where to write the fixture.")
+
+    shortcut = sub.add_parser(
+        "shortcut",
+        help="Put an «EU4 Chancellor» shortcut on the Desktop and in the Start menu (D-089).",
+        description=(
+            "The shortcut opens the panel without a console window, with the Chancellor's "
+            "icon, from this installation. Run it again after moving the installation."
+        ),
+    )
+    shortcut.add_argument("--no-desktop", action="store_true", help="Not on the Desktop.")
+    shortcut.add_argument("--no-start-menu", action="store_true", help="Not in the Start menu.")
+
     wiki_import = sub.add_parser(
         "wiki-import",
         help="Index pages exported from the game wiki (Special:Export XML files).",
@@ -310,6 +366,34 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.model:
             return _run_model_evals(args)
         return _run_evals(args.files)
+    if args.command == "drill":
+        return _run_drills(args)
+    if args.command == "shortcut":
+        from chancellor.app.shortcut import create_shortcuts, shortcut_folders  # noqa: PLC0415
+
+        if sys.platform != "win32":
+            return _fail("Shortcuts are made on Windows only.")
+        folders = shortcut_folders(not args.no_desktop, not args.no_start_menu)
+        try:
+            made = create_shortcuts(state_dir(), folders)
+        except OSError as exc:
+            return _fail(str(exc))
+        for path in made:
+            print(f"Created {path}", file=sys.stderr)
+        return 0
+    if args.command == "trim-save":
+        from chancellor.save.trim import trim_file  # noqa: PLC0415
+
+        try:
+            raw = load_save(args.save)
+        except (OSError, SaveFormatError) as exc:
+            return _fail(str(exc))
+        tags = [t.strip().upper() for t in args.countries.split(",") if t.strip()]
+        text = trim_file(raw.meta, raw.gamestate, tags)
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_bytes(text.encode(SAVE_ENCODING, errors="replace"))  # as saves are
+        print(f"Wrote {args.out} ({len(text) // 1024} KB)", file=sys.stderr)
+        return 0
     if args.command == "clear-cache":
         removed = clear_cache()
         print(f"Removed {removed} cached file(s) from {cache_dir()}.", file=sys.stderr)
@@ -340,19 +424,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "summary":
             settings = load_settings()
             campaign, save_path = _load_campaign(args, settings)
-            briefing = summarize(
+            found = briefing(
                 campaign,
                 reforms=_imperial_reforms(settings),
                 power_rules=_power_rules(settings),
                 development=_development(settings),
                 coring=CoringRules.load(settings.game_dir) if settings.game_dir else None,
             )
-            return _emit(args, briefing, f"Briefing for {save_path.name}")
+            return _emit(args, _out(args, found, found.render()), f"Briefing for {save_path.name}")
         if args.command == "country":
             settings = load_settings()
             campaign, save_path = _load_campaign(args, settings)
             tag = campaign.resolve_country(" ".join(args.name))
-            briefing = summarize(
+            found = briefing(
                 campaign,
                 tag,
                 reforms=_imperial_reforms(settings),
@@ -360,16 +444,19 @@ def main(argv: Sequence[str] | None = None) -> int:
                 development=_development(settings),
                 coring=CoringRules.load(settings.game_dir) if settings.game_dir else None,
             )
-            return _emit(args, briefing, f"Briefing of {campaign.label(tag)}")
+            return _emit(
+                args, _out(args, found, found.render()), f"Briefing of {campaign.label(tag)}"
+            )
         if args.command == "war-check":
             settings = load_settings()
             campaign, _ = _load_campaign(args, settings)
             target = campaign.resolve_country(" ".join(args.target))
             attacker = campaign.resolve_country(args.attacker) if args.attacker else None
+            report = check_war(campaign, target, attacker)
+            if args.json:
+                return _emit(args, _out(args, report, ""), "War check")
             text = render_war_check(
-                campaign,
-                check_war(campaign, target, attacker),
-                load_casus_belli(campaign, game_log_for(settings.save_dir)),
+                campaign, report, load_casus_belli(campaign, game_log_for(settings.save_dir))
             )
             if settings.game_dir is not None:
                 ae_rules = AeRules.load(settings.game_dir)
@@ -379,7 +466,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "world":
             campaign, save_path = _load_campaign(args, load_settings())
             overview = world_overview(campaign, top=max(1, args.top))
-            return _emit(args, render_world(campaign, overview), "World overview")
+            return _emit(
+                args, _out(args, overview, render_world(campaign, overview)), "World overview"
+            )
         if args.command == "missions":
             settings = load_settings()
             if settings.game_dir is None:
@@ -438,6 +527,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 raise CliError(
                     f'The panel needs pywebview ({exc}). Install it with: pip install -e ".[ui]"'
                 ) from exc
+            except Exception as exc:
+                if sys.stderr is None:  # the shortcut has no console to show it (D-089)
+                    return _fail(f"The panel stopped: {exc}")
+                raise
             return 0
         if args.command == "mcp-config":
             from chancellor.app.mcp_server import (
@@ -527,6 +620,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 MissionLibrary.load(settings.game_dir),
                 DecisionLibrary.load(settings.game_dir),
                 tag,
+                ProvinceMap.load(settings.game_dir),
             )
             text = render_targets(
                 campaign,
@@ -703,6 +797,59 @@ def _run_evals(files: list[Path]) -> int:
     return 1 if failed else 0
 
 
+def _run_drills(args: argparse.Namespace) -> int:
+    """Run the drills of the autonomous mode; exit code 1 if any fails (D-073)."""
+    import tempfile
+
+    from chancellor.drill import (
+        Saves,
+        check,
+        drill_files,
+        dry_run,
+        load_drills,
+        render_dry_run,
+        render_model_drill,
+        run_model_drill,
+    )
+
+    settings = load_settings()
+    language = settings.language or (
+        detect_language(settings.save_dir.parent) if settings.save_dir else "english"
+    )
+    ids = {i.strip() for i in args.cases.split(",")} if args.cases else None
+    saves = Saves(settings.save_dir, settings.game_dir, language)
+    failed = 0
+    for path in args.files or drill_files():
+        for drill in load_drills(path):
+            if ids and drill.id not in ids:
+                continue
+            with tempfile.TemporaryDirectory() as work:
+                toolbox = saves.toolbox(drill, Path(work))
+                if toolbox is None:
+                    print(f"Skipped {drill.id}: {drill.save} is not here.", file=sys.stderr)
+                    continue
+                if args.model:
+                    from chancellor.app.mcp_server import INSTRUCTIONS
+                    from chancellor.llm.local import ask
+
+                    result = run_model_drill(
+                        toolbox,
+                        drill,
+                        lambda q, t: ask(
+                            q, t, args.model, system=INSTRUCTIONS, base_url=args.base_url
+                        ),
+                        Path(work),
+                    )
+                    _write_stdout(render_model_drill(result, args.model))
+                    failed += not result.passed
+                    continue
+                run = dry_run(toolbox, drill)
+                failures = check(run)
+                _write_stdout(render_dry_run(run, failures) + "\n")
+                failed += bool(failures)
+    return 1 if failed else 0
+
+
 def _run_model_evals(args: argparse.Namespace) -> int:
     """Ask a model the evaluation questions with the Chancellor's tools (D-062)."""
     import tempfile
@@ -743,6 +890,13 @@ def _run_model_evals(args: argparse.Namespace) -> int:
     return 0
 
 
+def _out(args: argparse.Namespace, result: Any, markdown: str) -> str:
+    """The Markdown, or with ``--json`` the structured result as JSON (D-107)."""
+    if getattr(args, "json", False):
+        return json.dumps(to_plain(result), ensure_ascii=False, indent=2) + "\n"
+    return markdown
+
+
 def _emit(args: argparse.Namespace, text: str, what: str) -> int:
     """Print the output and honour ``--output`` and ``--copy``."""
     _write_stdout(text)
@@ -765,11 +919,16 @@ def _write_stdout(text: str) -> None:
 def _use_utf8() -> None:
     """Make stdout and stderr UTF-8, even on consoles with a legacy code page."""
     for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
+        if stream is not None and hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
 
 
 def _fail(message: str) -> int:
+    if sys.stderr is None:  # started without a console (the shortcut, pythonw): show it
+        from chancellor.app.shortcut import alert  # noqa: PLC0415
+
+        alert(message)
+        return 1
     print(f"error: {message}", file=sys.stderr)
     return 1
 

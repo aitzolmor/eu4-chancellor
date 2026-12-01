@@ -18,6 +18,7 @@ coring Friaul takes 37 months.
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -61,14 +62,33 @@ class CoringCost:
 
 
 def coring_costs(
-    campaign: Campaign, rules: CoringRules, game_rules: GameRules, tag: str | None = None
+    campaign: Campaign,
+    rules: CoringRules,
+    game_rules: GameRules,
+    tag: str | None = None,
+    *,
+    extra_efficiency: float = 0.0,
+    permanent: set[int] | None = None,
+    enemy_core_creation: Callable[[str], float] | None = None,
 ) -> list[CoringCost]:
-    """What coring each of a country's provinces without its core costs, cheapest first."""
+    """What coring each of a country's provinces without its core costs, cheapest first.
+
+    Args:
+        campaign: The loaded save.
+        rules: Coring rules from the game files.
+        game_rules: The game's geography.
+        tag: The country; the player's by default.
+        extra_efficiency: Administrative efficiency beyond technology's (absolutism,
+            reforms, ideas; D-105).
+        permanent: Provinces whose claim is permanent (-25% instead of -10%).
+        enemy_core_creation: A core holder's ``enemy_core_creation`` (from its ideas),
+            which raises the cost of coring its cores.
+    """
     tag = tag or campaign.player
     country = campaign.country(tag) or {}
     shared = country_parts(campaign, rules, tag, country)
     level = int((country.get("technology") or {}).get("adm_tech", 0) or 0)
-    efficiency = rules.admin_efficiency.get(level, 0.0)
+    efficiency = rules.admin_efficiency.get(level, 0.0) + extra_efficiency
     areas = _areas(game_rules)
     costs = []
     for province in as_list(country.get("owned_provinces")):
@@ -78,7 +98,24 @@ def coring_costs(
         if tag in as_list(data.get("cores")):
             continue
         territory = not _in_state(campaign, areas.get(province), tag)
-        costs.append(coring_cost(campaign, rules, province, tag, shared, territory, efficiency))
+        parts = list(shared)
+        if enemy_core_creation is not None:
+            for holder in as_list(data.get("cores")):
+                extra = enemy_core_creation(str(holder))
+                if extra:
+                    parts.append((f"{campaign.name(str(holder))}'s core (its ideas)", extra))
+        costs.append(
+            coring_cost(
+                campaign,
+                rules,
+                province,
+                tag,
+                parts,
+                territory,
+                efficiency,
+                permanent=province in (permanent or set()),
+            )
+        )
     return sorted(costs, key=lambda c: (c.cost, c.name))
 
 
@@ -90,6 +127,8 @@ def coring_cost(
     shared: list[tuple[str, float]],
     territory: bool,
     efficiency: float = 0.0,
+    *,
+    permanent: bool = False,
 ) -> CoringCost:
     """What coring one province costs.
 
@@ -107,7 +146,9 @@ def coring_cost(
         if change:
             parts.append((campaign.text(str(name)), change))
     claim = tag in as_list(data.get("claims"))
-    if claim:
+    if claim and permanent:
+        parts.append(("permanent claim", -rules.define("CORE_HAD_PERMANENT_CLAIM")))
+    elif claim:
         parts.append(("claim", -rules.define("CORE_HAD_CLAIM")))
     factor = max(1 + sum(share for _, share in parts), 1 + MODIFIER_FLOOR)
     cost = rules.define("PS_MAKE_PROVINCE_CORE") * min(development, DEVELOPMENT_CAP) * factor
@@ -240,3 +281,76 @@ def _cut(value: float) -> float:
 def _round(value: float) -> int:
     """Months round to the nearest (36 x 1.024 is 37 in the game's tooltip)."""
     return math.floor(value + 0.5 + 1e-9)
+
+
+def _claim_scope(call: Any, geography: dict[str, frozenset[int]]) -> frozenset[int]:
+    """The provinces a ``give_claims`` call names (``region``, ``area``, ``province``...)."""
+    if not isinstance(call, dict):
+        return frozenset()
+    found: set[int] = set()
+    for key in ("region", "area", "group"):
+        if str(call.get(key)) in geography:
+            found |= geography[str(call.get(key))]
+    for key in ("province", "id"):
+        value = call.get(key)
+        if isinstance(value, int):
+            found.add(value)
+    return frozenset(found)
+
+
+_EVERY_PROVINCE = ("every_province", "all_province", "random_province", "every_owned_province")
+
+
+def permanent_claims(
+    campaign: Campaign,
+    tag: str,
+    missions: Any,
+    geography: dict[str, frozenset[int]],
+) -> set[int]:
+    """Provinces the country's completed missions gave it a permanent claim on (D-105).
+
+    The save keeps claims without saying which are permanent; missions grant permanent
+    ones (``add_permanent_claim``) in the provinces or areas their effects name. Limits
+    inside those scopes are not checked, so a scope counts whole; only provinces the
+    country holds a claim on are kept.
+    """
+    found: set[int] = set()
+    country = campaign.country(tag) or {}
+    for name in as_list(country.get("completed_missions")):
+        mission = missions.mission(str(name)) if missions is not None else None
+        if mission is not None:
+            _claims_in(mission.effect, None, geography, found)
+    return {p for p in found if tag in as_list((campaign.province(p) or {}).get("claims"))}
+
+
+def _claims_in(
+    block: Any, scope: frozenset[int] | None, geography: dict[str, frozenset[int]], found: set[int]
+) -> None:
+    """Walk an effect, collecting the provinces of scopes that add a permanent claim."""
+    for item in block if isinstance(block, list) else [block]:
+        if not isinstance(item, dict):
+            continue
+        if scope is not None and "add_permanent_claim" in item:
+            found |= scope
+        # The scripted effects missions use: give_claims = { region = balkan_region }
+        # ends in add_permanent_claim over that region (D-109).
+        for key in ("give_claims", "give_area_claims", "give_province_claims"):
+            for call in as_list(item.get(key)):
+                found |= _claim_scope(call, geography)
+        for key, value in item.items():
+            inner = None
+            if key.lstrip("-").isdigit():
+                inner = frozenset({int(key.lstrip("-"))})
+            elif key in geography:
+                inner = geography[key]
+            elif key in _EVERY_PROVINCE:
+                limits = value.get("limit") if isinstance(value, dict) else None
+                areas = [
+                    geography[str(v)]
+                    for k in ("area", "region", "superregion")
+                    for v in as_list((limits or {}).get(k))
+                    if str(v) in geography
+                ]
+                inner = frozenset().union(*areas) if areas else None
+            if isinstance(value, dict | list):
+                _claims_in(value, inner if inner is not None else scope, geography, found)

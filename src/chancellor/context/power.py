@@ -136,13 +136,21 @@ class PowerReport:
     stability: float
 
 
-def power_report(campaign: Campaign, rules: PowerRules, tag: str | None = None) -> PowerReport:
+def power_report(
+    campaign: Campaign,
+    rules: PowerRules,
+    tag: str | None = None,
+    effects: list[tuple[str, dict[str, float]]] | None = None,
+) -> PowerReport:
     """Work out a country's monarch power: holdings, costs and monthly gain.
 
     Args:
         campaign: The loaded save.
         rules: Cost rules from the game files.
         tag: The country; the player's by default.
+        effects: The country's modifiers by source (``context.country_effects``, without
+            the active modifiers, counted here already): ideas, policies, reforms,
+            privileges... that change technology costs (D-105).
 
     Raises:
         KeyError: If the country is not in the save.
@@ -189,7 +197,9 @@ def power_report(campaign: Campaign, rules: PowerRules, tag: str | None = None) 
 
     techs = {}
     for category in CATEGORIES:
-        cost = _tech_cost(campaign, country, rules, category, ideas_by_category.get(category, 0))
+        cost = _tech_cost(
+            campaign, country, rules, category, ideas_by_category.get(category, 0), effects
+        )
         if cost is not None:
             techs[category] = cost
 
@@ -269,9 +279,9 @@ def render_power(report: PowerReport) -> str:
     )
     lines += [
         "",
-        "_Costs follow the game's rules (checked against its tooltip); technology cost "
-        "changes from idea group bonuses, policies, government reforms and estate privileges "
-        'are not counted yet. "Can buy it in" saves every point for that technology and '
+        "_Costs follow the game's rules (checked against its tooltip); with the game files "
+        "they count ideas, policies, government reforms and estate privileges (D-105). "
+        '"Can buy it in" saves every point for that technology and '
         "lets its ahead-of-time penalty shrink as its year approaches, so it can be sooner "
         "than the game's own estimate, which keeps today's cost._",
     ]
@@ -300,7 +310,12 @@ def _slots_line(report: PowerReport) -> str:
 
 
 def _tech_cost(
-    campaign: Campaign, country: dict[str, Any], rules: PowerRules, category: str, ideas: int
+    campaign: Campaign,
+    country: dict[str, Any],
+    rules: PowerRules,
+    category: str,
+    ideas: int,
+    effects: list[tuple[str, dict[str, float]]] | None = None,
 ) -> TechCost | None:
     levels = rules.techs.get(category) or []
     current = int((country.get("technology") or {}).get(f"{category}_tech", 0) or 0)
@@ -334,15 +349,28 @@ def _tech_cost(
             (f"{ideas} {_LABELS[category].lower()} ideas", ideas * rules.define("IDEA_TO_TECH"))
         )
     parts += _active_modifiers(campaign, country, rules, category)
-    neighbours = [
-        t
-        for t in as_list(country.get("neighbours"))
-        if isinstance(t, str) and _tech_level(campaign, t, category) > current
-    ]
-    if neighbours:
-        # One bonus, however many neighbours have it: the game showed -5% for Austria with
-        # eleven neighbours ahead in one category and five in another.
-        parts.append(("a neighbour already has it", rules.define("NEIGHBOURBONUS")))
+    stats = ("technology_cost", f"{category}_tech_cost_modifier", "all_power_cost")
+    for name, found in effects or []:  # ideas, policies, reforms, privileges (D-105)
+        share = sum(found.get(stat, 0.0) for stat in stats)
+        if share:
+            parts.append((name, round(share, 4)))
+    levels_ahead = max(
+        (
+            _tech_level(campaign, t, category) - current
+            for t in as_list(country.get("neighbours"))
+            if isinstance(t, str)
+        ),
+        default=0,
+    )
+    if levels_ahead > 0:
+        # -5% per level the most advanced neighbour is ahead, not per neighbour: the game
+        # showed -10%, -15% and -5% for Austria in 1567 with its best neighbours 2, 3 and
+        # 1 levels ahead (31, 33 and 7 neighbours with the next level; D-109).
+        bonus = max(
+            levels_ahead * rules.define("NEIGHBOURBONUS"), rules.define("NEIGHBOURBONUS_CAP")
+        )
+        levels = "level" if levels_ahead == 1 else "levels"
+        parts.append((f"a neighbour is {levels_ahead} {levels} ahead", bonus))
     base = rules.define("PS_ADVANCE_TECH")
     factor = max(1 + sum(share for _, share in parts), 0.1)
     return TechCost(

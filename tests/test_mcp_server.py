@@ -123,7 +123,20 @@ def test_server_lists_every_tool(provider):
     assert "Europa Universalis IV" in server.instructions
     writers = {name for name, tool in tools.items() if not tool.annotations.read_only_hint}
     # They write (D-039, D-041, D-061).
-    assert writers == {"update_player_context", "create_watch", "track_goal", "show_chart"}
+    assert writers == {
+        "update_player_context",
+        "create_watch",
+        "track_goal",
+        "show_chart",
+        "prepare_action",  # records the action to verify (D-069)
+        "verify_action",
+        "start_autonomy",  # the autonomous mode's state (D-070)
+        "autonomy_status",  # ends it when it must stop
+        "stop_autonomy",
+        "autonomy_note",  # the run's diary (D-075)
+        "autonomy_resume",  # a fresh conversation (D-086)
+        "set_roadmap",  # the campaign's roadmap (D-094)
+    }
     assert tools["update_player_context"].annotations.destructive_hint is False
     assert set(tools["check_war"].input_schema["required"]) == {"target"}
     assert tools["check_war"].description == next(
@@ -134,6 +147,16 @@ def test_server_lists_every_tool(provider):
     assert set(condition["required"]) == {"metric", "op", "value"}
     assert condition["properties"]["op"]["enum"] == [">=", "<=", "is"]
     assert "country" in condition["properties"] and "other" in condition["properties"]
+
+
+def test_every_tool_takes_the_arguments_its_definition_lists(provider):
+    # prepare_action once left out `category` and `level`: the economy actions could not
+    # be called from Claude Desktop.
+    tools = {tool.name: tool for tool in run(build_server(provider[0]).list_tools())}
+    for definition in TOOL_DEFINITIONS:
+        listed = set(definition["input_schema"].get("properties", {}))
+        taken = set(tools[definition["name"]].input_schema.get("properties", {}))
+        assert taken == listed, definition["name"]
 
 
 def test_server_calls_tools(provider):

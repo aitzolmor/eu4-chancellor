@@ -141,7 +141,7 @@ def test_technology_parts_are_the_games(campaign, rules):
         "Los guerreros no leen libros": 0.1,
         "corruption": 0.003,  # 0.395 corruption, cut to a thousandth
         "innovativeness": -0.001,  # 1.71 innovativeness, cut to a thousandth
-        "a neighbour already has it": -0.05,
+        "a neighbour is 1 level ahead": -0.05,
     }
     dip = dict(report.techs["dip"].parts)
     assert dip["2 diplomatic ideas"] == pytest.approx(-0.04)  # ideas of its own category only
@@ -149,7 +149,7 @@ def test_technology_parts_are_the_games(campaign, rules):
     assert (mil.level, mil.year) == (8, 1492)
     assert dict(mil.parts)["9 years ahead of its time"] == pytest.approx(0.9)  # whole years
     assert dict(mil.parts)["increase over time"] == 0.038
-    assert "a neighbour already has it" not in dict(mil.parts)
+    assert not any(name.startswith("a neighbour") for name in dict(mil.parts))
 
 
 def test_institutions_not_embraced_raise_the_cost(campaign, rules):
@@ -272,3 +272,18 @@ def test_rules_are_read_from_the_game_files(tmp_path: Path):
 
 def test_parse_technology_file_without_category():
     assert parse_technology_file("technology = { year = 1400 }")[0] is None
+
+
+def test_ideas_policies_and_reforms_change_technology_costs(campaign, rules):
+    effects = [
+        ("Ideas de Innovación (2)", {"technology_cost": -0.1}),
+        ("reform Burocracia", {"adm_tech_cost_modifier": -0.05, "discipline": 0.05}),
+        ("policy x", {"all_power_cost": 0.02}),
+    ]
+    plain = power_report(campaign, rules)
+    report = power_report(campaign, rules, effects=effects)
+    adm = dict(report.techs["adm"].parts)
+    assert adm["Ideas de Innovación (2)"] == -0.1 and adm["reform Burocracia"] == -0.05
+    assert adm["policy x"] == 0.02
+    assert "reform Burocracia" not in dict(report.techs["dip"].parts)  # its category only
+    assert report.techs["adm"].cost < plain.techs["adm"].cost

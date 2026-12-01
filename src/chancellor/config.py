@@ -70,6 +70,10 @@ class Settings:
             uses the default (:data:`chancellor.app.hotkey.DEFAULT_HOTKEY`).
         api_budget_usd: The most the app may spend on the API in all, across sessions.
         question_cap_usd: The most one question may cost.
+        auto_dock: Whether the panel docks by itself at start on two screens (D-106);
+            ``CHANCELLOR_AUTO_DOCK=0`` turns it off.
+        notifications: Whether a fired watch or a stop of the autonomous mode shows a
+            Windows notification (D-106); ``CHANCELLOR_NOTIFICATIONS=0`` turns it off.
     """
 
     save_dir: Path | None
@@ -81,6 +85,8 @@ class Settings:
     hotkey: str | None = None
     api_budget_usd: float = DEFAULT_API_BUDGET_USD
     question_cap_usd: float = DEFAULT_QUESTION_CAP_USD
+    auto_dock: bool = True
+    notifications: bool = True
 
 
 def _read_dotenv(path: Path) -> dict[str, str]:
@@ -127,7 +133,16 @@ def load_settings(dotenv_path: Path | None = None) -> Settings:
         hotkey=get("CHANCELLOR_HOTKEY"),
         api_budget_usd=_dollars(get("CHANCELLOR_API_BUDGET_USD"), DEFAULT_API_BUDGET_USD),
         question_cap_usd=_dollars(get("CHANCELLOR_QUESTION_CAP_USD"), DEFAULT_QUESTION_CAP_USD),
+        auto_dock=_switch(get("CHANCELLOR_AUTO_DOCK")),
+        notifications=_switch(get("CHANCELLOR_NOTIFICATIONS")),
     )
+
+
+def _switch(value: str | None, default: bool = True) -> bool:
+    """A yes/no setting: ``0``, ``no``, ``false`` and ``off`` turn it off."""
+    if value is None:
+        return default
+    return value.strip().lower() not in ("0", "no", "false", "off")
 
 
 def _dollars(value: str | None, default: float) -> float:

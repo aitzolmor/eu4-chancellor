@@ -212,3 +212,16 @@ def test_a_mission_whose_reward_improves_later_is_a_timing_choice():
     # Poland is a target again: shrinking it brings the better reward closer.
     poland = next(r for r in found if r.target == "POL")
     assert any("brings a mission's better reward closer" in reason for reason in poland.reasons)
+
+
+def test_no_war_is_advised_where_the_armies_cannot_march_and_optional_ones_say_so():
+    """D-074: Austria was advised a war on Portugal, Castile on Jolof and Benin."""
+    far = _target("POR", (250, 50), ["mission: Relaciones ibéricas (any 4; one of several ways)"])
+    far.border = False
+    optional = _target("TEU", (250, 50), ["mission: Rey (any 8 of 10; one of several ways)"])
+    inputs = _inputs()
+    inputs["targets"].targets = [far, optional]
+    wars = [r for r in recommend(_campaign(), **inputs) if r.kind == "declare_war"]
+    assert [(r.target, r.priority) for r in wars] == [("TEU", "consider")]
+    assert optional.optional_only and not far.border
+    assert any("only one way to meet the condition" in reason for reason in wars[0].reasons)

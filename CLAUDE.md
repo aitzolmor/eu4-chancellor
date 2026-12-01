@@ -18,7 +18,8 @@ charts (PDX Tools-style), and — long term — Claude acting in-game via comput
 - Python 3.11+, `src/` layout, package name `chancellor`.
 - Type hints everywhere; docstrings in Google style.
 - Lint/format with `ruff`; tests with `pytest`. Run both before declaring work done.
-- Never commit `.eu4` files, `.env`, or API keys. Test fixtures are small hand-trimmed snippets only.
+- Never commit `.eu4` files, `.env`, or API keys. Test fixtures are small trimmed snippets only
+  (`chancellor trim-save`, D-107), never a whole save.
 - Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `test:`, `refactor:`).
 
 ## Where things are
@@ -67,6 +68,10 @@ chancellor chat             # talk to the Chancellor (needs ANTHROPIC_API_KEY; b
 chancellor mcp              # MCP server for Claude Desktop (stdio; never print to stdout)
 chancellor mcp-config       # Claude Desktop config entry with absolute paths
 chancellor app              # desktop panel (needs: pip install -e ".[ui]")
+chancellor shortcut         # «EU4 Chancellor» shortcut on the Desktop and in Start (no console)
+chancellor trim-save SAVE --countries HAB,POL --out tests/fixtures/x.txt  # a test fixture
+python packaging/build_exe.py  # dist/EU4 Chancellor/: the panel and CLI as .exe (needs .[ui,build])
+chancellor summary --json   # structured output (also country, war-check, world)
 chancellor clear-cache      # drop cached game data (tests use a temp cache via conftest)
 chancellor wiki-import FILE.xml...  # index pages exported from the wiki (Special:Export)
 chancellor wiki-search coalition   # search the imported wiki
@@ -76,6 +81,7 @@ chancellor probe install|read  # prototype mod: war score, casus belli via game.
 chancellor journal --backfill [--ids ID,...]  # add older saves of this campaign
 chancellor eval            # evaluation set (evals/*.toml) against its save, if present
 chancellor eval --model qwen3-4b --cases a,b  # ask a local model (LM Studio) the questions
+chancellor drill           # drills of the autonomous mode on your saves (evals/drills.toml)
 chancellor mcp-config --client lmstudio --write  # add the server to LM Studio
 ```
 

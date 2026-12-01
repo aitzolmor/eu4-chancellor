@@ -31,15 +31,19 @@ from dataclasses import dataclass
 from pathlib import PureWindowsPath
 from typing import Any
 
+from chancellor.app.clipboard import copy_to_clipboard
+
 GAME_EXE = "eu4.exe"
 CLAUDE_EXE = "claude.exe"
-# Two screens: the panel takes a third of the second one, Claude Desktop the rest.
-PANEL_WIDTH_SHARE = 1 / 3
-# One screen: an overlay column of 40% of the width, the panel on top (40% of the
-# height) and Claude Desktop below. Claude Desktop will not go narrower than about 600
+# Two screens: the panel takes 60% of the second one, Claude Desktop the rest (D-110: the
+# War tab needed the room; a third made it scroll).
+PANEL_WIDTH_SHARE = 0.60
+# One screen: an overlay column of 40% of the width, the panel on top (60% of the
+# height, D-110) and Claude Desktop below. Claude Desktop will not go narrower than about 600
 # logical pixels, so the column widens to whatever it accepts (Docker measures it).
 OVERLAY_WIDTH_SHARE = 0.40
-PANEL_HEIGHT_SHARE = 0.40
+PANEL_HEIGHT_SHARE = 0.60
+SEND_DELAY = 0.4  # seconds for Claude Desktop to take the keyboard, then the paste
 
 
 @dataclass(frozen=True)
@@ -394,6 +398,21 @@ class Docker:
             raise DockError("Open Claude Desktop first, then try again.")
         self._api.activate(chat)
 
+    def send_to_chat(self, text: str) -> None:
+        """Type a message into Claude Desktop and send it (D-110).
+
+        Claude Desktop takes no message from other programs, so this is what the player
+        would do: the text goes on the clipboard, Claude Desktop comes to the front with
+        the keyboard in its message box, and Ctrl+V and Enter send it.
+
+        Raises:
+            DockError: If Claude Desktop is not running.
+        """
+        copy_to_clipboard(text)
+        self.focus_chat()
+        time.sleep(SEND_DELAY)
+        self._api.paste_and_send()
+
     def flash_panel(self) -> bool:
         """Flash the panel's taskbar button until the player looks at it (D-042).
 
@@ -644,6 +663,15 @@ class _Win32:
 
         info = FlashInfo(ctypes.sizeof(FlashInfo), hwnd, self.FLASHW_ALL_UNTIL_FRONT, 0, 0)
         self.user32.FlashWindowEx(ctypes.byref(info))
+
+    def paste_and_send(self) -> None:
+        """Press Ctrl+V, then Enter, in the active window."""
+        control, v, enter, up = 0x11, 0x56, 0x0D, 0x0002
+        for key, flags in ((control, 0), (v, 0), (v, up), (control, up)):
+            self.user32.keybd_event(key, 0, flags, 0)
+        time.sleep(SEND_DELAY)
+        for key, flags in ((enter, 0), (enter, up)):
+            self.user32.keybd_event(key, 0, flags, 0)
 
     def activate(self, hwnd: int) -> None:
         """Restore a window if minimised, then make it the active window."""

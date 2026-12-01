@@ -106,7 +106,9 @@ answer = ["254", "93"]
 question = "Who would fight if I declared war on Poland?"
 tool = "check_war"
 args = { target = "POL" }
-contains = ["| Attackers | 10 | 254 |", "| Defenders | 5 | 93 |", "34 countries"]
+# Since D-109 (the call to arms as the 1567 declare-war window weighs it) Spain and the
+# Mamluks are too far from Poland to come, and Riga is only possible.
+contains = ["| Attackers | 10 | 195 |", "| Defenders | 4 | 85 |", "34 countries"]
 matches = ['\(LIT\) \| subject']
 why = "Lithuania, Poland's junior partner, defends it."
 
@@ -115,7 +117,9 @@ id = "targets_and_truces"
 question = "Where should I expand?"
 tool = "get_expansion_targets"
 contains = ["(TUR) (truce until about 1542.1.1)"]
-matches = ['^\| 1 \| [^|]*\(POL\) \|']
+# Poland among the first two: since D-095 Brandenburg (trust 100) counts as an ally
+# against France, which then reaches 2x odds and ranks first by development.
+matches = ['^\| [12] \| [^|]*\(POL\) \|']
 
 # --- briefing and trade ---------------------------------------------------------------
 
@@ -127,7 +131,9 @@ contains = [
     "Technology (adm/dip/mil): 9/8/10",
     "Overextension: 6%",
     "Role: Emperor",
-    "Coring: Widin 35 adm, 32 months",
+    # D-109: a permanent claim (give_claims in the Balkan mission) and Control over
+    # monetary policy's +5% (all_power_cost), as the 1567 tooltips showed.
+    "Coring: Widin 31 adm, 28 months",
 ]
 
 [[case]]

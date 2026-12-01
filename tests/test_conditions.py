@@ -328,3 +328,31 @@ def test_more_province_conditions(evaluator: Evaluator):
     assert check(evaluator, "133 = { has_owner_religion = no }") is True
     assert check(evaluator, "134 = { culture_group = germanic num_of_buildings_in_province = 2 }")
     assert check(evaluator, "266 = { is_state = no }") is True  # area held by nobody
+
+
+def test_unlocked_privileges_disasters_and_lowercase_logic(evaluator):
+    country = evaluator.campaign.country(evaluator.root)
+    country["flags"] = {**(country.get("flags") or {}), "unlocked_privilege_estate_x": "1450.1.1"}
+    country["active_disaster"] = "religious_turmoil"
+    assert (
+        check(evaluator, "has_unlocked_estate_privilege = { estate_privilege = estate_x }") is True
+    )
+    assert (
+        check(evaluator, "has_unlocked_estate_privilege = { estate_privilege = estate_y }") is False
+    )
+    assert check(evaluator, "has_disaster = religious_turmoil") is True
+    assert check(evaluator, "has_disaster = court_and_country") is False
+    assert (
+        check(evaluator, "has_disaster_progress = { disaster = court_and_country value = 1 }")
+        is False
+    )
+    assert check(evaluator, "not = { has_disaster = religious_turmoil }") is False
+    assert check(evaluator, f"is_or_was_tag = {evaluator.root}") is True
+
+
+def test_the_imperial_ban_needs_the_empires_first_reform(evaluator):
+    empire = evaluator.campaign.empire
+    empire["passed_reform"] = ["emperor_reichsreform"]
+    assert check(evaluator, "is_imperial_ban_allowed = yes") is True
+    empire["passed_reform"] = []
+    assert check(evaluator, "is_imperial_ban_allowed = yes") is False

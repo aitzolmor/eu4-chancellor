@@ -62,6 +62,23 @@ any folder. `chancellor setup --check` only shows what it finds; `--game-dir` an
 `--user-dir` override it. Environment variables and a `.env` in the current folder (see
 `.env.example`) still win over that file, which is handy for development.
 
+### Without Python: the packaged folder
+
+The folder `EU4 Chancellor` holds two programs that need no Python: `EU4
+Chancellor.exe` opens the panel, and `chancellor.exe` runs every command below (and the
+server Claude Desktop starts). Put the folder anywhere, then once:
+
+```powershell
+& ".\EU4 Chancellor\chancellor.exe" setup
+& ".\EU4 Chancellor\chancellor.exe" shortcut
+& ".\EU4 Chancellor\chancellor.exe" mcp-config
+```
+
+`shortcut` puts the panel on the Desktop and in Start; `mcp-config` prints the entry for
+Claude Desktop, pointing to `chancellor.exe`. To build the folder from the source:
+`pip install -e ".[ui,build]"`, then `python packaging/build_exe.py` (it lands in
+`dist/EU4 Chancellor`).
+
 ## Usage
 
 ```bash
@@ -253,16 +270,20 @@ questions (which tool it calls, and whether its answer has the key numbers).
 
 ## Desktop panel (early preview)
 
-A small window to keep beside the game, with your campaign at a glance: country, date,
-save, what needs attention (coalitions, truces ending, debt, a reform ready...),
-treasury, manpower, stability, monarch power and wars. It refreshes by itself when you
-save. Chat with the Chancellor in Claude Desktop next to it; the panel reads the
-same save.
+A small window to keep beside the game: what needs attention (coalitions, truces
+ending, debt, a reform ready...), your plan and goals, what changed since your last save,
+charts, and the autonomous mode's banner and diary while Claude plays. It refreshes by
+itself when you save. Chat with the Chancellor in Claude Desktop next to it; the panel
+reads the same save.
 
 ```bash
 pip install -e ".[ui]"
-chancellor app
+chancellor shortcut   # once: an «EU4 Chancellor» shortcut on the Desktop and in Start
+chancellor app        # or start it from a terminal
 ```
+
+The shortcut opens the panel like any game, without a console window, with the
+Chancellor's crown as its icon.
 
 With two screens, **Dock beside the game** puts the panel and Claude Desktop on the
 screen the game is not on, and **Undock** puts them back. With one screen, a small crown

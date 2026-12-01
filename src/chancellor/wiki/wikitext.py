@@ -205,11 +205,14 @@ def _tables(text: str) -> str:
                 # Drop cell attributes: `style="..." | text`.
                 if "|" in cell and "=" in cell.split("|")[0]:
                     cell = cell.split("|", 1)[1]
-                cell = cell.strip()
-                if cell:
-                    row.append(cell)
-        elif stripped and row:
-            row[-1] += " " + stripped
+                # An empty cell is kept: its text may follow on the next lines, as a
+                # list (the Council of Trent's positions lost every modifier, D-084).
+                row.append(cell.strip())
+        elif stripped:
+            if row:
+                row[-1] = f"{row[-1]} {stripped}".strip()
+            else:
+                row.append(stripped)
     if row:
         out.append(" | ".join(row))
     return "\n".join(out)

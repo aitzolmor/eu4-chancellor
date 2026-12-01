@@ -29,6 +29,7 @@ from chancellor.player.watches import (
     WatchError,
     check,
     describe,
+    holds,
     show,
     validate_condition,
 )
@@ -142,6 +143,7 @@ def progress(
     missions: dict[str, Any] | None = None,
     decisions: dict[str, Any] | None = None,
     geography: dict[str, frozenset[int]] | None = None,
+    live: dict[str, float] | None = None,
 ) -> Progress:
     """Where a measure stands on this save.
 
@@ -152,6 +154,8 @@ def progress(
         missions: Mission key → its state in the tree (``MissionState``).
         decisions: Decision key → its checklist (``DecisionCheck``).
         geography: Area, region and superregion names → province ids.
+        live: The probe mod's newer figures for the player (metric → value, D-070); a
+            ``metric`` measure about the player alone uses them instead of the save.
     """
     tag = tag or campaign.player
     if measure.kind == "mission":
@@ -162,7 +166,7 @@ def progress(
         return _provinces(campaign, measure, tag, geography or {})
     if measure.kind == "country":
         return _country(campaign, measure, tag)
-    return _metric(campaign, measure)
+    return _metric(campaign, measure, live)
 
 
 def render(progress_list: list[Progress]) -> str:
@@ -239,8 +243,16 @@ def _country(campaign: Campaign, measure: Measure, tag: str) -> Progress:
     return Progress(measure, f"{name} {'is' if subject else 'is not'} your subject", subject)
 
 
-def _metric(campaign: Campaign, measure: Measure) -> Progress:
+def _metric(campaign: Campaign, measure: Measure, live: dict[str, float] | None) -> Progress:
     condition = Condition(**measure.condition)
+    about_player = condition.country in ("", campaign.player) and not condition.other
+    if live and about_player and condition.metric in live:
+        value = live[condition.metric]
+        return Progress(
+            measure,
+            f"{describe(condition, campaign)} (now {show(value)}, live)",
+            holds(condition, value),
+        )
     (reading,) = check(campaign, _Watch(0, "", [condition]))
     return Progress(
         measure,

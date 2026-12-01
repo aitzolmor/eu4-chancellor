@@ -5,6 +5,7 @@ from chancellor.context.targets import (
     Quota,
     find_targets,
     provinces_in,
+    reachable,
     render_targets,
     wanted_provinces,
 )
@@ -369,3 +370,26 @@ def test_render_with_casus_belli(report):
     unknown = render_targets(campaign, result, casus_belli=CasusBelliLookup(None, "No log."))
     assert "Casus belli unknown: No log." in unknown
     assert "| Casus belli |" not in unknown
+
+
+def test_only_owners_the_armies_can_reach_have_a_border():
+    """D-074: neighbours, a subject's neighbours, and those of who gives military access."""
+    world = WORLD.replace(
+        "primary_culture=austrian", "primary_culture=austrian neighbours={ SAL }"
+    ).replace("BOH={ owned_provinces={ 266 }", "BOH={ neighbours={ POL } owned_provinces={ 266 }")
+    world = world.replace(
+        "diplomacy={ dependency",
+        'diplomacy={ military_access={ first="BRA" second="HAB" } dependency',
+    ).replace("BRA={ owned_provinces={ 50 }", "BRA={ neighbours={ VEN } owned_provinces={ 50 }")
+    campaign = Campaign({"player": "HAB", "date": "1475.1.1"}, parse(world), Localisation())
+    assert reachable(campaign, "HAB") == {"SAL", "POL", "VEN"}
+    missions = MissionLibrary(parse_mission_file(MISSIONS))
+    decisions = DecisionLibrary(parse_decision_file(DECISIONS))
+    alone = world.replace('military_access={ first="BRA" second="HAB" } ', "")
+    alone_campaign = Campaign({"player": "HAB", "date": "1475.1.1"}, parse(alone), Localisation())
+    targets = {t.owner: t for t in find_targets(alone_campaign, RULES, missions, decisions).targets}
+    assert targets["SAL"].border and targets["POL"].border and not targets["VEN"].border
+    text = render_targets(alone_campaign, find_targets(alone_campaign, RULES, missions, decisions))
+    assert "no border: ships or other countries' land between" in text
+    # A save without neighbour lists leaves every border unknown, not missing.
+    assert reachable(Campaign({"player": "HAB"}, parse(WORLD), Localisation()), "HAB") is None

@@ -25,6 +25,7 @@ _RAW_DEVELOPMENT = re.compile(r"\braw_development=(-?[\d.]+)")
 _REGIMENT = re.compile(r"\bregiment=\{")
 _OWNER = re.compile(r'\bowner="?([A-Z0-9]{3})"?')
 _CONTROLLER = re.compile(r'\bcontroller="?([A-Z0-9]{3})"?')
+_NAME = re.compile(r'\bname="([^"]*)"')  # a province's own name comes first in its block
 _AE_MODIFIER = '"aggressive_expansion"'
 
 
@@ -94,6 +95,10 @@ def estimate_truce_end(last_war: str, warscore: int) -> str | None:
         rest -= _MONTH_DAYS[month - 1]
         month += 1
     return f"{year}.{month}.{rest + 1}"
+
+
+class ProvinceLookupError(LookupError):
+    """A province name that matches no province, or several (D-081)."""
 
 
 class CountryLookupError(LookupError):
@@ -431,6 +436,45 @@ class Campaign:
             if isinstance(controller, str):
                 controllers[int(number)] = controller
         return controllers
+
+    @cached_property
+    def province_names(self) -> dict[int, str]:
+        """Every province's name as the map shows it (the save's, which follows renames)."""
+        names: dict[int, str] = {}
+        for key, block in self._provinces.items():
+            number = str(key).lstrip("-")
+            if not number.isdigit():
+                continue
+            if isinstance(block, LazyBlock):
+                match = _NAME.search(block.text, block.start, block.end)
+                name = match.group(1) if match else None
+            else:
+                name = block.get("name") if isinstance(block, dict) else None
+            if isinstance(name, str):
+                names[int(number)] = name
+        return names
+
+    def resolve_province(self, query: str | int) -> int:
+        """A province id from an id or a name (the save's, or the game's language).
+
+        Raises:
+            ProvinceLookupError: If the name matches no province, or several.
+        """
+        text = str(query).strip()
+        if text.lstrip("-").isdigit():
+            return int(text.lstrip("-"))
+        wanted = normalize(text)
+        found = sorted(
+            number
+            for number, name in self.province_names.items()
+            if normalize(name) == wanted or normalize(self.loc.province(str(number))) == wanted
+        )
+        if len(found) == 1:
+            return found[0]
+        if not found:
+            raise ProvinceLookupError(f"No province called {text!r}; give its id instead.")
+        listed = ", ".join(f"{p} ({self.province_owners.get(p, 'no owner')})" for p in found[:6])
+        raise ProvinceLookupError(f"Several provinces are called {text!r}: {listed}; give the id.")
 
     def province(self, province_id: int | str) -> dict[str, Any] | None:
         """Fully parsed province (ids are stored negated, e.g. ``-219``), cached."""

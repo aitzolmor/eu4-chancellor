@@ -256,49 +256,6 @@ class _Docker:
         self.focused += 1
 
 
-def test_quick_questions_are_plain_values():
-    questions = PanelApi(_Provider()).quick_questions()["questions"]
-    assert [q["id"] for q in questions] == ["campaign", "expand", "threats", "goals"]
-    assert all(q["label"] and len(q["prompt"]) > len(q["label"]) for q in questions)
-
-
-def test_ask_copies_the_prompt_and_brings_claude_desktop_forward():
-    copied: list[str] = []
-    api = PanelApi(_Provider(), copy=copied.append)
-    api._docker = _Docker()
-    assert api.ask("expand") == {"ok": True, "focused": True}
-    assert copied[0].startswith("Where should I expand next?")
-    assert api._docker.focused == 1
-
-
-def test_ask_still_copies_when_claude_desktop_is_closed():
-    from chancellor.app.layout import DockError
-
-    copied: list[str] = []
-    api = PanelApi(_Provider(), copy=copied.append)
-    api._docker = _Docker(DockError("Open Claude Desktop first, then try again."))
-    result = api.ask("campaign")
-    assert result == {
-        "ok": True,
-        "focused": False,
-        "error": "Open Claude Desktop first, then try again.",
-    }
-    assert len(copied) == 1
-
-
-def test_ask_reports_unknown_questions_and_clipboard_failures():
-    from chancellor.app.clipboard import ClipboardError
-
-    api = PanelApi(_Provider(), copy=lambda _text: None)
-    assert api.ask("nope") == {"ok": False, "error": "Unknown question 'nope'."}
-
-    def broken(_text: str) -> None:
-        raise ClipboardError("Could not open the clipboard")
-
-    api = PanelApi(_Provider(), copy=broken)
-    assert api.ask("campaign") == {"ok": False, "error": "Could not open the clipboard"}
-
-
 def test_hotkey_is_reported_only_when_registered():
     from chancellor.app.hotkey import GlobalHotkey
 
@@ -429,3 +386,78 @@ def test_the_overlay_does_not_follow_the_icon():
     source = inspect.getsource(Api.toggle_overlay)
     assert "docker.dock(side=self._side)" in source
     assert "icon_side" not in source
+
+
+def test_a_watch_fired_after_the_start_shows_one_notification():
+    api = PanelApi(_Provider())
+    shown = []
+    api._notify = lambda title, text: shown.append((title, text))
+    api.alerts()  # the first check at start: nothing new
+    _Provider().toolbox().run(
+        "create_watch",
+        {"description": "5 ducats", "conditions": [{"metric": "treasury", "op": ">=", "value": 5}]},
+    )
+    api.alerts()
+    api.alerts()  # still fired: no second notification
+    assert shown == [("EU4 Chancellor: a watch fired", "5 ducats")]
+
+
+def test_a_watch_already_fired_at_start_is_not_notified():
+    _Provider().toolbox().run(
+        "create_watch",
+        {"description": "5 ducats", "conditions": [{"metric": "treasury", "op": ">=", "value": 5}]},
+    )
+    api = PanelApi(_Provider())
+    shown = []
+    api._notify = lambda title, text: shown.append(text)
+    api.alerts()
+    api.alerts()
+    assert shown == []
+
+
+def test_the_panel_docks_by_itself_once_claude_desktop_is_there(monkeypatch):
+    api = PanelApi(_Provider())
+    answers = iter([{"ok": False, "error": "Open Claude Desktop first"}, {"ok": True}])
+    monkeypatch.setattr(api, "dock", lambda: next(answers))
+    events = []
+    monkeypatch.setattr(api, "_emit", lambda name, detail: events.append(name))
+    assert api._auto_dock(attempts=3, interval=0) is True
+    assert events == ["layout-changed"]
+    api._mode = "overlay"  # one screen: no docking at start
+    assert api._auto_dock(attempts=3, interval=0) is False
+
+
+def test_the_page_follows_a_dock_at_start():
+    assert 'addEventListener("layout-changed"' in (WEB_DIR / "panel.js").read_text("utf-8")
+
+
+def test_the_roadmap_button_asks_claude_desktop_in_the_games_language():
+    sent = []
+    api = PanelApi(_Provider())
+    api._language = "spanish"
+    api._docker = type("D", (), {"send_to_chat": lambda self, text: sent.append(text)})()
+    assert api.ask_claude("roadmap") == {"ok": True}
+    assert "set_roadmap" in sent[0] and sent[0].endswith("in spanish.")
+    assert api.ask_claude("poem")["ok"] is False
+
+
+def test_the_claude_tab_gets_the_whole_diary(tmp_path: Path):
+    from chancellor.context.autonomy import note, save, start
+
+    path = tmp_path / "autonomy.json"
+    state = start(2, "Save 300 ducats", "prudent", "1567.9.3", None)
+    for day in range(1, 12):
+        note(state, f"1567.10.{day}", "action", f"Action {day}. Why: reason {day}", action=str(day))
+    save(path, state)
+    api = PanelApi(_Provider())
+    api._autonomy_file = path
+    result = api.autonomy_log()
+    assert result["ok"] and result["state"]["goal"] == 2
+    assert len(result["diary"]) == 11  # every action, not the banner's last 8
+    assert result["diary"][-1] == {
+        "date": "1567.10.11",
+        "kind": "action",
+        "text": "Action 11. Why: reason 11",
+        "action": "11",
+    }
+    assert 'id="tab-claude"' in (WEB_DIR / "index.html").read_text("utf-8")

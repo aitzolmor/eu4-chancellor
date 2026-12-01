@@ -1747,3 +1747,1154 @@ treasury brought the running panel to its Charts tab with "Treasury (ducats)" ma
 
 Not covered: Claude Desktop cannot draw the chart inside the chat; the panel is where
 the player sees it.
+
+## D-069 — Act: Claude Desktop clicks, the Chancellor checks before and after
+
+**Date:** 2026-11-23 · **Status:** Accepted (third rung of "Claude plays", VISION)
+
+The last rung is acting in the game. The user chose the free path: Claude Desktop's own
+computer use does the screenshots and clicks, so nothing is billed to the API (5 EUR
+budget), and the Chancellor adds what screenshots cannot.
+
+- **`prepare_action(kind, target)`** (`context.act`), for the recommendation kinds that
+  are one click sequence and that the save can confirm: `complete_mission`,
+  `form_nation`, `buy_technology`, `buy_idea`, `raise_stability`, `repay_loan`,
+  `core_province`, `declare_war`. It checks the action against the save (the mission is
+  open and its requirements met, points or ducats enough at the computed cost, the
+  province not a core, no truce or war already), and when anything fails it says so and
+  records nothing. Otherwise it returns numbered steps from Guide (D-059) in the game's
+  own words, preceded by pausing the game, with the last step (the one that spends,
+  claims or declares) marked CONFIRM, and the rules: act only on the player's request
+  and one action at a time; a screenshot before each click; stay inside the game's
+  window; stop and describe when the screen differs; ask the player to save afterwards.
+  The action and the values to compare are kept in `actions.json` beside the player's
+  context (the last 20).
+- **`verify_action(id)`** reads the newest save: not later than the one prepared against
+  means "save first"; otherwise the mission is in `completed_missions`, the technology
+  level or idea count or stability went up, a loan went, a war with the target exists,
+  the player's tag is the formed nation's; coring takes months, so a core or the adm
+  power spent (90% of the cost) counts as started.
+- **Administrator rights:** the user runs EU4 as administrator, and Windows drops
+  synthetic input from a process with lower rights (UIPI). Claude Desktop must run with
+  the same rights, or EU4 without them; the rules tell the model to say so when clicks
+  have no effect.
+- **The prompts** tell the model to call `prepare_action` before acting and
+  `verify_action` after the player saves; the API chat gets the same lines but has no
+  computer use, so it only prepares.
+
+On the 1539 save every kind tried was correctly ruled out: a technology at 478 points with
+293, stability already +3, a truce with Naples, no loans. Not yet run live: it needs a
+game session with Claude Desktop's computer use.
+
+## D-070 — Autonomous mode: a goal, an urgency mode, guardrails in code
+
+**Date:** 2026-11-23 · **Status:** Accepted (design agreed with the user; first part built)
+
+The user wants to start a new campaign and let Claude play on its own towards a goal
+they set, with how hard it pushes chosen by them. Agreed in discussion:
+
+- **How it runs.** Claude Desktop's computer use acts only while a conversation runs,
+  so the autonomous mode is one long conversation looping: pause the game and read the
+  state; choose the next action for the goal within the mode; check it with
+  `prepare_action` and carry it out; unpause for some weeks or months; again. It is
+  slow (screenshots for every click; an hour may cover months of game time, not
+  decades) and uses the user's plan limits; the conversation will be compacted on long
+  runs. Fresh state without the player saving comes from the probe mod (D-044), extended
+  to log the goal's measures every month, plus a monthly autosave during runs.
+- **A measurable goal.** Set with the measures `track_goal` already knows (D-061):
+  missions, provinces, countries, numbers. When the save or the probe shows it met,
+  autonomy switches itself off. Other stops: an in-game time limit, a serious setback
+  (a lost war, bankruptcy), or the player stopping it.
+- **Three modes, enforced by code, not by the prompt.** The model chooses; the checks in
+  `prepare_action` refuse what the mode does not allow:
+  - *Prudent* (the default): nothing that leaves the country worse off unless it pays
+    back later: no loans, stability at +1 or more, no overextension, aggressive
+    expansion kept clear of coalitions, no wars at poor odds.
+  - *Urgent*: accepts temporary costs: loans, mercenaries, stability hits, AE up to
+    the edge of a coalition.
+  - *Desperate*: only the goal counts.
+- **Red lines ask the player in every mode:** declaring war on a stronger country,
+  bankruptcy, ceding provinces or releasing subjects, changing religion or culture,
+  breaking alliances or personal unions, anything that can end the campaign.
+- **The player is warned, not locked out.** Blocking input (`BlockInput`) needs
+  administrator rights, can block Claude's own clicks, and a failure would leave the
+  player without control of the computer. Instead, while autonomy runs the panel
+  changes colour with a banner (goal, mode), a coloured frame surrounds the game's
+  window, and *Stop* (panel, floating icon, global hotkey) writes a stop request that
+  Claude reads before every action, as `show_chart` requests are passed (D-068). After
+  stopping, the game is the player's again.
+- **More actions are needed to play for real:** peace treaties (no war ends without
+  one), buildings, diplomacy (alliances, royal marriages), and the hardest, moving
+  armies: EU4 has no AI for the player's armies, and clicking them across the map is
+  slow and error-prone. So the first runs use peaceful goals and war comes later.
+- **Test countries.** First Portugal: a safe start, few dangerous neighbours, a simple
+  government, Western technology; peaceful goals (a mission, a technology level,
+  development, savings) test the loop and the modes. Later Castile, once peace and
+  armies are supported: Granada is an easy war and forming Spain a clear goal. Austria
+  and the Empire have too many special mechanics for tests.
+
+**Built (2026-11-23)**, in `context.autonomy`, the toolbox and the panel:
+
+- `start_autonomy(goal, mode, years)` takes one of the player's recorded goals, which
+  must be measured (`track_goal`) and not already reached; the state lives in
+  `autonomy.json` beside the player's context.
+- `autonomy_status` is called before every action: it gives the goal's progress, the
+  mode's rules and the loop, or **STOP** when the player pressed Stop, every measure is
+  reached, the time limit passed, the country is bankrupt (the `bankruptcy` modifier) or
+  a war is being lost (quarterly war score -50 or worse, from the player's side), and
+  then ends autonomy. `stop_autonomy` ends it from the chat.
+- **Guardrails** (`guard`): actions carry costs (`loan`, `mercenaries`,
+  `stability_hit`, `ae_edge`, `even_war`, `coalition`, `deficit`); each mode accepts a
+  set and refuses the rest. A war is measured with the war check: odds are the likely
+  attackers' regiments against the defenders' worst case; below 1.5 it is an `even_war`,
+  below 1 (or unmeasurable) a red line; the coalition risk adds `ae_edge` (medium) or
+  `coalition` (high). Red-line kinds (ceding provinces, releasing subjects, religion,
+  culture, alliances, unions) ask in every mode; they and loans or mercenaries are not
+  actions yet, so the table is ready for them.
+- **`prepare_action` while autonomy runs:** a refused action is shown as such and not
+  recorded; a red line marks the last step ASK THE PLAYER; an allowed action drops the
+  confirmation and joins the run's list of actions.
+- **The panel** checks `autonomy.json` every second: while it runs, the panel is framed
+  in its own colour (#d9622b, not the gold accent) with a banner naming the goal and the
+  mode and a *Stop* button, which writes the stop request; the banner says it is
+  stopping until Claude's next status check. Checked in the browser with a stubbed
+  bridge.
+
+**Built next (2026-11-23):**
+
+- **The goal's figures between saves.** The probe mod also exports, each month, the
+  player's numbers a goal can be measured by, with `trigger_value:<trigger>` (the way
+  `trigger_value:war_score` proved exact, D-063): stability, prestige, manpower and its
+  percentage, the three powers and technologies, total development, war exhaustion and
+  overextension, beside the treasury it already logged. `live.figures` reads them when
+  the log is the player's and newer than the save (by up to a year); a goal's `metric`
+  measures about the player then use them, marked *live*, and the time limit is checked
+  against the log's date. Missions, provinces and countries still come from the save,
+  so a monthly autosave (the player's game setting) keeps those fresh. The figures are
+  not yet checked against the game's screens: triggers that take a fraction
+  (`manpower_percentage`, `overextension_percentage`) are scaled to percent by
+  assumption.
+- **Actions for playing on its own** in `prepare_action`, each verified on a later save:
+  `take_loan` (a loan more; refused by the prudent mode), `build_building` (a province
+  and a building key from `common/buildings`, checked against the base cost; verified by
+  the building or a construction under way), `offer_alliance` and `royal_marriage` (the
+  link in the diplomacy block; the AI may decline), and `make_peace` with `terms`
+  `demand`, `white_peace` or `concede`. Conceding is a red line in every mode.
+- **Deferred by the user:** *Stop* on the floating icon and the hotkey, and the frame
+  round the game's window. The panel's banner and *Stop* are enough until a live run
+  shows otherwise.
+
+Not built yet: checking the probe's figures in game, and a live run. Armies: D-071.
+
+## D-071 — Armies for the autonomous mode: read them, recruit, hire, march
+
+**Date:** 2026-11-24 · **Status:** Accepted (built; not yet tried in game)
+
+D-070 left war for later because EU4 has no AI for the player's armies. Moving troops
+by clicking is slow, but the game finds the path itself: selecting an army and
+right-clicking a province is all a march takes. What Claude lacks is knowing where the
+armies are and what a move risks, so:
+
+- **`get_armies`** reads every land army of a country from the save, fleets' passengers
+  included: name and id, the province it stands in (owner, occupier), infantry, cavalry
+  and artillery (each regiment's `type` looked up in `common/units`; without the game
+  files the country's `sub_unit` types are still recognised), men from the regiments'
+  `strength`, average morale, its general (the `leader` reference in the country's
+  history), and the last province of its `path` while it marches. It also lists
+  regiments being recruited (`military_construction` in a province) and, at war, the
+  enemies' armies. The save holds them all, so the list can show armies the fog of war
+  hides on the player's screen.
+- **Three actions** in `prepare_action`, verified on a later save:
+  `recruit_regiment` (a province of the player's, not occupied, a thousand manpower;
+  verified by one regiment more or a recruitment under way), `hire_mercenaries` (in a
+  province, the capital by default; verified by more regiments) and `move_army` (an army
+  by name or id, `to` a province id; verified when it stands there or its path ends
+  there). The steps name the game's buttons: «Reclutar regimiento», «Infantería»,
+  «Mercenarios».
+- **A battle guardrail:** while autonomy runs, a march is weighed against the enemy
+  regiments standing at the destination: below 1.5 to 1 it is an `even_battle` (urgent
+  and desperate accept it), below 1 to 1 a red line that asks the player. Hiring
+  mercenaries was already a cost only urgent and desperate accept.
+
+Not covered: battles on the way (only the destination is weighed), terrain, generals'
+pips and morale in the odds, sieges, and naval transport. The `path` field was checked
+in a save on 2026-11-24 (the provinces still ahead, destination last), and armies now
+say how many provinces are left and the next one; the steps for mercenaries follow the
+localisation, not a screenshot.
+
+## D-072 — Events: read the script behind the window
+
+**Date:** 2026-11-24 · **Status:** Accepted (built; not yet tried against real windows)
+
+Events pause the game and wait for an option, so a run on its own meets one every few
+months. The window shows the title, the text and each option's tooltip, which leaves out
+`hidden_effect` blocks and never says what event comes next. Choosing from the tooltip
+alone is how players walk into a religious conversion or a chain of rebellions.
+
+- **`get_event`** takes the title as the window shows it (or the event's id) and, if
+  known, the options' texts. Every event that shows a window (6,292 in 1.37, parsed in
+  about a second and cached) is matched by its localised title: case, accents and
+  punctuation are ignored, placeholders such as `[Root.GetName]` match any words (a
+  title of placeholders only never matches), a written-out title beats one with
+  placeholders, close spellings are accepted, events whose trigger rules out the
+  player's country are dropped while others remain, and the options' texts break ties.
+- For each option it gives the effects in words (`context.script.describe`), **the
+  hidden effects**, the events it fires next (with their titles), its costs (an
+  `add_*` effect that goes the wrong way: stability, prestige, power, ducats; a rise in
+  inflation, corruption, war exhaustion or unrest), the condition that offers it, and
+  the AI's base weight. Effects applied whatever the choice (`immediate`, `after`) are
+  listed too.
+- **Guardrails:** while autonomy runs, each option gets the mode's verdict. Changing
+  religion or culture, ceding provinces, releasing subjects and breaking alliances or
+  unions are red lines (ask the player); losing stability or taking a loan are costs
+  only the urgent and desperate modes accept. The loop tells Claude to call `get_event`
+  for every window and pick an allowed option.
+
+Limits: events from mods are not indexed; scripted effects (`add_stability_or_adm_power`)
+are named, not expanded; costs inside `if` branches count whether or not the branch
+applies; a province event's `ROOT` is a province, so names in its title may not resolve.
+
+## D-073 — Drills: the autonomous mode on real saves, without the game
+
+**Date:** 2026-11-24 · **Status:** Accepted (built; six drills pass)
+
+The autonomous mode could only be tried by playing, which the user could not do for a
+while, and a live run is slow and uses the plan's limits. Most of what can go wrong is
+decided before any click: which action the goal points at, what the advice offers, and
+what each mode's guardrails say. That chain runs on a save alone, so it is drilled on
+the user's own saves:
+
+- **Dry run** (`chancellor drill`, free and deterministic): for each drill in
+  `evals/drills*.toml` (a save, a goal with its measures, a mode), the goal is recorded
+  in a scratch player context, autonomy starts in drill mode, `autonomy_status` gives
+  the progress and any stop, then the goal's own action (complete its mission; a war on
+  the country to annex or subjugate) and every recommendation that `prepare_action` can
+  carry out go through it. Each gets its verdict: allowed, refused by the mode, ask the
+  player, not possible on this save. The drill states what must come out
+  (`allowed`, `refused`, `ask`, `not_allowed`, as kinds or `kind:target`, or `stop`), so
+  a change that flips a known decision fails `pytest` where the save exists.
+- **With a model** (`chancellor drill --model qwen3-4b`): a local model gets the drill as
+  a question and the tools; it passes when it read `autonomy_status` and prepared an
+  action the save and the mode allowed.
+- **In Claude Desktop**: `start_autonomy` takes `drill: true`. The status then gives the
+  drill's rules instead of the loop (choose, check with `prepare_action`, answer; never
+  click), `prepare_action` heads its output with a DRILL note, and the panel's banner
+  says no clicks are made. Free on the user's plan.
+
+Saves are Austria and Castile ones the user already has (seventeen Austrian saves from
+1449 to 1539, seven Castilian from 1446 to 1525); a Portugal 1444 save, made by starting
+the new campaign and saving at once, will be the first run's starting drill. Drill
+files name dated saves (`Austria1483_03_02.eu4`), not the user's own save names, which
+are in Spanish.
+
+The first drills already found two things to look into in the advice: from Austria in
+1483 it proposes a war on Portugal, and from Castile in 1446 wars on Jolof and Benin,
+while the goal's war on Granada is ruled out by a truce.
+
+## D-074 — A war is advised only where the armies can march
+
+**Date:** 2026-11-24 · **Status:** Accepted
+
+The first drills (D-073) showed the advice proposing wars far from home: Austria in 1483
+on Portugal, for the «Iberian relations» mission; Castile in 1446 on Jolof and Benin,
+for «West Africa». The targets (D-014) list every owner of a wanted province and weigh
+odds and coalitions, but not whether the armies can get there: Austria shares no border
+with Portugal, Castile none with West Africa.
+
+- **Reach** comes from the save's `neighbours` list of each country: the player's own,
+  its subjects' (whose land its armies cross: Hungary and Bohemia make Poland reachable
+  for Austria in 1483), and those of countries that give it military access
+  (`military_access` in the diplomacy block, `first` granting `second`). A target outside
+  that reach is marked *no border* in `get_expansion_targets`, sorted after the reachable
+  ones, and never advised as a war. A save without neighbour lists leaves reach unknown,
+  so nothing is dropped.
+- **Optional land.** When owning land is only one way among several to meet a condition
+  (a quota inside an `OR`: «any 4 of 62 provinces in Iberia; one of several ways»), the
+  war is still listed but only to *consider*, with a reason to check the other ways
+  first. Hiding it went too far: «Surpass Poland» is optional too, and its other ways
+  also need a war; Poland stays the first suggestion for Austria in 1483.
+
+Not covered: naval invasions (a coast and transports would make an overseas war
+reachable), and allies' land, which armies cross only with access.
+
+## D-075 — The run's diary: what Claude did on its own, and why
+
+**Date:** 2026-11-24 · **Status:** Accepted (built; checked in the browser with a stubbed
+bridge)
+
+A run on its own lasts hours and the player is not watching every step; afterwards they
+need to know what was done, why, and whether it worked. The state kept only the ids of
+the actions prepared.
+
+- **The diary** lives in `autonomy.json` (`diary`, the last 300 entries, the start always
+  kept). Each entry has the game's date (the probe mod's when newer than the save), a
+  kind and one line: `start` (goal, mode, limit, the goal's progress), `action` (every
+  `prepare_action` while it runs: title, verdict, and Claude's reason, a new optional
+  `why` argument), `verified` (`verify_action` on one of the run's actions: done or not),
+  `progress` (each change in the goal's progress seen by `autonomy_status`), `event`
+  (each event `get_event` found), `note` (a new tool, `autonomy_note`, for the option
+  chosen in an event and why, a plan, something seen on screen) and `stop` (why it
+  ended). The loop asks for `why` and for a note after each event.
+- **Where it is read:** `autonomy_status` shows the latest six entries while it runs and,
+  once it ended, a report of the whole run: from and to, actions prepared and seen done,
+  events, notes, the goal at the start and at the end, and every entry. The panel shows
+  the latest entries under the banner; when the run ends the banner becomes the report
+  (why, a summary, the latest entries) until the player closes it, remembered per run in
+  the page's local storage.
+
+Not recorded: the clicks themselves, and the option chosen in an event unless Claude
+notes it (the save does not say which option was taken).
+
+## D-076 — More setbacks that end a run, with warnings before them
+
+**Date:** 2026-11-24 · **Status:** Accepted
+
+A run ended only on bankruptcy or a war being lost (D-070). A country can go badly wrong
+long before either, and a run that keeps acting through it digs deeper. Now
+`autonomy_status` checks, before every action:
+
+| Setback | Prudent | Urgent | Desperate |
+| --- | --- | --- | --- |
+| Stability | stop at -3 | stop at -3 | stop at -3 |
+| Rebels | stop: the capital, or 3 provinces | same | same |
+| War exhaustion | stop at 10 | stop at 12 | stop at 15 |
+| Overextension | stop at 100% | stop at 100% | stop at 150% |
+| A coalition formed against the country | stop | stop | warn, go on |
+
+- **Warnings** come first, so Claude can turn back: stability at -2, rebels in one or two
+  provinces, and three quarters of each war exhaustion and overextension limit. The
+  status lists them under *Warnings*; the drills report them and a drill can require one
+  (`warn`).
+- The probe mod's newer figures (stability, war exhaustion, overextension; D-070) are
+  read before the save's.
+- The desperate mode goes on through a coalition because it accepts the risk of one
+  (D-070), and tolerates more war exhaustion and overextension; stability at -3 and
+  rebels in the capital end every mode.
+- On the user's saves, Austria in 1475 (a coalition of 19) and Castile in 1525 (12)
+  would end a prudent or urgent run at once; two drills pin the 1475 case.
+
+Not covered: unrest about to spawn rebels, a disinherited or dying heir, a regency, and
+a legitimacy collapse.
+
+## D-077 — A war plan: what to besiege, whether to fight, when to make peace
+
+**Date:** 2026-11-24 · **Status:** Accepted (checked on two of the user's war saves)
+
+With armies (D-071) Claude could move troops, but nothing said where to, whether to risk
+a battle, or when the war had paid for itself. `get_war_plan` answers that per war,
+from the save:
+
+- **Sieges, in order:** the war goal; then the enemy war leader's land before its
+  allies' (its peace ends the war); within each, forts first (`fort_*` buildings with
+  their garrison; a fort's zone of control stops armies marching past it and its land
+  falls with it), the capital (which has a garrison of its own), the player's claims and
+  cores, then development. Land the player's side holds is left out; a harsh winter
+  (`winter` 2 or more) is flagged for attrition.
+- **Battle:** the enemy's largest army against the player's side: at 1.5 to 1 or better
+  seek it out; otherwise avoid it, besiege elsewhere and merge armies.
+- **Retake** the side's provinces the enemy holds: they cost war score.
+- **Peace:** from a war score of 50, the occupied provinces it covers now (war goal and
+  justified ones first, at the peace screen's prices, D-064) and the advice to ask for
+  peace; when the score is -25 or worse, to look at a white peace. While peace is
+  advised, the next siege is offered only "if you fight on instead".
+- The autonomous mode's loop now says to follow it at war.
+
+On the user's saves: Austria 1537 against Poland (+87) is told to ask for peace now for
+Barlad, the claimed Moldavian provinces and Poznan, as the user did; every Polish
+province is already held, so further sieges are the allies' (Naples first, a fort).
+The save before the peace with Burgundy (+56) is told the score covers Lorraine, Dijon,
+Antwerp and 's-Hertogenbosch.
+
+Not computed: distances (the save has no province adjacency; the map files would give
+it), battles on the way, terrain, supply limits, and fort levels against artillery.
+
+## D-078 — Diplomatic actions for playing on its own
+
+**Date:** 2026-11-24 · **Status:** Accepted (checked against a save; not clicked in game)
+
+Alliances, marriages and peace came with D-070; a run on its own also needs the steady
+diplomacy a player does between wars. Five more kinds in `prepare_action`, each with
+the save's checks, the steps in the game's words and a check on a later save:
+
+| Kind | Target | Checked first | Seen done when |
+| --- | --- | --- | --- |
+| `improve_relations` | a country | not at war, no diplomat on it yet | an `improve_relation` link from the player |
+| `fabricate_claim` | a province | someone else's, no claim yet | the player's claim on it (months later) |
+| `set_rival` | a country | not a rival yet, a free slot of three | a `rival` entry for it |
+| `choose_idea_group` | a group key | not taken, an empty slot (from the power report) | the group in `active_idea_groups` |
+| `annex_subject` | a subject | the player's subject, not being annexed | an `annexation` link, or the subject gone |
+
+A vassal is annexed («Anexionar») and a personal union integrated («Integrar»); the
+steps follow the subject type. None carries a cost the modes weigh. On Austria in 1483
+the rival is refused (three rivals already: the Ottomans, France, Venice) and so is a new
+idea group (no empty slot), as the game would.
+
+Not checked: the relations an annexation needs (190, and years for a union), the
+diplomatic power a claim costs, and whether a rival is a valid choice for the game.
+
+## D-079 — Distances from the map: which provinces touch
+
+**Date:** 2026-11-24 · **Status:** Accepted (checked on the user's map and war saves)
+
+The save lists a country's neighbours but not which provinces touch, so the war plan
+(D-077) could not tell the nearest siege from the farthest, and a target without a
+border (D-074) could not be told apart from one an army can land on.
+
+- **The adjacency** comes from the map files: every province is drawn in its own colour
+  in `provinces.bmp` (`definition.csv` maps colours to ids), and two provinces touch
+  where their colours meet; `adjacencies.csv` adds straits and canals (impassable rows
+  left out); `default.map` names the sea zones and lakes, `climate.txt` the impassable
+  wasteland. For 1.37: 3,925 provinces and 11,550 touching pairs, cached; Vienna to
+  Kraków is 4 moves, to Lisbon 25.
+- **Without numpy** (not a dependency), a pass over 11.5 million pixels in Python is too
+  slow, so each image row is compared with itself shifted by one pixel and with the next
+  row as large integers: XOR leaves non-zero bytes only where colours change, and a
+  regular expression finds them in C. The whole map takes about 1.4 seconds. Every pixel
+  of each changed run counts (a test caught taking only the first one).
+- **The war plan** names, for each siege, the player's closest army by land and the
+  moves it takes ("already there" at 0), or that no army reaches it by land and it has a
+  coast ("by sea only"); the first siege's advice says which army to send.
+- **Targets** without a border say whether the wanted land and the country both have a
+  coast: an army can then land by sea with transports. Subjects and allies get no
+  border note. A war there is still not advised.
+
+Moves count provinces, not days: terrain, rivers and the army's speed are not in it,
+and the path ignores who owns the land on the way. `CACHE_FORMAT` is now 9.
+
+## D-080 — The probe's goal figures checked in game; manpower derived
+
+**Date:** 2026-11-24 · **Status:** Accepted
+
+The user played Austria from 1539.12 to 1540.6.17 with the reinstalled probe (D-070).
+Its last line (1540.5.22) against the save of 1540.6.17: stability 2 and 2; prestige
+98.8 and 98.6; monarch power 295/338/68 and 300/347/75 (a month's gain); technology
+9/8/11 both; development 746 both; war exhaustion 0 both; overextension 0.064 both, so
+the triggers do give fractions and the scaling to percent was right; treasury 197 and
+204. The manpower percentage, 0.461, against the save's 33.2 of 76.9 (43%) a month
+later, is to be checked on the game's screen.
+
+`trigger_value:manpower`, though, logged -438051.122 with 33 thousand men: the trigger
+does not export the current manpower. It is no longer exported; `live.figures` derives
+manpower as the logged percentage of the save's maximum (`max_manpower`, which moves
+slowly), and ignores the raw line older probes still write.
+
+The monthly pulse runs on a different day each month for each country (04.26, 05.22),
+not on the first.
+
+## D-081 — Bringing the game forward without starting a second copy
+
+**Date:** 2026-11-24 · **Status:** Accepted
+
+The first live action (raise stability, with EU4 and Claude Desktop both run as
+administrator) failed before any click in the game: the desktop was in front, so
+Claude Desktop used its `open_application` tool to bring EU4 forward, and that started
+a second copy of the game (its loading screen, then a black screen). Claude stopped
+there, as the rules say, and the player's game was untouched.
+
+The rules of `prepare_action` and the autonomous loop now say: bring the game forward
+by clicking inside its window or its taskbar button; never use `open_application` or
+any launch command for EU4; if the window cannot be seen, ask the player to bring it
+forward. When clicks have no effect, the advice adds windowed or borderless mode, since a
+full-screen game may not take the focus.
+
+**Then (same day):** with the game in front, Claude Desktop raised stability, the first
+action carried out live, but it used about half of the user's plan session: computer use
+pays for every screenshot, and the rules asked for one before every click. They now ask
+for one to find the game, a batch of the visible steps without screenshots between
+them, one before the click to confirm, and none to check the result (`verify_action`
+reads the next save); the autonomous loop reads the state with the tools, taking
+screenshots only to act or to read an event. A smaller model in Claude Desktop also
+costs less per screenshot.
+
+**Then (the first autonomous run):** Claude Desktop played Austria on its own for 15
+months towards "save 600 ducats" in the prudent mode and stopped itself when the goal
+was met, at a far lower cost. Two of its army moves failed because it passed guessed
+province ids: `prepare_action` now takes a province by name too (the save's names, which
+follow renames, or the game's language), for move_army's `to` and for every action on a
+province, and says when a name matches none or several. The rules also ask Claude to
+include the Chancellor panel when it requests access to applications: Claude Desktop
+hides the windows of apps it was not granted while it works, which is likely why the
+panel disappeared during the run.
+
+## D-082 — The panel drops the key numbers and the quick questions
+
+**Date:** 2026-11-24 · **Status:** Accepted (the user's call)
+
+After the first autonomous run the user asked for a leaner panel. *At a glance*
+(treasury, manpower, regiments, stability, prestige, development, monarch power, wars)
+repeats the game's top bar, which the player sees anyway; *Ask the Chancellor*'s
+ready-made questions are not used, since the player talks to Claude Desktop directly.
+Both are gone, with `app.quick_questions` and the panel API's `quick_questions` and
+`ask`. The header, the alerts, the player's plan, *Since your last save*, the
+autonomous mode's banner and diary, and the Charts tab stay; the system-wide hotkey
+still opens the overlay or brings Claude Desktop forward.
+
+## D-083 — Every event choice of a run reaches its diary, from the game log
+
+**Date:** 2026-11-24 · **Status:** Accepted (replayed on the first run's real log)
+
+In the first autonomous run 50 administrative points went unexplained. The probe's
+monthly `adm_power` put the loss between 1541.3.22 and 1541.4.26, and the game's own log
+held the answer: `[eventwindow.cpp:486]: Selected event option 1 for event 5090`, «A
+noble family asks for help», option B «Refuse» (-50 adm, the nobles' loyalty down). The
+event never went through `get_event` and was not in the diary; Claude reported it as a
+notice without a choice.
+
+- `live.gamelog` now collects those lines (`event_choices`), each dated by the probe's
+  last line before it (the choice was on that day or later). The log restarts with the
+  game, like the probe's lines.
+- `autonomy_status` writes every choice since the run began into the diary, once, with
+  the event's title, the option's letter and text, and its costs; a choice whose event
+  was not looked up with `get_event` first is marked so and comes back as a warning.
+  This runs before the stop check, so the final report has them too.
+- Choices already in the log when the run starts are the player's, not the run's
+  (`earlier_choices` in the state), since the log can be newer than the save.
+- `get_event` marks its diary entry with the event's id; entries written before this
+  are recognised by the id in their text.
+
+Replayed on the first run's log, the diary gets the cardinal event (option A), the
+speculation in Laibach (option B) and 5090 (option B, -50 adm, not checked first).
+
+## D-084 — Wiki tables with cells on several lines; events point at the wiki in English
+
+**Date:** 2026-11-27 · **Status:** Accepted
+
+Asked in game what the Council of Trent was and what to do, Claude Desktop called
+`get_event` and searched the wiki twice, then had to recall the positions' modifiers from
+memory. Two causes:
+
+- **The wiki import dropped table cells whose text follows on the next lines** (a lone
+  `|`, then a list of `* ...` lines): the empty cell was skipped and its lines with it.
+  The Council of Trent's national positions came out as their headers alone; so did any
+  table written that way. Empty cells are now kept and gather the lines after them. The
+  user's two exports were imported again.
+- **The event alone does little**: «The Council of Trent» only opens the choice of a
+  position, which the wiki explains, and the wiki is in English while the title on
+  screen is in Spanish. `get_event` now gives each event's English title (from the
+  game's English localisation) and says to search the wiki for it.
+
+## D-085 — Pace: the game's speed and how long to let it run, by keys
+
+**Date:** 2026-11-27 · **Status:** Accepted (the user's idea)
+
+The user plays at the fastest speed. In the first run Claude could pause, but by the
+time it saw something worth stopping for, more had happened. And every click costs a
+screenshot to aim, while a key costs nothing.
+
+- `autonomy_status` gives a **Pace** while a run goes on (not in a drill): speed 2 at
+  war (battles and sieges move by the day), near a setback or after an event answered
+  unseen; speed 5 for "two or three months" when the goal only needs time (every
+  measure is a number that grows on its own); otherwise speed 3 for about a month. Then
+  pause with Space and check again; pause at once on any window or battle.
+- **Keys over clicks**: the loop and `prepare_action`'s rules say to use Space to pause,
+  '+' and '-' to change the speed (one step a press), F1 for the country screen, and a
+  click only where no key exists.
+
+Not yet: waiting exactly as long as what is pending needs (power for a technology, a
+building or a siege finishing, a truce ending).
+
+## D-086 — A long run moves to fresh conversations
+
+**Date:** 2026-11-27 · **Status:** Accepted
+
+The cost of the autonomous mode is mostly screenshots, and a screenshot stays in the
+conversation: every later step pays for it again until the conversation is compacted,
+which also loses detail. Keys over clicks (D-085) save a screenshot here and there; short
+conversations save the pile.
+
+- The state counts `autonomy_status` calls in the current conversation (`checks`) and
+  remembers when it took the run over (`conversation_from`). After 12 checks or 6 game
+  months, the status adds *Time for a fresh conversation*: finish the step, pause, write
+  the plan with `autonomy_note`, and tell the player to open a new conversation and
+  write «continúa el modo autónomo». Claude cannot open one itself.
+- In the new conversation `autonomy_resume` (the server's instructions say to call it
+  first there) gives a brief: the goal, mode and limit, how long it has run, the latest
+  plan from the diary, the actions prepared but not yet seen in a save, the last ten
+  diary entries, then the full status with the pace, warnings and loop. It notes the
+  resume in the diary and starts the count again.
+
+Not done: the brief does not carry what was on screen; Claude takes one screenshot to
+find the game again.
+
+## D-087 — A named save before anything risky
+
+**Date:** 2026-11-27 · **Status:** Accepted (not yet tried in game)
+
+The user plays non-ironman, so a bad war or a bad peace can be undone by loading a save,
+if there is one from just before. The autosave is monthly at best.
+
+- `prepare_action` begins the steps with a named save before **a war or a peace**
+  (whoever acts), any action the autonomous mode sends to the player as a red line,
+  and, while autonomy runs, an even war or battle and a coalition risk. The name is
+  «chancellor before <the action's title> <date>», with characters Windows refuses in
+  file names left out. The steps go by keys where they can: Esc for the menu, «Guardar
+  partida», Ctrl+A and the name, Enter, Esc.
+- `verify_action` looks for that file in the save folder (beside `logs/game.log`) and
+  says whether the save was made first or skipped.
+- `save_game` (a name, optional) saves on demand and is checked the same way.
+
+## D-088 — Waiting exactly as long as needed
+
+**Date:** 2026-11-27 · **Status:** Accepted (checked on the user's newest save)
+
+The pace (D-085) let a calm stretch run "two or three months", a guess: too short and
+the run pays for checks where nothing happened, too long and something is missed. Most of
+what a run waits for has a date:
+
+- **The goal**, for a `metric` measure on the treasury or monarch power: at this month's
+  rate (the ledger's recurring income less expenses; the power report's monthly gain),
+  from the probe's figures when newer.
+- **Constructions**: buildings and regiments finish on the dates the save records.
+- **Truces** with neighbours and rivals end (estimated): a war becomes possible.
+- **Technology**: the next level of each category becomes affordable.
+
+`context.pending` lists them within two years (the goal however far), soonest first; a
+calm stretch then runs **until the first date**, at most six months, and the status
+shows the next four. When the goal is more than two years away at this rate, the pace
+says that waiting alone will not reach it and Claude should act.
+
+On the user's Austria of 1559 with a goal of 1,500 ducats: the treasury grows by 0.3 a
+month, so the goal is 372 years away, and nothing else is due within two years (the
+next technology in 28 months, the first truce in 31): the pace says to act, checking at
+least every six months.
+
+## D-089 — Start the panel like any game: a shortcut with its icon
+
+**Date:** 2026-11-27 · **Status:** Accepted (made on the user's PC)
+
+The panel started from a terminal (`chancellor app`), with a console window beside it.
+The user asked to start it like any game.
+
+- `chancellor shortcut` writes «EU4 Chancellor» on the Desktop (where Windows keeps it:
+  OneDrive here) and in the Start menu. It runs `pythonw.exe -m chancellor.app.cli app`
+  from the installation that made it, so no console opens; run it again after moving
+  the installation.
+- The icon is the floating icon's crown (`render_icon`), saved as a multi-size `.ico`
+  (16 to 256 pixels, straight alpha) in the app's state folder. Sizes from 64 pixels
+  are stored as PNG, as Windows' own icons are: with a 256-pixel BMP the Desktop showed
+  a blank icon although Windows loaded the file. The command then asks Explorer to
+  refresh its icon cache (`ie4uinit -show`).
+- The shortcut is written with Windows' own `WScript.Shell` through PowerShell: nothing
+  to install.
+- Without a console there is nowhere to print an error, so `_fail` and an unexpected
+  crash of the panel show a Windows message box instead.
+
+## D-090 — Economy actions for peaceful runs
+
+**Date:** 2026-11-27 · **Status:** Accepted (checked against a save; not clicked in game)
+
+On the user's Austria of 1559 the treasury grows by 0.3 ducats a month, and the pace
+(D-088) rightly says that waiting will not reach a savings goal; but the autonomous mode
+had no action to change the budget or grow the country in peace. Four kinds join
+`prepare_action`, each checked against the save, with steps in the game's words and a
+check on a later save:
+
+| Kind | Arguments | Checked first | Seen done when |
+| --- | --- | --- | --- |
+| `hire_advisor` | `category` adm, dip or mil | no advisor of that category yet | one advisor more |
+| `dismiss_advisor` | `category` | an advisor of that category | one advisor fewer |
+| `set_maintenance` | army or navy, `level` min or max | min only at peace (low maintenance at war costs morale); not already there | `land_maintenance` / `naval_maintenance` at 50% or 100% |
+| `develop_province` | a province (id or name), `category` (adm tax, dip production, mil manpower) | yours; the points for its development cost (`context.development`) | the base value one higher |
+
+The hired advisors and their categories come from the power report. On the save of
+1559: a military advisor cannot be hired (Hermann Trakl holds the post), the
+administrative one can be dismissed, army maintenance can be lowered at peace, and
+developing Vienna costs 101 administrative points of the 67 held.
+
+Not covered yet: estate privileges and interactions, merchants, mothballing forts.
+
+## D-091 — The war room: a War tab in the panel
+
+**Date:** 2026-11-27 · **Status:** Accepted (checked in the browser with a stubbed bridge
+on the user's 1537 war)
+
+The panel goes unopened while playing because most of it repeats the game. The user
+asked for a view that earns its place at war: how each country on both sides stands in
+armies and fleets, the war score, when to ask for peace and what to take, and the war's
+objectives in order.
+
+- A **War** tab appears only while the country is at war and goes when the war ends.
+  For each war: the score on a bar from -100 to +100 (the probe's when it runs, else the
+  quarterly check), the provinces each side holds, a box saying to ask for peace and
+  what the score covers when the plan says so, the plan's advice (D-077) without the
+  hints meant for Claude, each side's forces country by country with totals
+  (infantry, cavalry, artillery, men, ships), and the sieges in order with the closest
+  army (D-079) and harsh winters marked.
+- `context.war_room` builds it from `Toolbox.war_plans()`, now shared with
+  `get_war_plan`; ships are counted by kind (heavy, light, galley, transport) from the
+  unit files or the country's `sub_unit`.
+
+On the user's war against Poland in 1537 it shows +87, «Ask for peace now» with Barlad
+(the war goal), the claimed Moldavian provinces and Poznan, 298 regiments on Austria's
+side against 57, and the allies' forts left to besiege. It fits the panel at 420
+pixels wide.
+
+## D-092 — Military quality weighs every war decision
+
+**Date:** 2026-11-27 · **Status:** Accepted (estimates; not yet checked against the game's
+military screen)
+
+War decisions counted regiments; the user asked for discipline, army tradition, siege
+ability and the like to count. The save keeps army tradition, professionalism and the
+military technology level, not discipline, morale or siege ability, which the game sums
+from modifiers. `context.military` sums them the same way from the game files
+(`game.military_rules`):
+
+- **Discipline**: 100% plus ideas (national and groups, by the ideas taken, and the
+  bonus when complete), policies, advisors (the commandant's 5%) and the country's
+  active modifiers.
+- **Morale**: the military technology's land morale (summed to the country's level)
+  times one plus land morale from ideas, modifiers and army tradition (the static
+  modifier at 100 tradition, scaled down with it).
+- **Tactics**: the technology's tactics times discipline. **Siege ability**, **fire and
+  shock damage** and **infantry, cavalry and artillery power** are summed, with
+  professionalism's static modifier scaled by it.
+- **The best general**: the leader with the most pips (admirals left out).
+- **Strength per regiment** multiplies discipline, morale, damage, unit power (weighted
+  60/25/15) and 3% per fire or shock pip of the best general.
+
+Where it counts: `check_war` adds a *Military quality* section and the balance in
+regiments times strength; the autonomous mode's war odds and battle odds multiply by
+the ratio of the two sides' strength (a march on more regiments of a weaker army is no
+longer a red line, and the other way round); the war plan's "seek or avoid battle"
+compares strength; the war room shows each country's quality.
+
+On the user's war of 1537, Poland's regiments were worth more than Austria's (110%
+discipline, +20% infantry and +40% cavalry against 100–105%): Austria won by numbers.
+
+Not counted: government reforms, estate privileges, age abilities, religion, terrain,
+unit pips and generals' traits.
+
+## D-093 — A peace names the provinces it demands
+
+**Date:** 2026-11-27 · **Status:** Accepted
+
+`prepare_action make_peace` with demands said "choose what to demand": the model, or the
+autonomous mode, had to work out the deal on the peace screen itself, where a wrong
+click costs the war's gains. Now the deal is computed (`context.peace.best_deal`):
+
+- **Without `demands`**: the occupied provinces the war score covers, in the order
+  `get_peace_options` sorts them (war goal, claims and cores, development), then war
+  reparations (10) when that much is left. Provinces not occupied are left out: the AI
+  does not give up a fort it still holds. The war plan's "what the score covers now"
+  is the same list.
+- **With `demands`** (province ids or names): those provinces, which must be demandable
+  in that war (occupied, claimed or the war goal); the deal is checked against the war
+  score, and the action is not possible when it does not fit.
+- The steps name the provinces to add and whether to add reparations; the title says
+  what is demanded; `verify_action` says how many of the demanded provinces became the
+  player's (fewer means the deal changed on the peace screen).
+- `get_peace_options` ends with the suggested deal.
+
+The MCP server's `prepare_action` had not passed `category` and `level` (the economy
+actions, D-090), so Claude Desktop could not call them; a test now checks every MCP
+tool takes the arguments its definition lists.
+
+Not yet: the aggressive expansion of unclaimed provinces in the deal (the war check
+estimates it), subject releases and the other treaties.
+
+## D-094 — A roadmap for the campaign
+
+**Date:** 2026-11-27 · **Status:** Accepted
+
+The panel's Campaign tab lists the player's goals, which say where to go, not the way.
+The user asked for a roadmap tab: Claude draws up the steps from the player's goals,
+the missions, the formable nations and the targets, and the tab shows how far each is.
+
+- **Claude writes it** with `set_roadmap` (3 to 8 steps, at most 12; it replaces the whole
+  roadmap): a title, why, the year it should be done `by`, and how it is measured, by
+  a recorded goal (`goal`, whose measures count) or its own `measures` (the goal
+  measures of D-061: missions, formables, provinces, countries, metrics). A step no
+  measure can show is marked `done` by Claude. Planning needs judgement, so the tool
+  stores what the model decided rather than computing a plan.
+- **Measured on every save**, like goals: a step is done when marked or when all its
+  measures are met; the first step not done is the current one; a step past its year
+  and not done is late. `get_roadmap` reads it.
+- **Stored with the campaign's context** (`CampaignRecord.roadmap`), so it follows the
+  campaign across saves and campaign ids the way goals do.
+- **The Roadmap tab** is always there (the War tab only at war): the summary, the steps
+  with their state, a progress bar and the measures; with no roadmap, how to ask
+  Claude for one.
+
+## D-095 — An ally's answer to a call to arms is scored
+
+**Date:** 2026-11-27 · **Status:** Accepted (estimates; not yet checked against the
+declare-war window)
+
+`check_war` counted an ally as likely unless its opinion was below 25 or its trust below
+30, and those numbers were a guess. The wiki lists the factors the AI sums when called
+("Calling the AI into wars", 1.30); it joins above zero. `call_to_arms` sums those the
+save holds:
+
+- +2 per point of the caller's ruler's diplomatic skill;
+- on offense, trust above or below 50 (one point each); on defense, +30;
+- the ally's attitude towards the caller (offense: defensive -30, threatened -120,
+  hostile -150; defense: hostile or threatened -20) and towards the enemy (offense:
+  rivalry +40, hostile +20, threatened -40, friendly -60; defense: friendly -20);
+- -1000 for a truce with the enemy, or (on offense) an alliance with it;
+- -20 for another war, -10 per point of war exhaustion, and debt: -10 (offense) or -2.5
+  (defense) per month of income its loans amount to.
+
+From 0 the ally is likely, from -20 possible, below that unlikely; the role shows the
+score and its largest factors. Opinion is not a factor in the table (attitudes stand
+for it). Left out: diplomatic reputation (summed from modifiers), the AI's view of the
+war's odds, distance, manpower and army strength.
+
+On the 1535 save, Brandenburg (trust 100) now counts against France: France's odds reach
+2x and it ranks above Poland among the expansion targets (the evaluation set now wants
+Poland among the first two). On the 1554 save, Naples, Gotland and Riga have truces with
+Austria and would not answer Poland's call.
+
+## D-096 — Estates, merchants and forts
+
+**Date:** 2026-11-27 · **Status:** Accepted (the steps are not yet checked in the game)
+
+The autonomous mode's economy (D-090) lacked the estates, the merchants and the forts.
+
+- **Estates**: the save has each estate's loyalty, land (`territory`) and
+  `granted_privileges` (`{ { key date } … }`); `game.estates` reads which privileges
+  each estate has and their land share, loyalty and influence. `get_estates` lists
+  them with the crown land (100 minus the estates' land). `grant_privilege` and
+  `revoke_privilege` (by key) are checked against the estate and verified in
+  `granted_privileges`; `seize_land` is verified by the estates' land falling. A
+  privilege's conditions (`can_select`) are not checked: the estates' screen greys out
+  what cannot be granted.
+- **Merchants**: `send_merchant` (a trade node by key or name, `mode` collect or steer)
+  and `recall_merchant` are verified in the node's block for the country (`has_trader`,
+  `type=1` steering).
+- **Forts**: a mothballed fort has `mothball_status` in the save (75 provinces on the
+  1559 save, all with a fort). `mothball_fort` (only at peace) and `reactivate_fort` are
+  verified by it. `get_budget` lists the forts, mothballed or not, and the inland ones
+  (all land neighbours the country's, its subjects' or allies', no coast) whose upkeep
+  is saved by mothballing them at peace.
+
+The MCP server's `prepare_action` gains `mode`.
+
+## D-097 — Marching days, forts against artillery and supply in the war plan
+
+**Date:** 2026-11-27 · **Status:** Accepted (estimates to check in the game)
+
+The war plan counted moves, ignored the fort against the army sent to it, and never
+warned about attrition.
+
+- **Marching days**: the distance between the provinces' cities (`map/positions.txt`,
+  the first position) times the terrain's `movement_cost` of each province entered, at 2
+  map pixels a day (a guess: adjacent provinces in central Europe are about 18 pixels
+  apart, so about 9 days on flat land). The closest army is the one with the fewest days.
+- **Forts against artillery**: the fort's level (`fort_15th` 2, `fort_16th` 4,
+  `fort_17th` 6, `fort_18th` 8; +1 in a capital, a capital without a fort 1), the
+  closest army's artillery bonus (one regiment per fort level for each +1, at least +1,
+  at most +5), +1 per building level the attacker's best fort is above it, and -2 on a
+  coast (no blockade assumed). The siege's median length is simulated (400 runs, fixed
+  seed) from the wiki's dice: a d14 every 30 days, 1 is disease, the result table for
+  the siege status, surrender at 20.
+- **Supply limit**: the terrain's `supply_limit` (6 if unknown) times one plus 2% per
+  development, 50% on a coast, 50% at each of military technology 5, 12, 17, 19, 27 and
+  31, minus 10% per winter level; an army with more regiments than that is flagged.
+
+The first siege's advice says the days, the months with the army's artillery and how
+many artillery regiments give the full +5, and when to split the army for supply. On the
+1554 save the plan takes 0.8 s. Not computed: generals' siege skill, blockades,
+breaches, garrison losses and the siege-ability modifiers (D-092 has them per country).
+
+## D-098 — Privileges are filtered by their conditions
+
+**Date:** 2026-11-27 · **Status:** Accepted
+
+`get_estates` listed every privilege of an estate that was not granted (79 more for the
+nobles on the 1559 save), French ones for Austria included. Each privilege's
+`is_valid` and `can_select` blocks are now kept (`game.estates`, parsed whole) and
+checked with the condition evaluator the missions use: a privilege whose conditions fail
+is counted, not listed; one with a condition the evaluator cannot read is marked [?];
+`grant_privilege` adds a check that its conditions hold.
+
+The evaluator learned what the privileges ask most: `has_unlocked_estate_privilege` (the
+save keeps an unlocked privilege as the country flag `unlocked_privilege_<key>`),
+`has_disaster` (the country's `active_disaster`), `has_disaster_progress` (false when the
+country has no `disaster_progress`; otherwise unknown, since the array follows the
+disasters' order in the game files), `is_or_was_tag` (and `previous_country_tags`), and
+`and`, `or`, `not` in lower case, which the game accepts. On the 1559 save, of the 218
+privileges of the clergy, nobles and burghers, 156 are ruled out, 50 can be granted and
+12 are unknown (colonists, papal influence, monarch-power privileges...).
+
+The cache format is 10: privileges carry their conditions.
+
+## D-099 — A peace weighs the aggressive expansion it adds
+
+**Date:** 2026-11-27 · **Status:** Accepted (the AE is the war check's estimate)
+
+A deal (D-093) took every occupied province the score covered, claimed or not. Now the
+deal's AE is estimated with `context.ae.conquest_ae`, the war check's estimator, for the
+provinces the player takes (those a subject claims go to the subject: the peace screen
+showed no AE for them, D-064):
+
+- `prepare_action make_peace` shows the AE of the countries that receive the most
+  ("Baviera 95 → 100").
+- The deal's harm, as for a declaration of war: `coalition` when a country crosses 50,
+  `ae_edge` when one ends at 35 or more. The autonomous mode's guard weighs it (the
+  prudent mode accepts neither, the urgent one the edge, the desperate one both).
+- While the mode runs and chose the deal itself, unclaimed provinces are dropped, the
+  largest first, until the harm is one the mode accepts; war reparations take the score
+  freed. Provinces the caller named in `demands` stay, and the guard decides.
+
+On the 1557 save before the peace with Poland, the prudent mode drops Varsovia and
+Zaporoze (unclaimed) and adds war reparations; the rest are claims of the vassal
+Hungary.
+
+## D-100 — The autonomous mode follows the roadmap
+
+**Date:** 2026-11-27 · **Status:** Accepted
+
+The roadmap (D-094) planned the campaign, but the autonomous mode only knew its goal.
+`autonomy_status` now has a *Roadmap* section while it runs: the current step (number,
+title, why, the year it is due, late or not), its measures or that it is not measured,
+and the next step. The loop's rule on choosing an action says to prefer actions that
+also advance the current step, never one against a later step, and to mark done with
+`set_roadmap` a step no measure shows. The diary notes each new current step (kind
+`roadmap`), once.
+
+## D-101 — Casus belli read from the save without the probe mod
+
+**Date:** 2026-11-27 · **Status:** Accepted (complete only with the probe mod)
+
+The save does not list casus belli, so without the probe mod (D-051) `check_war` and the
+expansion targets said "unknown". But most types say in `common/cb_types` when they
+apply: `prerequisites_self` about the attacker and `prerequisites` about it against
+`FROM`, the target. `game.cb_types` reads them (types only events, missions or
+diplomatic actions grant, `is_triggered_only`, are left out: fabricated claims among
+them), and `context.casus_belli` checks them with the condition evaluator, `FROM`
+replaced by the target's tag, for the player and for each subject (types valid for
+subjects). A type counts only when every condition holds; one with a condition the
+evaluator cannot read is not listed, so the probe mod's check stays the complete one and
+is used whenever it speaks for the save.
+
+The evaluator learned the triggers the types ask most: `claim` and `core_claim` (a claim
+or core on any of the target's provinces), `is_neighbor_of` (the save's `neighbours`),
+`truce_with`, `is_rival`, `has_matching_religion`, `trade_embargo_by`,
+`is_revolutionary`, `is_native_tribe`, `is_migratory_tribe`, `is_emperor_of_china`,
+`is_excommunicated`; and `hre_size` is counted once per evaluator (asked of every
+country, it took the targets table from 2 to 34 seconds).
+
+On the 1535 save: Humiliate rival against Poland and Hungary's Conquest; Conquest and
+Humiliate against France; Conquest against the Ottomans, with Albania's Reconquest and
+Hungary's Conquest; nothing against Venice.
+
+## D-102 — The war score in the briefing and the war check
+
+**Date:** 2026-11-27 · **Status:** Accepted
+
+`wars.war_score` gives our side's score against the enemy leader: the probe mod's
+monthly reading when it has one (D-063), else the save's quarterly check, turned round
+for a defender (the save keeps it from the attacker's side). The peace options use it,
+the briefing's war lines show it ("war score +61 against Ragusa (the probe mod...)"), and
+`check_war` against a country already at war with the player says so with the score and
+points to `get_war_plan`.
+
+## D-103 — Which idea group to take next
+
+**Date:** 2026-11-27 · **Status:** Accepted (a heuristic, weighed by the model with the
+player's goals)
+
+`game.ideas` indexes the 25 basic groups of `common/ideas` (`category` ADM, DIP or MIL):
+trigger, seven ideas and bonus. `context.ideas` sorts every modifier into a theme
+(army, expansion, administration, economy, trade, diplomacy, espionage, navy,
+colonisation, religion) and weighs the themes by what the save shows: at war, the army;
+countries at 35+ AE or overextension, expansion; overextension, administration; loans,
+the economy; two or more subjects, diplomacy; religious unity below 90%, religion. A
+group's fit sums its modifiers' theme weights. Groups taken, or whose trigger fails, are
+left out.
+
+`get_idea_groups` lists the slots, the groups taken, the power at hand and the six best
+fits with what each gives (the modifiers' names in the game's language); a recommendation
+names the best fit when a slot is empty. The tool says it does not know the player's
+plans: the model weighs it with their goals and the wiki.
+
+On the 1535 save (both slots taken), Austria's best fits are aristocratic, espionage,
+influence, innovative and administrative ideas, from overextension, 47 countries at 35+
+AE and six subjects.
+
+## D-104 — Military quality from reforms, privileges, ages, religion, traits and pips
+
+**Date:** 2026-11-27 · **Status:** Accepted (estimates; not yet checked against the game's
+military screen)
+
+D-092 left these out. `game.military_rules` now also reads government reforms
+(`modifiers`), estate privileges (`benefits`), age abilities (`modifier`), religions (the
+`country` block), generals' traits (`common/leader_personalities`) and each unit type's
+pips (offensive and defensive morale, fire and shock). `context.military` adds the
+country's reforms, granted privileges, active age abilities (`active_age_ability`),
+religion and its best general's trait (`personality`) to the sums, and the strength per
+regiment now multiplies by 2% per pip of the country's current unit types (`sub_unit`,
+weighted 60/25/15) and by the damage its regiments take (fire, shock and morale damage
+received). Morale damage is a stat now too. The cache format is 11.
+
+On the 1559 save Austria's units have 10/8/4 pips against Poland's 11/9/4; none of the
+two countries' reforms, privileges or age abilities touch discipline, morale or unit
+power. Not counted: terrain, rivers, and the enemy's units (pips matter against them).
+
+## D-105 — A country's modifiers source by source: technology costs, coring, efficiency
+
+**Date:** 2026-11-27 · **Status:** Accepted
+
+The military rules (D-092, D-104) already read every source of a country's modifiers
+with all their numbers. `context.country_effects` lists them for one country, source by
+source (ideas taken with their traditions and completion bonus, policies, advisors,
+reforms, granted privileges, age abilities, religion, active modifiers, army tradition,
+professionalism and now absolutism, the `absolutism` static modifier scaled to the
+country's value), and `total` sums the stats a caller needs. Military quality uses it,
+and:
+
+- **Technology costs** add each source's `technology_cost`, `<category>_tech_cost_modifier`
+  and `all_power_cost` (the active modifiers stay with the parts the game's tooltip was
+  matched against, D-029).
+- **Administrative efficiency** beyond technology's (absolutism, reforms, ideas,
+  policies, modifiers) lowers coring costs and the AE of a conquest or a peace deal.
+- **Permanent claims**: the save does not mark them, so the completed missions'
+  effects are read: a province, area or region scope (or `every_province` limited to
+  one) that runs `add_permanent_claim` marks its provinces; those the country claims
+  core for -25% instead of -10%. On the 1559 save, 10 of Austria's 90 claims.
+- **`enemy_core_creation`**: coring a province that is another country's core costs
+  more by that country's own `enemy_core_creation` (from its ideas).
+
+The cache format is 12. On the 1559 save no idea, reform or privilege of Austria's
+changes its technology costs, and absolutism is 0 (the save keeps it only from the
+age of absolutism).
+
+## D-106 — Dock at start, Windows notifications, and the shortcut's icon
+
+**Date:** 2026-11-27 · **Status:** Accepted (the icon on the Desktop not yet confirmed)
+
+- **Auto-dock**: on two screens the panel docks by itself at start, trying every two
+  seconds for a minute and a half while Claude Desktop is not open yet; the page hears
+  `layout-changed` and shows the undock button. `CHANCELLOR_AUTO_DOCK=0` turns it off.
+- **Notifications**: a watch fired since the app started, or the autonomous mode
+  stopping, shows a Windows notification (`app.notify`), through PowerShell and
+  Windows' own toast API under PowerShell's name: no package, no registered app id.
+  Watches already fired when the app starts are old news and show none.
+  `CHANCELLOR_NOTIFICATIONS=0` turns them off.
+- **The shortcut's icon**: Windows read the old `.ico` badly at its large sizes
+  (`System.Drawing` failed past the end of its data at 256): the images from 64
+  pixels up were PNG. Now only the 256 image is PNG, as in Windows' own icons, and the
+  file is named after its content (`chancellor-<hash>.ico`, the old ones removed), so
+  Explorer, which caches icons by path, cannot keep the blank one. The shortcuts were
+  written again.
+
+## D-107 — Structured briefings, JSON output and fixtures from real saves
+
+**Date:** 2026-11-27 · **Status:** Accepted
+
+For the portfolio's sake, two gaps in the code:
+
+- **Structured briefings**: `summarize` rendered straight to Markdown. `briefing`
+  now returns a `Briefing` (country, date, and keyed `BriefingSection`s: `header`,
+  `economy`, `military`, `territory`, `wars`...), and `summarize` renders it. The
+  sections stay Markdown; a caller can pick one (`section("territory")`).
+- **JSON**: `plain.to_plain` turns any of the results (dataclasses, sets, tuples) into
+  plain values; the CLI's `--json` prints `summary`, `country`, `war-check` and `world`
+  as JSON instead of Markdown.
+- **Fixtures from real saves**: tests used hand-written snippets. `chancellor trim-save
+  SAVE --countries HAB,POL --out FILE` (`save.trim`) keeps the gamestate's scalar header,
+  the chosen countries without the bulky blocks no tool reads (the ledger, statistics,
+  the AI's memory; relations only with the kept countries), their provinces with the
+  fields the tools read, their wars and the diplomacy between them, written in the
+  saves' own encoding; the player's name in `players_countries` becomes "Player".
+  `tests/fixtures/austria_1535_trimmed.txt` (the 1535 save, Austria and Poland, 132 KB)
+  backs tests on real numbers: the briefing, the war check, the armies, the CLI's JSON.
+
+## D-108 — Packaged executables
+
+**Date:** 2026-11-27 · **Status:** Accepted (built and run on the developer's machine; not
+yet tried on a computer without Python)
+
+To start the Chancellor like any game, without installing Python, PyInstaller builds one
+folder, `dist/EU4 Chancellor/` (67 MB), from `packaging/eu4_chancellor.spec`: one
+analysis of `packaging/launcher.py`, two programs sharing the same files.
+
+- `EU4 Chancellor.exe` is windowed and opens the panel when started with no arguments.
+- `chancellor.exe` is a console program: every CLI command, and the MCP server, which
+  talks over standard input and output (a windowed program has none).
+
+`chancellor.app.frozen.command` says how to start the Chancellor again from this
+installation, the executables when frozen and `python -m chancellor.app.cli` otherwise,
+so `mcp-config` writes `chancellor.exe mcp` and `shortcut` points at `EU4
+Chancellor.exe`. The panel's page is bundled under `chancellor/app/web`; every
+`chancellor` module, pywebview's and the MCP SDK's are collected (the SDK's `mcp.cli`
+left out: it needs `typer`). `python packaging/build_exe.py` writes the crown icon first
+and runs PyInstaller (the `build` extra).
+
+Checked on the build machine: `chancellor.exe war-check` on the trimmed fixture,
+`chancellor.exe mcp` answering `initialize`, listing 34 tools and reading the newest save
+over stdio, and `EU4 Chancellor.exe` starting with its floating icon (one screen).
+
+## D-109 — Checked against the game: morale, tactics, technology, calls to arms, casus belli
+
+**Date:** 2026-11-29 · **Status:** Accepted (from the user's screenshots, 1567 save)
+
+The first comparison with the game's own screens (Austria, 1567.9.3):
+
+- **Matched already**: discipline 120%, siege ability +44.1%, army tradition, cavalry
+  power, estates' loyalty and land, the grantable privileges, the inland forts.
+- **Morale** was 3.83 against the game's 4.72. Missing: the static modifiers scaled by
+  the country's value (`prestige` +10% land morale at 100 prestige, `power_projection`
+  +10% at 100), now read from `common/static_modifiers` with `legitimacy`,
+  `over_extension` and `member_in_hre`; and the crusade: a Catholic country at war with
+  the Pope's `crusade_target` gets +10% (not in the game files; from the tooltip). Now
+  4.73.
+- **Tactics** lacked the base 0.5 the tooltip shows: (0.5 + 1.25) × 1.2 = 2.10.
+- **Technology costs** came out 611 / 461 / 684 against 611 / 431 / 714. The neighbour
+  bonus is -5% per level the most advanced neighbour is ahead (-10%, -15%, -5% with
+  neighbours 2, 3 and 1 levels ahead), not one -5%; and estate privileges have
+  `penalties` as well as `benefits` (Control over monetary policy, +5%). Now exact.
+- **Calls to arms**: the window showed every ally refusing, each with "fighting
+  another war -1000" (the wiki's -20 was wrong), "diplomatic reputation +47" (+5 a
+  point; the caller's ruler's skill is not a factor), war exhaustion -5 a point, debt
+  -10 for Spain's four months of income (-2.5 a month on offense too) and "a distant
+  war" (-21 for Brandenburg, -244 for the Mamluks, none for Spain and the Palatinate,
+  which border France). The distance is fitted on the nearest provinces' cities:
+  nothing up to 107 map pixels, then -1.12 a pixel.
+- **Diplomatic reputation** (9.46 in the game's tooltip) sums the country's sources and
+  three things the tooltip showed: legitimacy scales around 50 (100 gives half the
+  static modifier's +2), the Emperor gets each passed imperial reform's `emperor`
+  modifiers (Reichsregiment +1, Gemeiner Pfennig +1) and not `member_in_hre`, and an
+  estate privilege's `conditional_modifier` counts when its trigger holds (Religious
+  diplomats +1). Now 9.46.
+- **Casus belli** against France: Conquest and Humiliate rival matched; the imperial
+  ban and its incident ("Veto imperial", "Campaña imperial") were missing for want of
+  `is_imperial_ban_allowed`, true once the Empire's first reform passed. Now all four.
+
+- **Coring** came out 132 for Konstantinopel against 117, and the tooltip for Molise
+  showed «Control sobre política monetaria +5%»: that privilege's `all_power_cost`
+  raises coring too, and the claim on Konstantinopel is permanent, given by the Balkan
+  mission's `give_claims = { region = balkan_region }`, a scripted effect that ends in
+  `add_permanent_claim`. Now 117, and Molise's 103 follows the same rule.
+
+On the 1535 evaluation, Spain and the Mamluks are too far from Poland to come and Riga
+is only possible, and Widin costs 31 to core (a permanent claim and the +5%); the
+expected values changed accordingly. The cache format is 14.
+
+## D-110 — A wider panel: the War tab without scrolling, a Claude tab, a roadmap button
+
+**Date:** 2026-11-30 · **Status:** Accepted
+
+From the user's first autonomous session with the new tools (every action of the test
+block worked; Claude only missed that the mercenary list scrolls, so the steps say so):
+
+- **60/40**: docked, the panel takes 60% of the second screen and Claude Desktop 40%
+  (a third before); on one screen the panel is the top 60% of the overlay column.
+- **War tab** for that width, no scroll bar at 1150×1000: your side against theirs as
+  split bars (regiments by kind, men, ships, discipline and morale weighted by
+  regiments, and the force: regiments × strength, what the war check compares; the
+  `war_room` totals carry them), then one table of every country at war, both sides
+  marked by colour, sortable by any column (first 14 rows, or all), beside what to do
+  and the sieges.
+- **Claude tab**: shows while the autonomous mode runs and after a run, and opens once
+  when a run starts. It reads the whole diary (`PanelApi.autonomy_log`; the banner keeps
+  the last 8): decisions with the reason Claude gave set apart (an action's "Why:"),
+  events and the choices noted, checks, roadmap steps, newest first.
+- **Roadmap button**: an empty Roadmap tab offers «Draw up a roadmap». Claude Desktop
+  takes no message from other programs and only the paid API could answer unseen (an
+  opt-in the user keeps off), so `Docker.send_to_chat` does what the player would: the
+  request goes on the clipboard, Claude Desktop comes forward and Ctrl+V and Enter send
+  it; the tab says Claude is at it and polls until the roadmap is saved. The request is
+  in English and asks for a reply in the game's language.
+

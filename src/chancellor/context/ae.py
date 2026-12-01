@@ -106,6 +106,7 @@ def conquest_ae(
     game_rules: GameRules,
     provinces: list[int],
     attacker: str | None = None,
+    extra_efficiency: float = 0.0,
 ) -> ConquestAe:
     """Estimate the AE of taking ``provinces``.
 
@@ -115,6 +116,8 @@ def conquest_ae(
         game_rules: Culture and religion groups.
         provinces: Province ids to take.
         attacker: Who takes them; the player by default.
+        extra_efficiency: The attacker's administrative efficiency beyond technology's
+            (absolutism, reforms, ideas; D-105).
 
     Raises:
         KeyError: If the attacker is not in the save.
@@ -125,7 +128,7 @@ def conquest_ae(
         raise KeyError(f"Country {attacker} is not in the save")
 
     difficulty = campaign.difficulty if attacker == campaign.player else None
-    reduction = _reduction(att, ae_rules, difficulty)
+    reduction = _reduction(att, ae_rules, difficulty, extra_efficiency)
     factor = 1 + sum(share for _, share in reduction)
     taken = []
     for province_id in provinces:
@@ -181,6 +184,7 @@ def render_ae_section(
     game_rules: GameRules,
     target: str,
     attacker: str | None = None,
+    extra_efficiency: float = 0.0,
 ) -> str:
     """A Markdown section on the AE of taking the target's claimed and core provinces."""
     attacker = attacker or campaign.player
@@ -192,7 +196,7 @@ def render_ae_section(
             "provinces, so there is no AE estimate (fabricate claims first, or name provinces)."
         )
         return "\n".join(lines) + "\n"
-    estimate = conquest_ae(campaign, ae_rules, game_rules, provinces, attacker)
+    estimate = conquest_ae(campaign, ae_rules, game_rules, provinces, attacker, extra_efficiency)
     return "\n".join(lines + render_conquest_ae(campaign, estimate)) + "\n"
 
 
@@ -247,7 +251,10 @@ def render_conquest_ae(campaign: Campaign, estimate: ConquestAe, shown: int = 8)
 
 
 def _reduction(
-    country: dict[str, Any], rules: AeRules, difficulty: str | None = None
+    country: dict[str, Any],
+    rules: AeRules,
+    difficulty: str | None = None,
+    extra_efficiency: float = 0.0,
 ) -> list[tuple[str, float]]:
     """The attacker's own changes to AE: prestige, difficulty, administrative efficiency."""
     parts = []
@@ -258,7 +265,7 @@ def _reduction(
     if impact:
         parts.append((f"{(difficulty or '').replace('_', ' ')} difficulty", impact))
     level = int((country.get("technology") or {}).get("adm_tech", 0) or 0)
-    efficiency = rules.admin_efficiency.get(level, 0.0)
+    efficiency = rules.admin_efficiency.get(level, 0.0) + extra_efficiency
     if efficiency:
         parts.append(("administrative efficiency", -efficiency))
     return parts

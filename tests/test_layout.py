@@ -24,8 +24,8 @@ SMALL = Monitor("DISPLAY3", Rect(-1280, 0, 1280, 720), Rect(-1280, 0, 1280, 680)
 def test_two_screens_dock_on_the_other_screen():
     plan = plan_layout([MAIN, SIDE], MAIN)
     assert plan.mode == "two_screens"
-    assert plan.panel == Rect(2240, 0, 640, 1032)  # a third of the second screen
-    assert plan.chat == Rect(2880, 0, 1280, 1032)
+    assert plan.panel == Rect(2240, 0, 1152, 1032)  # 60% of the second screen (D-110)
+    assert plan.chat == Rect(3392, 0, 768, 1032)
 
 
 def test_game_on_the_second_screen_sends_the_windows_to_the_first():
@@ -42,8 +42,8 @@ def test_the_largest_other_screen_is_used():
 def test_one_screen_opens_an_overlay_column_on_the_chosen_side():
     right = plan_layout([MAIN], MAIN)  # default side
     assert right.mode == "overlay"
-    assert right.panel == Rect(1344, 0, 896, 531)  # 40% of the width, top 40%
-    assert right.chat == Rect(1344, 531, 896, 797)
+    assert right.panel == Rect(1344, 0, 896, 797)  # 40% of the width, top 60%
+    assert right.chat == Rect(1344, 797, 896, 531)
     left = plan_layout([MAIN], MAIN, side="left")
     assert left.panel.left == left.chat.left == 0
     assert left.panel.width == 896
@@ -52,7 +52,7 @@ def test_one_screen_opens_an_overlay_column_on_the_chosen_side():
 def test_overlay_widens_to_what_claude_desktop_accepts():
     # Claude Desktop will not go below ~903 px at 150%; the column follows it.
     plan = overlay_layout(MAIN.work, 903, "right")
-    assert plan.chat == Rect(1337, 531, 903, 797)
+    assert plan.chat == Rect(1337, 797, 903, 531)
     assert plan.panel.left == 1337 and plan.panel.width == 903
     assert overlay_layout(MAIN.work, 5000, "left").chat.width == 2240  # never off-screen
 
@@ -114,3 +114,24 @@ def test_saved_monitor_by_name_or_the_primary():
     # Device names change when a display reconnects: a primary place falls back.
     assert saved_monitor(monitors, IconPlace("DISPLAY9", True, 0, 0)) is MAIN
     assert saved_monitor(monitors, IconPlace("DISPLAY9", False, 0, 0)) is None
+
+
+def test_a_message_is_pasted_into_claude_desktop_and_sent(monkeypatch: pytest.MonkeyPatch):
+    calls = []
+
+    class Api:
+        def find_window(self, **criteria):
+            return 42 if criteria.get("exe") == layout.CLAUDE_EXE else None
+
+        def activate(self, hwnd):
+            calls.append(("activate", hwnd))
+
+        def paste_and_send(self):
+            calls.append(("paste_and_send",))
+
+    monkeypatch.setattr(layout, "copy_to_clipboard", lambda text: calls.append(("copy", text)))
+    monkeypatch.setattr(layout.time, "sleep", lambda seconds: None)
+    docker = object.__new__(Docker)
+    docker._api = Api()
+    docker.send_to_chat("Draw up a roadmap")
+    assert calls == [("copy", "Draw up a roadmap"), ("activate", 42), ("paste_and_send",)]

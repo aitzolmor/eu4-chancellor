@@ -33,12 +33,11 @@ from pathlib import Path
 from typing import Any
 
 from chancellor.app.api_chat import ApiChat
-from chancellor.app.clipboard import ClipboardError, copy_to_clipboard
 from chancellor.app.hotkey import DEFAULT_HOTKEY, GlobalHotkey, HotkeyError, describe_hotkey
 from chancellor.app.icon_window import FloatingIcon
 from chancellor.app.layout import Docker, DockError, enable_dpi_awareness
 from chancellor.app.mcp_server import CampaignProvider
-from chancellor.app.quick_questions import QUICK_QUESTIONS, find_question
+from chancellor.app.notify import notify
 from chancellor.app.state import (
     load_icon_place,
     load_overlay_side,
@@ -47,6 +46,8 @@ from chancellor.app.state import (
 )
 from chancellor.config import Settings
 from chancellor.context.alerts import campaign_alerts
+from chancellor.context.autonomy import Autonomy, autonomy_path, request_stop
+from chancellor.context.autonomy import load as load_autonomy
 from chancellor.context.campaign import Campaign, CountryLookupError
 from chancellor.context.status import campaign_status
 from chancellor.game.imperial_reforms import ImperialReformLibrary
@@ -81,7 +82,6 @@ class PanelApi:
         provider: CampaignProvider,
         clock: Callable[[], float] = time.time,
         game_dir: Path | None = None,
-        copy: Callable[[str], None] = copy_to_clipboard,
     ) -> None:
         """Create the API.
 
@@ -90,11 +90,9 @@ class PanelApi:
             clock: Seconds since the epoch; replaceable in tests.
             game_dir: The game installation, for alerts that need game data (the next
                 imperial reform). Without it those alerts are skipped.
-            copy: Puts text on the clipboard; replaceable in tests.
         """
         self._provider = provider
         self._clock = clock
-        self._copy = copy
         self._hotkey: GlobalHotkey | None = None
         self._game_dir = game_dir
         self._reforms: ImperialReformLibrary | None = None
@@ -108,6 +106,10 @@ class PanelApi:
         self._stop_icon = threading.Event()
         self._chat: ApiChat | None = None  # the paid API chat, when settings allow it
         self._announced: set[int] = set()  # fired watches already flashed (D-042)
+        self._autonomy_file: Path | None = None  # set by run_panel (D-070)
+        self._notify: Callable[[str, str], Any] | None = None  # Windows notifications (D-106)
+        self._seen_watches: set[int] | None = None  # fired before the app started: no toast
+        self._language: str | None = None  # the game's language, for the panel's requests
 
     def status(self) -> dict[str, Any]:
         """The current campaign's key facts, or an error message for the page.
@@ -162,10 +164,49 @@ class PanelApi:
             icon.set_badge(bool(fired))
         new = set(fired) - self._announced
         self._announced = set(fired)
+        self._toast_watches(fired)
         if new and self._mode == "two_screens":
             # No panel window to flash when not on Windows.
             with contextlib.suppress(DockError, OSError):
                 self._get_docker().flash_panel()
+
+    def _toast_watches(self, fired: list[int], descriptions: dict[int, str] | None = None) -> None:
+        """A Windows notification for each watch fired since the app started (D-106)."""
+        if self._seen_watches is None:  # the first check: those are old news
+            self._seen_watches = set(fired)
+            return
+        new = [w for w in fired if w not in self._seen_watches]
+        self._seen_watches |= set(fired)
+        if self._notify is None:
+            return
+        for watch in new:
+            text = (descriptions or self._watch_texts).get(watch, f"Watch #{watch}")
+            self._notify("EU4 Chancellor: a watch fired", text)
+
+    @property
+    def _watch_texts(self) -> dict[int, str]:
+        try:
+            fired = self._provider.toolbox().player_plan()["fired"]
+        except (RuntimeError, OSError, KeyError, ValueError):
+            return {}
+        return {w["id"]: str(w["description"]) for w in fired}
+
+    def _auto_dock(self, attempts: int = 45, interval: float = 2.0) -> bool:
+        """Dock on the second screen at start, once Claude Desktop is open (D-106).
+
+        Claude Desktop may start after the panel, so it tries every ``interval`` seconds
+        for a while; the page hears of it to show the undock button.
+        """
+        for _ in range(attempts):
+            if self._quitting or self._mode != "two_screens":
+                return False
+            result = self.dock()
+            if result.get("ok"):
+                self._emit("layout-changed", {"docked": True})
+                return True
+            if self._stop_icon.wait(interval):
+                return False
+        return False
 
     def trends(self) -> dict[str, Any]:
         """The journal's numbers over the campaign, for the Charts tab (D-045).
@@ -181,6 +222,28 @@ class PanelApi:
                 "trends": toolbox.trends(),
                 "compare": toolbox.compare_options(),
             }
+        except (RuntimeError, OSError, KeyError, ValueError) as exc:
+            return {"ok": False, "error": str(exc) or exc.__class__.__name__}
+
+    def war_room(self) -> dict[str, Any]:
+        """The player's wars for the War tab (D-091): empty at peace.
+
+        Returns:
+            ``{"ok": True, "wars": [...]}`` or ``{"ok": False, "error": "<message>"}``.
+        """
+        try:
+            return {"ok": True, "wars": self._provider.toolbox().war_room()}
+        except (RuntimeError, OSError, KeyError, ValueError) as exc:
+            return {"ok": False, "error": str(exc) or exc.__class__.__name__}
+
+    def roadmap(self) -> dict[str, Any]:
+        """The campaign's roadmap for the Roadmap tab (D-094): ``None`` until Claude drew one.
+
+        Returns:
+            ``{"ok": True, "roadmap": {...} | None}`` or ``{"ok": False, "error": "..."}``.
+        """
+        try:
+            return {"ok": True, "roadmap": self._provider.toolbox().roadmap()}
         except (RuntimeError, OSError, KeyError, ValueError) as exc:
             return {"ok": False, "error": str(exc) or exc.__class__.__name__}
 
@@ -404,36 +467,6 @@ class PanelApi:
             self._docker = Docker(WINDOW_TITLE)
         return self._docker
 
-    def quick_questions(self) -> dict[str, Any]:
-        """The ready-made questions, for the panel's buttons."""
-        return {"questions": [q.to_dict() for q in QUICK_QUESTIONS]}
-
-    def ask(self, question_id: str) -> dict[str, Any]:
-        """Copy a quick question and bring Claude Desktop to the front to paste it.
-
-        In overlay mode the overlay is opened first, so Claude Desktop is on screen.
-
-        Returns:
-            ``{"ok": True, "focused": bool, "error"?: str}`` (copied; ``focused`` says
-            whether Claude Desktop came forward) or ``{"ok": False, "error": str}``.
-        """
-        question = find_question(question_id)
-        if question is None:
-            return {"ok": False, "error": f"Unknown question '{question_id}'."}
-        try:
-            self._copy(question.prompt)
-        except ClipboardError as exc:
-            return {"ok": False, "error": str(exc)}
-        try:
-            if self._mode == "overlay" and not self._overlay_open:
-                opened = self.toggle_overlay()
-                if not opened.get("ok"):
-                    return {"ok": True, "focused": False, "error": opened.get("error")}
-            self._get_docker().focus_chat()
-        except (DockError, OSError) as exc:
-            return {"ok": True, "focused": False, "error": str(exc)}
-        return {"ok": True, "focused": True}
-
     def hotkey(self) -> dict[str, Any]:
         """The system-wide shortcut, if it could be registered, for the page."""
         if self._hotkey is None or not self._hotkey.registered:
@@ -449,6 +482,25 @@ class PanelApi:
             self._get_docker().focus_chat()
         except (DockError, OSError):
             return
+
+    def ask_claude(self, kind: str) -> dict[str, Any]:
+        """Send Claude Desktop one of the panel's requests (D-110): ``roadmap`` for now.
+
+        The message appears in Claude Desktop as if the player typed it: Claude Desktop
+        takes no message from other programs, and only the paid API could answer unseen.
+
+        Returns:
+            ``{"ok": True}`` or ``{"ok": False, "error": "<message>"}``.
+        """
+        prompt = PANEL_PROMPTS.get(kind)
+        if prompt is None:
+            return {"ok": False, "error": f"Unknown request {kind!r}."}
+        language = self._language or "the game's language"
+        try:
+            self._get_docker().send_to_chat(prompt.format(language=language))
+        except (DockError, OSError) as exc:
+            return {"ok": False, "error": str(exc)}
+        return {"ok": True}
 
     def chat_mode(self) -> dict[str, Any]:
         """The chat mode in use and the API budget, for the menu and the header badge.
@@ -491,6 +543,57 @@ class PanelApi:
         if sys.platform == "win32":
             subprocess.Popen(["explorer", f"/select,{save}"])  # noqa: S603, S607
         return {"ok": True, "save": save.name}
+
+    def autonomy(self) -> dict[str, Any]:
+        """The autonomous mode's state, for the banner (D-070).
+
+        Returns:
+            ``{"ok": True, "autonomy": {...} | None}``.
+        """
+        state = load_autonomy(self._autonomy_file) if self._autonomy_file else None
+        return {"ok": True, "autonomy": _autonomy_detail(state)}
+
+    def autonomy_log(self) -> dict[str, Any]:
+        """The whole diary of the autonomous run, for the Claude tab (D-110).
+
+        Returns:
+            ``{"ok": True, "state": {...} | None, "diary": [{date, kind, text, ...}]}``.
+        """
+        state = load_autonomy(self._autonomy_file) if self._autonomy_file else None
+        diary = [
+            {k: str(v) for k, v in entry.items() if k in DIARY_FIELDS}
+            for entry in (state.diary if state else [])
+        ]
+        return {"ok": True, "state": _autonomy_detail(state), "diary": diary}
+
+    def stop_autonomy(self) -> dict[str, Any]:
+        """The player's *Stop*: Claude reads it before its next action and stops.
+
+        Returns:
+            ``{"ok": True, "autonomy": {...}}`` or ``{"ok": False, "error": "<message>"}``.
+        """
+        if self._autonomy_file is None:
+            return {"ok": False, "error": "The save folder is not set (chancellor setup)."}
+        state = request_stop(self._autonomy_file)
+        if state is None:
+            return {"ok": False, "error": "Claude is not playing on its own."}
+        return {"ok": True, "autonomy": _autonomy_detail(state)}
+
+    def _watch_autonomy(self, path: Path, interval: float = CHART_CHECK_SECONDS) -> None:
+        """Tell the page whenever the autonomous mode's state changes, until the app quits."""
+        last = None
+        running: bool | None = None
+        while not self._stop_icon.wait(interval):
+            state = load_autonomy(path)
+            stamp = state.updated if state else None
+            if stamp != last:
+                last = stamp
+                self._emit("autonomy-changed", _autonomy_detail(state))
+            now = bool(state and state.running)
+            if running and not now and state is not None and self._notify is not None:
+                why = state.reason or state.status
+                self._notify("EU4 Chancellor: the autonomous mode stopped", why)  # D-106
+            running = now
 
     def show_requested_chart(self, request: dict[str, Any]) -> None:
         """Bring the panel up on the chart the Chancellor pointed to (D-068).
@@ -554,10 +657,13 @@ def run_panel(settings: Settings, load: Callable[[Path], Campaign]) -> None:
         docker, one_screen = None, False
 
     api = PanelApi(CampaignProvider(settings, load), game_dir=settings.game_dir)
+    api._autonomy_file = autonomy_path(context_path(settings.save_dir))
     api._docker = docker
     api._mode = "overlay" if one_screen else "two_screens"
     api._side = load_overlay_side() or "right"
     api._chat = ApiChat(settings, api._provider.toolbox)
+    api._notify = notify if settings.notifications else None
+    api._language = settings.language
     panel = webview.create_window(
         WINDOW_TITLE,
         url=str(WEB_DIR / "index.html"),
@@ -604,6 +710,11 @@ def run_panel(settings: Settings, load: Callable[[Path], Campaign]) -> None:
             api._windows["icon"].start(show=one_screen)
             threading.Thread(target=api._keep_icon_in_view, name="icon-view", daemon=True).start()
             threading.Thread(target=api._watch_screens, name="screens", daemon=True).start()
+        threading.Thread(
+            target=api._watch_autonomy, args=(api._autonomy_file,), name="autonomy", daemon=True
+        ).start()
+        if settings.auto_dock and docker is not None and not one_screen:
+            threading.Thread(target=api._auto_dock, name="auto-dock", daemon=True).start()
         requests = request_path(context_path(settings.save_dir))
         threading.Thread(
             target=api._watch_chart_requests, args=(requests,), name="charts", daemon=True
@@ -637,6 +748,49 @@ def _on_closing(api: PanelApi) -> bool:
 
 
 LAYOUT_CHANGED_SCRIPT = "window.dispatchEvent(new CustomEvent('layout-changed'))"
+
+
+DIARY_FIELDS = ("date", "kind", "text", "action", "done", "progress", "step", "choice")
+
+
+# What the panel's buttons ask Claude Desktop (D-110).
+PANEL_PROMPTS = {
+    "roadmap": (
+        "Draw up a roadmap for this campaign with set_roadmap: read my goals "
+        "(get_player_context), the missions (get_missions), the formable nations "
+        "(get_decisions) and where to expand (get_expansion_targets), then save 3 to 8 "
+        "steps in order, each with why, the year to reach it by and how it is measured. "
+        "It shows in the panel's Roadmap tab. Reply briefly, in {language}."
+    ),
+}
+
+
+def _autonomy_detail(state: Autonomy | None) -> dict[str, Any] | None:
+    """The autonomous mode's state as plain values for the page."""
+    if state is None:
+        return None
+    return {
+        "running": state.running,
+        "goal": state.goal,
+        "goal_text": state.goal_text,
+        "mode": state.mode,
+        "status": state.status,
+        "reason": state.reason,
+        "stop_requested": state.stop_requested,
+        "drill": state.drill,
+        # The run's diary (D-075): the latest entries, how many in all, and a summary.
+        "diary": [{k: e.get(k, "") for k in ("date", "kind", "text")} for e in state.diary[-8:]],
+        "entries": len(state.diary),
+        "summary": _diary_summary(state),
+        "updated": state.updated,
+    }
+
+
+def _diary_summary(state: Autonomy) -> str:
+    """``3 actions prepared, 2 seen done``: the run in a few words."""
+    actions = sum(1 for e in state.diary if e["kind"] == "action")
+    done = sum(1 for e in state.diary if e["kind"] == "verified" and e.get("done") == "yes")
+    return f"{actions} action{'s' if actions != 1 else ''} prepared, {done} seen done"
 
 
 def event_script(name: str, detail: dict[str, Any]) -> str:

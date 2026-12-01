@@ -20,11 +20,13 @@ function thousands(men) {
   return men >= 1000 ? `${oneDecimal.format(men / 1000)}k` : number.format(men);
 }
 
+// "ready": the campaign is read; its sections show (the game's own numbers are not
+// repeated here: the player sees them in the game).
 function show(section) {
-  for (const id of ["loading", "error", "numbers"]) $(id).hidden = id !== section;
-  $("alerts-section").hidden = section !== "numbers";
-  $("plan-section").hidden = section !== "numbers";
-  if (section !== "numbers") $("since-section").hidden = true; // renderSince shows it
+  for (const id of ["loading", "error"]) $(id).hidden = id !== section;
+  $("alerts-section").hidden = section !== "ready";
+  $("plan-section").hidden = section !== "ready";
+  if (section !== "ready") $("since-section").hidden = true; // renderSince shows it
 }
 
 // A fired watch or a plan entry the player can clear; Python removes it by id.
@@ -159,29 +161,14 @@ function renderMeta(status) {
 function render(status) {
   setText("country", `${status.name} (${status.tag})`);
   renderMeta(status);
+  // The War tab only while at war (D-091); back to the campaign when the war ends.
+  const atWar = Boolean(status.wars && status.wars.length);
+  $("tab-war").hidden = !atWar;
+  if (!atWar && currentTab === "war") showTab("campaign");
+  if (atWar && currentTab === "war") loadWarRoom();
+  if (currentTab === "roadmap") loadRoadmap();
 
-  setText("treasury", status.treasury === null ? "?" : `${number.format(status.treasury)} ducats`);
-  if (status.income !== null && status.expenses !== null) {
-    const balance = status.income - status.expenses;
-    setText("balance", `${signed(balance, oneDecimal)} a month`, balance < 0 ? "negative" : "positive");
-  } else {
-    setText("balance", "");
-  }
-
-  setText("manpower", status.manpower === null ? "?" : thousands(status.manpower));
-  setText("manpower-max", status.max_manpower === null ? "" : `of ${thousands(status.max_manpower)}`);
-  setText("regiments", number.format(status.regiments));
-  setText("loans", status.loans ? `${status.loans} loan${status.loans === 1 ? "" : "s"}` : "", status.loans ? "negative" : null);
-
-  const stability = status.stability ?? 0;
-  setText("stability", signed(stability), stability < 0 ? "negative" : null);
-  setText("legitimacy", status.legitimacy === null ? "" : `legitimacy ${number.format(status.legitimacy)}`);
-  setText("prestige", status.prestige === null ? "?" : number.format(status.prestige));
-  setText("rank", status.great_power_rank ? `great power #${status.great_power_rank}` : "");
-  setText("development", status.development === null ? "?" : number.format(status.development));
-  setText("powers", status.monarch_power ? status.monarch_power.join(" / ") : "?");
-  setText("wars", status.wars.length ? status.wars.join(", ") : "At peace");
-  show("numbers");
+  show("ready");
 }
 
 let lastStatus = null;
@@ -197,7 +184,7 @@ async function load() {
       readAt = result.read_at;
       lastStatus = result.status;
       render(result.status);
-      loadAlerts(); // slower (aggressive expansion scan); the numbers show first
+      loadAlerts(); // slower (aggressive expansion scan); the header shows first
       loadPlan();
     } else {
       setText("error-text", result.error);
@@ -302,6 +289,9 @@ setInterval(() => lastStatus && renderMeta(lastStatus), 30_000);
 // offers the way back and the overlay side instead of docking.
 let overlayMode = false;
 
+// The app docked by itself at start (D-106): show the undock button.
+window.addEventListener("layout-changed", () => setUpLayout());
+
 async function setUpLayout() {
   const { mode, docked, side } = await window.pywebview.api.layout_mode();
   overlayMode = mode === "overlay";
@@ -345,41 +335,6 @@ document.addEventListener("keydown", (event) => {
     closeOverlay();
   }
 });
-
-// --- Quick questions (build order step 5) ----------------------------------------------
-// In Claude Desktop mode Python copies the prompt and brings Claude Desktop forward; the
-// player pastes it there. With the API chat on, the question goes to the chat tab.
-async function ask(question, button) {
-  if (chat.mode === "api") {
-    showTab("chat");
-    sendToApi(question.prompt);
-    return;
-  }
-  status("Copying…", "busy");
-  const result = await window.pywebview.api.ask(question.id);
-  for (const other of $("questions").children) other.classList.remove("sent");
-  if (!result.ok) {
-    status(result.error, "error");
-    return;
-  }
-  button.classList.add("sent");
-  if (result.focused) status(`Copied "${question.label}". Paste it in Claude Desktop with Ctrl+V.`);
-  else status(`Copied, but Claude Desktop could not be opened: ${result.error}`, "error");
-}
-
-async function setUpQuestions() {
-  const { questions } = await window.pywebview.api.quick_questions();
-  const box = $("questions");
-  box.replaceChildren();
-  for (const question of questions) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = question.label;
-    button.title = question.prompt;
-    button.addEventListener("click", () => ask(question, button));
-    box.append(button);
-  }
-}
 
 async function setUpHotkey() {
   const hotkey = await window.pywebview.api.hotkey();
@@ -429,15 +384,315 @@ let currentTab = "campaign";
 function showTab(name) {
   if (name === "chat" && chat.mode !== "api") name = "campaign";
   currentTab = name;
-  for (const tab of ["campaign", "charts", "chat"]) {
+  for (const tab of ["campaign", "roadmap", "claude", "war", "charts", "chat"]) {
     $(`tab-${tab}`).setAttribute("aria-selected", String(tab === name));
   }
   $("content").hidden = name !== "campaign";
-  $("ask").hidden = name !== "campaign";
+  $("war").hidden = name !== "war";
+  $("roadmap").hidden = name !== "roadmap";
+  $("claude").hidden = name !== "claude";
   $("charts").hidden = name !== "charts";
   $("chat").hidden = name !== "chat";
   if (name === "chat") $("chat-input").focus();
   if (name === "charts") loadCharts();
+  if (name === "war") loadWarRoom();
+  if (name === "roadmap") loadRoadmap();
+  if (name === "claude") loadClaudeLog();
+}
+
+// --- The war room (D-091) --------------------------------------------------------------
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+// The two sides side by side (D-110): each measure as one bar split between them.
+const COMPARED = [
+  ["Regiments", (t) => t.regiments, (v) => number.format(v)],
+  ["Infantry", (t) => t.infantry, (v) => number.format(v)],
+  ["Cavalry", (t) => t.cavalry, (v) => number.format(v)],
+  ["Artillery", (t) => t.artillery, (v) => number.format(v)],
+  ["Men", (t) => t.men, thousands],
+  ["Ships", (t) => t.fleet, (v) => number.format(v)],
+  ["Discipline", (t) => t.discipline, (v) => `${Math.round(v * 100)}%`],
+  ["Morale", (t) => t.morale, (v) => v.toFixed(2)],
+  ["Force", (t) => t.force, (v) => number.format(Math.round(v))],
+];
+
+function sideComparison(totals) {
+  const box = el("div", "compare");
+  const head = el("div", "compare-row compare-head");
+  head.append(el("span", "ours", "Your side"), el("span", "", ""), el("span", "theirs", "Their side"));
+  box.append(head);
+  for (const [label, get, format] of COMPARED) {
+    const ours = get(totals.ours);
+    const theirs = get(totals.theirs);
+    if (ours === null || ours === undefined || theirs === null || theirs === undefined) continue;
+    const row = el("div", "compare-row");
+    row.append(el("span", "ours", format(ours)));
+    const middle = el("div", "compare-bar");
+    const share = ours + theirs > 0 ? (ours / (ours + theirs)) * 100 : 50;
+    const fill = el("span");
+    fill.style.width = `${share}%`;
+    middle.append(fill, el("em", "", label));
+    row.append(middle, el("span", "theirs", format(theirs)));
+    if (label === "Force") row.classList.add("compare-force");
+    box.append(row);
+  }
+  box.append(el("p", "quiet", "Force: regiments × strength, what a regiment is worth (discipline, morale, damage, unit power and pips, the best general)."));
+  return box;
+}
+
+// One table of every country at war, sortable by any column (D-110).
+const COUNTRY_COLUMNS = [
+  { key: "name", label: "Country", text: true, value: (f) => f.name },
+  { key: "infantry", label: "Inf", value: (f) => f.infantry },
+  { key: "cavalry", label: "Cav", value: (f) => f.cavalry },
+  { key: "artillery", label: "Art", value: (f) => f.artillery },
+  { key: "men", label: "Men", value: (f) => f.men, format: thousands },
+  { key: "fleet", label: "Ships", value: (f) => f.fleet },
+  { key: "discipline", label: "Disc.", value: (f) => f.quality?.discipline, format: (v) => `${Math.round(v * 100)}%` },
+  { key: "morale", label: "Morale", value: (f) => f.quality?.morale, format: (v) => v.toFixed(2) },
+  { key: "tactics", label: "Tact.", value: (f) => f.quality?.tactics, format: (v) => v.toFixed(2) },
+  { key: "siege", label: "Siege", value: (f) => f.quality?.siege, format: (v) => `${v >= 0 ? "+" : ""}${Math.round(v * 100)}%` },
+  { key: "tradition", label: "Trad.", value: (f) => f.quality?.tradition },
+  { key: "strength", label: "Str.", value: (f) => f.quality?.strength, format: (v) => v.toFixed(2) },
+  { key: "force", label: "Force", value: (f) => f.force ?? f.regiments, format: (v) => number.format(Math.round(v)) },
+];
+const COUNTRIES_SHOWN = 14;
+const warSort = { key: "force", descending: true, all: false };
+
+function countriesTable(war, redraw) {
+  const rows = [
+    ...war.ours.map((f) => ({ ...f, side: "ours" })),
+    ...war.theirs.map((f) => ({ ...f, side: "theirs" })),
+  ];
+  const column = COUNTRY_COLUMNS.find((c) => c.key === warSort.key) || COUNTRY_COLUMNS[0];
+  rows.sort((a, b) => {
+    const x = column.value(a);
+    const y = column.value(b);
+    if (x === undefined || x === null) return 1;
+    if (y === undefined || y === null) return -1;
+    const order = column.text ? String(x).localeCompare(String(y)) : x - y;
+    return warSort.descending ? -order : order;
+  });
+  const wrap = el("div", "countries");
+  const table = el("table", "war-table sortable");
+  const head = el("tr");
+  for (const c of COUNTRY_COLUMNS) {
+    const mark = c.key === warSort.key ? (warSort.descending ? " ▼" : " ▲") : "";
+    const th = el("th", c.key === warSort.key ? "sorted" : "", c.label + mark);
+    th.title = "Sort by this column";
+    th.addEventListener("click", () => {
+      warSort.descending = warSort.key === c.key ? !warSort.descending : !c.text;
+      warSort.key = c.key;
+      redraw();
+    });
+    head.append(th);
+  }
+  table.append(head);
+  const shown = warSort.all ? rows : rows.slice(0, COUNTRIES_SHOWN);
+  for (const f of shown) {
+    const tr = el("tr", f.side);
+    for (const c of COUNTRY_COLUMNS) {
+      const v = c.value(f);
+      const text = v === undefined || v === null ? "–" : c.format ? c.format(v) : c.text ? v : number.format(v);
+      tr.append(el("td", "", text));
+    }
+    table.append(tr);
+  }
+  wrap.append(table);
+  if (rows.length > COUNTRIES_SHOWN) {
+    const more = el("button", "link-button", warSort.all ? "Show the first " + COUNTRIES_SHOWN : `Show all ${rows.length}`);
+    more.type = "button";
+    more.addEventListener("click", () => {
+      warSort.all = !warSort.all;
+      redraw();
+    });
+    wrap.append(more);
+  }
+  return wrap;
+}
+
+function scoreBar(score) {
+  const bar = el("div", "war-bar");
+  if (score === null || score === undefined) return bar;
+  const fill = el("span");
+  const width = Math.min(Math.abs(score), 100) / 2;
+  fill.style.left = score >= 0 ? "50%" : `${50 - width}%`;
+  fill.style.width = `${width}%`;
+  fill.style.background = score >= 0 ? "#9cc58a" : "var(--danger)";
+  bar.append(fill);
+  return bar;
+}
+
+function renderWar(war) {
+  const card = el("article", "war-card");
+  const draw = () => card.replaceWith(renderWar(war));  // re-sort in place
+  card.append(el("h2", "", war.name));
+  const score = el("div", "war-score");
+  const value = war.score === null ? "?" : signed(war.score);
+  score.append(el("span", "", `War score ${value}`), scoreBar(war.score));
+  card.append(score);
+  card.append(el("p", "quiet", `Held by your side: ${war.held_by_us} provinces · by theirs: ${war.held_by_them}. Score from ${war.score_source}.`));
+  if (war.ask_peace && war.covered.length) {
+    const peace = el("div", "war-peace");
+    peace.append(el("strong", "", "Ask for peace now. "));
+    const names = war.covered.map((d) => `${d.name} (${d.cost}${d.war_goal ? ", war goal" : ""})`);
+    peace.append(document.createTextNode(`The score covers: ${names.join(", ")}.`));
+    card.append(peace);
+  }
+  const grid = el("div", "war-grid");
+  const left = el("div", "war-column");
+  const right = el("div", "war-column");
+  left.append(el("h3", "", "What to do"));
+  const advice = el("ol");
+  for (const line of war.advice) advice.append(el("li", "", line));
+  left.append(advice);
+  if (war.sieges.length) {
+    left.append(el("h3", "", "Sieges, in order"));
+    const table = el("table", "war-table");
+    const head = el("tr");
+    for (const label of ["Province", "Why", "Closest army"]) {
+      head.append(el("th", label === "Why" ? "why" : "", label));
+    }
+    table.append(head);
+    for (const s of war.sieges) {
+      const tr = el("tr");
+      tr.append(el("td", "", `${s.name}${s.harsh_winter ? " ❄" : ""}`));
+      tr.append(el("td", "why", s.why));
+      tr.append(el("td", "", s.closest || "–"));
+      table.append(tr);
+    }
+    left.append(table);
+  }
+  right.append(el("h3", "", "Your side against theirs"));
+  right.append(sideComparison(war.totals));
+  right.append(el("h3", "", "Countries (click a column to sort)"));
+  right.append(countriesTable(war, draw));
+  grid.append(right, left);
+  card.append(grid);
+  return card;
+}
+
+async function loadWarRoom() {
+  $("war-loading").hidden = false;
+  try {
+    const result = await window.pywebview.api.war_room();
+    if (!result.ok) {
+      setText("war-loading", `War room unavailable: ${result.error}`);
+      return;
+    }
+    $("war-loading").hidden = true;
+    const body = $("war-body");
+    body.replaceChildren();
+    if (!result.wars.length) body.append(el("p", "quiet", "At peace."));
+    for (const war of result.wars) body.append(renderWar(war));
+  } catch (error) {
+    setText("war-loading", `War room unavailable: ${error}`);
+  }
+}
+
+// --- The roadmap (D-094) ---------------------------------------------------------------
+const STEP_LABEL = { done: "Done", current: "Now", next: "Later" };
+
+function renderStep(step, number) {
+  const item = el("li", `step ${step.state}${step.late ? " late" : ""}`);
+  const head = el("div", "step-head");
+  head.append(el("span", "step-mark", step.state === "done" ? "✓" : String(number)));
+  head.append(el("span", "step-title", step.title));
+  const tags = [STEP_LABEL[step.state]];
+  if (step.by) tags.push(`by ${step.by}`);
+  if (step.late) tags.push("late");
+  head.append(el("span", "step-tags", tags.join(" · ")));
+  item.append(head);
+  if (step.why) item.append(el("p", "step-why", step.why));
+  if (step.state !== "done" && step.share !== null) {
+    const bar = el("div", "step-bar");
+    const fill = el("span");
+    fill.style.width = `${Math.round(step.share * 100)}%`;
+    bar.append(fill);
+    item.append(bar);
+  }
+  if (step.progress.length) {
+    const list = el("ul", "step-progress");
+    for (const p of step.progress) list.append(el("li", p.done ? "done" : "", (p.done ? "✓ " : "") + p.text));
+    item.append(list);
+  } else if (step.marked) {
+    item.append(el("p", "step-why", "Marked done by Claude."));
+  } else if (step.state !== "done") {
+    item.append(el("p", "step-why", "Not measured: Claude marks it done when it is."));
+  }
+  return item;
+}
+
+// An empty roadmap: one button asks Claude Desktop for it, then the tab fills in (D-110).
+let roadmapWaiting = false;
+let roadmapTimer = null;
+
+function roadmapAsk() {
+  const box = el("div", "roadmap-ask");
+  if (roadmapWaiting) {
+    box.append(el("p", "", "Claude is drawing up the roadmap… it shows here as soon as it is saved."));
+    return box;
+  }
+  box.append(el("p", "quiet", "No roadmap yet. Claude plans the steps from your goals, the missions, the formable nations and where to expand; they show here, measured on every save."));
+  const button = el("button", "primary-button", "Draw up a roadmap");
+  button.type = "button";
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    const result = await window.pywebview.api.ask_claude("roadmap");
+    if (!result.ok) {
+      status(result.error, "negative");
+      button.disabled = false;
+      return;
+    }
+    roadmapWaiting = true;
+    clearInterval(roadmapTimer);
+    // Poll until Claude saves it (a few minutes at most).
+    let tries = 0;
+    roadmapTimer = setInterval(() => {
+      tries += 1;
+      if (!roadmapWaiting || tries > 100) {
+        clearInterval(roadmapTimer);
+        roadmapWaiting = false;
+      }
+      if (currentTab === "roadmap") loadRoadmap();
+    }, 3000);
+    loadRoadmap();
+  });
+  box.append(button);
+  box.append(el("p", "quiet", "The request appears in Claude Desktop as if you had typed it."));
+  return box;
+}
+
+async function loadRoadmap() {
+  $("roadmap-loading").hidden = false;
+  try {
+    const result = await window.pywebview.api.roadmap();
+    if (!result.ok) {
+      setText("roadmap-loading", `Roadmap unavailable: ${result.error}`);
+      return;
+    }
+    $("roadmap-loading").hidden = true;
+    const body = $("roadmap-body");
+    body.replaceChildren();
+    const roadmap = result.roadmap;
+    if (!roadmap) {
+      body.append(roadmapAsk());
+      return;
+    }
+    roadmapWaiting = false;
+    if (roadmap.summary) body.append(el("p", "roadmap-summary", roadmap.summary));
+    body.append(el("p", "quiet", `${roadmap.done} of ${roadmap.steps.length} steps done · drawn up on ${roadmap.game_date}`));
+    const list = el("ol", "steps");
+    roadmap.steps.forEach((step, index) => list.append(renderStep(step, index + 1)));
+    body.append(list);
+  } catch (error) {
+    setText("roadmap-loading", `Roadmap unavailable: ${error}`);
+  }
 }
 
 let trends = null;
@@ -535,6 +790,9 @@ $("api-confirm-no").addEventListener("click", () => {
 $("tab-campaign").addEventListener("click", () => showTab("campaign"));
 $("tab-chat").addEventListener("click", () => showTab("chat"));
 $("tab-charts").addEventListener("click", () => showTab("charts"));
+$("tab-war").addEventListener("click", () => showTab("war"));
+$("tab-roadmap").addEventListener("click", () => showTab("roadmap"));
+$("tab-claude").addEventListener("click", () => showTab("claude"));
 
 function setBusy(busy) {
   $("chat-send").disabled = busy;
@@ -631,9 +889,122 @@ $("chat-input").addEventListener("keydown", (event) => {
   }
 });
 
+// Autonomous mode (D-070): the banner and the frame while it runs, and Stop; its diary,
+// and after it stops the run's report until the player closes it (D-075).
+let lastAutonomy = null;
+
+function closedReport() {
+  try { return localStorage.getItem("autonomy-closed"); } catch { return null; }
+}
+
+function showDiary(entries) {
+  const list = $("autonomy-diary");
+  list.replaceChildren();
+  for (const entry of entries || []) {
+    const item = document.createElement("li");
+    const when = document.createElement("span");
+    when.className = "when";
+    when.textContent = entry.date;
+    const kind = document.createElement("span");
+    kind.className = "kind";
+    kind.textContent = `${entry.kind}:`;
+    item.append(when, kind, document.createTextNode(entry.text));
+    list.append(item);
+  }
+  list.scrollTop = list.scrollHeight;
+}
+
+// --- Claude's decisions (D-110) ---------------------------------------------------------
+const KIND_LABEL = {
+  start: "Start", action: "Decision", event: "Event", note: "Reasoning", verified: "Checked",
+  progress: "Progress", roadmap: "Roadmap", resume: "Resumed", stop: "Stop",
+};
+let claudeTabOpened = false;
+
+function claudeEntry(entry) {
+  const item = el("li", `claude-entry kind-${entry.kind}`);
+  const head = el("div", "claude-head");
+  head.append(el("span", "claude-kind", KIND_LABEL[entry.kind] || entry.kind), el("span", "claude-date", entry.date));
+  item.append(head);
+  // An action's line ends with ". Why: …" (the reason Claude gave): shown apart.
+  const [what, why] = entry.text.split(/\.\s+Why:\s+/);
+  item.append(el("p", "claude-what", what));
+  if (why) item.append(el("p", "claude-why", why));
+  if (entry.kind === "verified") item.classList.add(entry.done === "yes" ? "done" : "not-done");
+  return item;
+}
+
+async function loadClaudeLog() {
+  const result = await window.pywebview.api.autonomy_log();
+  if (!result.ok) return;
+  const state = result.state;
+  const list = $("claude-entries");
+  list.replaceChildren();
+  if (!state) {
+    $("claude-summary").textContent = "Claude has not played on its own yet.";
+    return;
+  }
+  const playing = state.running ? "Playing now" : `Stopped: ${state.reason || state.status}`;
+  $("claude-summary").textContent = `${playing}. Goal #${state.goal}: ${state.goal_text} (${state.mode} mode). ${state.summary}.`;
+  for (const entry of [...result.diary].reverse()) list.append(claudeEntry(entry));
+}
+
+function showAutonomy(state) {
+  lastAutonomy = state;
+  const running = Boolean(state?.running);
+  // The Claude tab while it plays and after, with the run's decisions (D-110).
+  $("tab-claude").hidden = !(running || state?.entries);
+  if (running && !claudeTabOpened) {
+    claudeTabOpened = true;
+    showTab("claude");
+  } else if (!$("tab-claude").hidden && currentTab === "claude") {
+    loadClaudeLog();
+  }
+  const report = Boolean(state && !running && state.entries && closedReport() !== String(state.updated));
+  document.body.classList.toggle("autonomous", running);
+  const box = $("autonomy");
+  box.hidden = !(running || report);
+  box.classList.toggle("finished", report);
+  $("autonomy-stop").hidden = !running;
+  $("autonomy-close").hidden = running;
+  if (box.hidden) return;
+  showDiary(state.diary);
+  if (running) {
+    const stopping = state.stop_requested ? " Stopping at its next step…" : "";
+    const drill = state.drill ? " Drill: no clicks in the game." : "";
+    $("autonomy-title").textContent = "Claude is playing";
+    $("autonomy-goal").textContent = `Goal #${state.goal}: ${state.goal_text} (${state.mode} mode).${drill}${stopping}`;
+    $("autonomy-stop").disabled = Boolean(state.stop_requested);
+    return;
+  }
+  const more = state.entries > state.diary.length ? ` The whole diary: ask Claude for autonomy_status.` : "";
+  $("autonomy-title").textContent = "Claude stopped playing";
+  const why = state.reason || state.status;
+  $("autonomy-goal").textContent = `Goal #${state.goal}: ${state.goal_text}. ${why.charAt(0).toUpperCase()}${why.slice(1)}. ${state.summary}.${more}`;
+}
+
+$("autonomy-close").addEventListener("click", () => {
+  try { localStorage.setItem("autonomy-closed", String(lastAutonomy?.updated)); } catch { /* the report shows again next time */ }
+  $("autonomy").hidden = true;
+});
+
+window.addEventListener("autonomy-changed", (event) => {
+  showAutonomy(event.detail);
+  if (event.detail && !event.detail.running && event.detail.reason) {
+    status(`Claude stopped playing: ${event.detail.reason}.`);
+  }
+});
+
+$("autonomy-stop").addEventListener("click", async () => {
+  const result = await window.pywebview.api.stop_autonomy();
+  if (!result.ok) status(result.error, "negative");
+  else showAutonomy(result.autonomy);
+});
+
 async function start() {
+  const autonomy = await window.pywebview.api.autonomy();
+  if (autonomy.ok) showAutonomy(autonomy.autonomy);
   await setUpLayout();
-  setUpQuestions();
   setUpHotkey();
   showChatMode(await window.pywebview.api.chat_mode());
   load();

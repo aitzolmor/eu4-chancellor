@@ -48,8 +48,8 @@ Miracast, which Windows treats as an extended display). The game's window is nev
 moved or resized: EU4 draws at its own resolution and ignores outside resizing (D-022).
 
 **Two screens** (preferred when available): EU4 keeps its whole screen; the Chancellor
-panel and Claude Desktop are docked side by side on the other one (panel a third,
-Claude Desktop the rest). *Dock beside the game* (in the panel's menu) arranges them;
+panel and Claude Desktop are docked side by side on the other one (panel 60%,
+Claude Desktop 40%, D-110; it docks by itself at start, D-106). *Dock beside the game* (in the panel's menu) arranges them;
 *Undock* puts them back.
 
 The app follows a screen appearing or dropping while it runs (D-027): when the second
@@ -118,17 +118,34 @@ From top to bottom:
    With nothing recorded it says what to tell Claude.
 4. **Since your last save**: the campaign journal's latest step (D-043), what changed
    between the previous save the Chancellor read and this one.
-5. **Key numbers**: treasury and monthly balance, manpower, stability, monarch power,
-   army size against rivals.
-6. **Quick questions**: buttons such as "How is my campaign going?" or "Where should I
-   expand?". In Claude Desktop mode they copy the question to the clipboard and bring
-   Claude Desktop to the front; in API mode they send it to the chat tab.
+
+The key numbers (*At a glance*) and the quick questions (*Ask the Chancellor*) were
+removed on 2026-11-24 (D-082): the numbers repeat the game's own top bar, and the
+player asks Claude Desktop directly.
+
+While Claude plays on its own (D-070), a banner above the alerts names the goal and the
+mode, with *Stop*, and the panel is framed in the autonomy colour; under it, the run's
+latest diary entries (D-075). When the run ends the frame goes, and the same box, in
+quieter colours, becomes the run's report (why it stopped, actions prepared and seen
+done, the latest entries) until the player closes it.
 
 There is no footer: everything the player does not need while playing lives in the
 menu, so the overlay panel (about 350 px high on one screen) keeps its room for the
 alerts and numbers.
 
-Tabs: **Campaign** (the sections above), **Charts** (D-045: the campaign's numbers
+Tabs: **Campaign** (the sections above), **Roadmap** (D-094: the steps Claude drew up
+for the campaign, in order, the current one framed in gold, each with why, the year it
+should be done by, a progress bar and its measures; late steps marked; before there is
+one, a «Draw up a roadmap» button that sends Claude Desktop the request and waits for
+the tab to fill in, D-110), **Claude** (while the autonomous mode runs and after a run,
+D-110: its whole diary, newest first, each decision with the reason Claude gave apart,
+events and their choices, its notes, checks and the roadmap's steps), **War** (only
+while at war, D-091, laid out for the wide panel without scrolling, D-110: the score on
+a bar from -100 to +100, a box saying to ask for peace and what the score covers;
+in two columns, your side against theirs as split bars (regiments by kind, men, ships,
+discipline, morale, and the force, regiments × strength), one table of every country at
+war sortable by any column (forces and quality; the first 14, or all), then what to do
+and the sieges in order with the closest army), **Charts** (D-045: the campaign's numbers
 over time, from the journal, and, below, development, regiments and income against the
 rivals, or up to three countries picked with *Compare with*, D-048 and D-049) and
 **Chat** (only while the API mode is on).
@@ -184,7 +201,8 @@ as a calm instrument panel, not compete with the map.
    Follow-ups (D-027), verified live on 2026-11-14: the second screen dropping and
    returning while the app runs, the icon's place remembered between sessions, the
    overlay side chosen by the player, and the rarely used actions moved into a menu.
-5. Quick questions and a system-wide hotkey (D-026). **Done**
+5. Quick questions and a system-wide hotkey (D-026). **Done** (the quick questions
+   were removed again in D-082; the hotkey stays)
    (`chancellor.app.quick_questions`, `chancellor.app.hotkey`). Verified live on two
    screens: a question is copied and Claude Desktop comes forward, and the hotkey works
    with EU4 (running as administrator) in front. The overlay toggle through the hotkey

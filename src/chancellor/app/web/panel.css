@@ -39,14 +39,6 @@ body.autonomous { box-shadow: inset 0 0 0 3px var(--autonomy); }
 .autonomy.finished .autonomy-text strong { color: var(--text); }
 .autonomy-close { padding: 4px 12px; }
 .autonomy-close[hidden], .autonomy-stop[hidden] { display: none; }
-.autonomy-diary {
-  margin: 0; padding: 0 0 0 4px; list-style: none; font-size: 11.5px;
-  color: var(--text-secondary); max-height: 160px; overflow-y: auto;
-}
-.autonomy-diary:empty { display: none; }
-.autonomy-diary li { padding: 1px 0; overflow-wrap: anywhere; }
-.autonomy-diary .when { font-variant-numeric: tabular-nums; margin-right: 4px; }
-.autonomy-diary .kind { color: var(--text); margin-right: 4px; }
 .autonomy-text { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 12px; }
 .autonomy-text strong { color: var(--danger-text); font-size: 13px; }
 .autonomy-text span { color: var(--text-secondary); overflow-wrap: anywhere; }
@@ -280,7 +272,8 @@ main {
 .chart .grid { stroke: var(--grid); stroke-width: 1; }
 .chart .tick { fill: var(--text-muted); font-size: 10px; font-family: var(--font); }
 .chart .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.chart .event { fill: var(--accent); stroke: var(--bg); stroke-width: 2; cursor: help; }
+.chart .event { fill: var(--accent); stroke: var(--bg); stroke-width: 2; pointer-events: none; }
+.chart .event.active { r: 4.5; }
 .chart .cross { stroke: var(--text-muted); stroke-width: 1; }
 .chart .dot { stroke: var(--bg); stroke-width: 2; }
 .chart .hit { fill: transparent; }
@@ -288,8 +281,14 @@ main {
   position: absolute; top: 18px; transform: translateX(-50%);
   padding: 3px 8px; border-radius: 6px; background: var(--surface-raised);
   border: 1px solid var(--border); color: var(--text); font-size: 12px; white-space: nowrap;
-  pointer-events: none;
+  pointer-events: none; z-index: 1;
 }
+/* The events of the save under the pointer, under its numbers (D-112). */
+.chart .tip ul {
+  margin: 3px 0 0; padding: 3px 0 0 14px; border-top: 1px solid var(--border);
+  white-space: normal; width: max-content; max-width: 280px; color: var(--text-secondary);
+}
+.chart .tip li::marker { color: var(--accent); }
 .legend { display: flex; gap: 14px; margin: 2px 0 0; font-size: 12px; color: var(--text-secondary); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend .swatch { width: 14px; height: 2px; border-radius: 1px; }

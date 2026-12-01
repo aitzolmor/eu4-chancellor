@@ -124,10 +124,10 @@ removed on 2026-11-24 (D-082): the numbers repeat the game's own top bar, and th
 player asks Claude Desktop directly.
 
 While Claude plays on its own (D-070), a banner above the alerts names the goal and the
-mode, with *Stop*, and the panel is framed in the autonomy colour; under it, the run's
-latest diary entries (D-075). When the run ends the frame goes, and the same box, in
-quieter colours, becomes the run's report (why it stopped, actions prepared and seen
-done, the latest entries) until the player closes it.
+mode, with *Stop*, and the panel is framed in the autonomy colour. Its decisions are in
+the Claude tab only (D-112; the banner showed the latest entries before, D-075). When
+the run ends the frame goes, and the same box, in quieter colours, becomes the run's
+report (why it stopped, actions prepared and seen done) until the player closes it.
 
 There is no footer: everything the player does not need while playing lives in the
 menu, so the overlay panel (about 350 px high on one screen) keeps its room for the
@@ -147,7 +147,9 @@ discipline, morale, and the force, regiments × strength), one table of every co
 war sortable by any column (forces and quality; the first 14, or all), then what to do
 and the sieges in order with the closest army), **Charts** (D-045: the campaign's numbers
 over time, from the journal, and, below, development, regiments and income against the
-rivals, or up to three countries picked with *Compare with*, D-048 and D-049) and
+rivals, or up to three countries picked with *Compare with*, D-048 and D-049; hovering a
+chart snaps to the nearest save and its tooltip lists the main events that save first
+saw, whose small marks sit on the time axis, D-112) and
 **Chat** (only while the API mode is on).
 
 ## Architecture

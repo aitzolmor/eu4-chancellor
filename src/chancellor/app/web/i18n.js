@@ -119,7 +119,7 @@ const FR = {
   "Why": "Pourquoi",
   "Closest army": "Armée la plus proche",
   "Your side against theirs": "Votre camp contre le leur",
-  "Countries (click a column to sort)": "Pays (cliquez sur une colonne pour trier)",
+  "Countries": "Pays",
   "War room unavailable: {error}": "Salle de guerre indisponible : {error}",
   "At peace.": "En paix.",
   // panel.js: roadmap
@@ -161,7 +161,7 @@ const FR = {
   "Goal #{goal}: {text} ({mode} mode).": "Objectif n°{goal} : {text} (mode {mode}).",
   " Stopping at its next step…": " Arrêt à sa prochaine étape…",
   " Drill: no clicks in the game.": " Exercice : aucun clic dans le jeu.",
-  " The whole diary: ask Claude for autonomy_status.": " Le journal complet : demandez autonomy_status à Claude.",
+  " Its decisions are in the Claude tab.": " Ses décisions sont dans l'onglet Claude.",
   "Claude stopped playing": "Claude a arrêté de jouer",
   "Goal #{goal}: {text}.": "Objectif n°{goal} : {text}.",
   "Claude stopped playing: {reason}.": "Claude a arrêté de jouer : {reason}.",
@@ -191,8 +191,8 @@ const FR = {
   "Add a country…": "Ajouter un pays…",
   "No saves recorded yet. Each save the Chancellor reads is added to the campaign journal; `chancellor journal --backfill` can add older ones.":
     "Aucune sauvegarde enregistrée. Chaque sauvegarde lue par le Chancelier s'ajoute au journal de campagne ; `chancellor journal --backfill` peut ajouter les plus anciennes.",
-  "{n} saves, {first} to {last}. Dots on the time axis mark wars, rulers and provinces; hover them.":
-    "{n} sauvegardes, du {first} au {last}. Les points sur l'axe du temps marquent guerres, souverains et provinces ; survolez-les.",
+  "{n} saves, {first} to {last}. Dots on the time axis mark wars, rulers and provinces; hover a chart to see what happened at each save.":
+    "{n} sauvegardes, du {first} au {last}. Les points sur l'axe du temps marquent guerres, souverains et provinces ; survolez un graphique pour voir ce qui s'est passé à chaque sauvegarde.",
   "Where the money comes from and goes": "D'où vient l'argent et où il va",
   "You and the {basis}": "Vous et {basis}",
   "rivals": "les rivaux",
@@ -314,7 +314,7 @@ const ES = {
   "Why": "Por qué",
   "Closest army": "Ejército más cercano",
   "Your side against theirs": "Tu bando contra el suyo",
-  "Countries (click a column to sort)": "Países (pulsa una columna para ordenar)",
+  "Countries": "Países",
   "War room unavailable: {error}": "Sala de guerra no disponible: {error}",
   "At peace.": "En paz.",
   // panel.js: roadmap
@@ -356,7 +356,7 @@ const ES = {
   "Goal #{goal}: {text} ({mode} mode).": "Objetivo n.º {goal}: {text} (modo {mode}).",
   " Stopping at its next step…": " Parará en su próximo paso…",
   " Drill: no clicks in the game.": " Simulacro: sin clics en el juego.",
-  " The whole diary: ask Claude for autonomy_status.": " El diario completo: pide a Claude autonomy_status.",
+  " Its decisions are in the Claude tab.": " Sus decisiones están en la pestaña Claude.",
   "Claude stopped playing": "Claude ha dejado de jugar",
   "Goal #{goal}: {text}.": "Objetivo n.º {goal}: {text}.",
   "Claude stopped playing: {reason}.": "Claude ha dejado de jugar: {reason}.",
@@ -386,8 +386,8 @@ const ES = {
   "Add a country…": "Añadir un país…",
   "No saves recorded yet. Each save the Chancellor reads is added to the campaign journal; `chancellor journal --backfill` can add older ones.":
     "Aún no hay partidas registradas. Cada partida que lee el Canciller se añade al diario de campaña; `chancellor journal --backfill` puede añadir las anteriores.",
-  "{n} saves, {first} to {last}. Dots on the time axis mark wars, rulers and provinces; hover them.":
-    "{n} partidas, del {first} al {last}. Los puntos del eje de tiempo marcan guerras, gobernantes y provincias; pasa el ratón por encima.",
+  "{n} saves, {first} to {last}. Dots on the time axis mark wars, rulers and provinces; hover a chart to see what happened at each save.":
+    "{n} partidas, del {first} al {last}. Los puntos del eje de tiempo marcan guerras, gobernantes y provincias; pasa el ratón por una gráfica para ver qué pasó en cada partida.",
   "Where the money comes from and goes": "De dónde viene el dinero y adónde va",
   "You and the {basis}": "Tú y {basis}",
   "rivals": "tus rivales",

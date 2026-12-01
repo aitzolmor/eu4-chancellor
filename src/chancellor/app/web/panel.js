@@ -571,7 +571,7 @@ function renderWar(war) {
   }
   right.append(el("h3", "", t("Your side against theirs")));
   right.append(sideComparison(war.totals));
-  right.append(el("h3", "", t("Countries (click a column to sort)")));
+  right.append(el("h3", "", t("Countries")));
   right.append(countriesTable(war, draw));
   grid.append(right, left);
   card.append(grid);
@@ -897,29 +897,13 @@ $("chat-input").addEventListener("keydown", (event) => {
   }
 });
 
-// Autonomous mode (D-070): the banner and the frame while it runs, and Stop; its diary,
-// and after it stops the run's report until the player closes it (D-075).
+// Autonomous mode (D-070): the banner and the frame while it runs, and Stop; after it
+// stops, the run's report until the player closes it (D-075). The decisions themselves
+// are in the Claude tab only (D-112).
 let lastAutonomy = null;
 
 function closedReport() {
   try { return localStorage.getItem("autonomy-closed"); } catch { return null; }
-}
-
-function showDiary(entries) {
-  const list = $("autonomy-diary");
-  list.replaceChildren();
-  for (const entry of entries || []) {
-    const item = document.createElement("li");
-    const when = document.createElement("span");
-    when.className = "when";
-    when.textContent = entry.date;
-    const kind = document.createElement("span");
-    kind.className = "kind";
-    kind.textContent = `${entry.kind}:`;
-    item.append(when, kind, document.createTextNode(entry.text));
-    list.append(item);
-  }
-  list.scrollTop = list.scrollHeight;
 }
 
 // --- Claude's decisions (D-110) ---------------------------------------------------------
@@ -976,7 +960,6 @@ function showAutonomy(state) {
   $("autonomy-stop").hidden = !running;
   $("autonomy-close").hidden = running;
   if (box.hidden) return;
-  showDiary(state.diary);
   if (running) {
     const stopping = state.stop_requested ? t(" Stopping at its next step…") : "";
     const drill = state.drill ? t(" Drill: no clicks in the game.") : "";
@@ -985,7 +968,7 @@ function showAutonomy(state) {
     $("autonomy-stop").disabled = Boolean(state.stop_requested);
     return;
   }
-  const more = state.entries > state.diary.length ? t(" The whole diary: ask Claude for autonomy_status.") : "";
+  const more = t(" Its decisions are in the Claude tab.");
   $("autonomy-title").textContent = t("Claude stopped playing");
   const why = state.reason || state.status;
   $("autonomy-goal").textContent = `${t("Goal #{goal}: {text}.", { goal: state.goal, text: state.goal_text })} ${why.charAt(0).toUpperCase()}${why.slice(1)}. ${state.summary}.${more}`;

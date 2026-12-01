@@ -39,6 +39,10 @@ _HIGH_RISK_NEIGHBOURS = 3
 CTA_LIKELY = 0.0  # from this score an ally is counted on (the AI joins above zero)
 CTA_POSSIBLE = -20.0  # below this it is unlikely to come
 CTA_BLOCKED = -1000.0
+STABILITY_HIT = -50.0  # the wiki: -50 a point of stability the call would cost (D-116)
+LOW_MANPOWER = 0.25  # below this share of its maximum manpower an ally is short of men
+WEAK_SIDE = 0.5  # the caller's side under half the enemy's regiments: poor odds
+STRONG_SIDE = 2.0  # over twice: good odds
 # A distant war, fitted to the game's window (D-109): Brandenburg, 126 map pixels from
 # France's nearest province, -21; the Mamluks, 325 pixels, -244; Spain and the
 # Palatinate, bordering it, nothing.
@@ -588,6 +592,7 @@ class CallToArms:
 
     score: float
     factors: list[tuple[str, float]]
+    notes: list[str] = field(default_factory=list)  # weighed by the AI, not scored (D-116)
 
     @property
     def likelihood(self) -> Likelihood:
@@ -599,7 +604,8 @@ class CallToArms:
     def describe(self, top: int = 3) -> str:
         """``+35: rivalry towards Polonia +40, ...`` with the largest factors."""
         parts = [f"{what} {points:+.0f}" for what, points in self.factors[:top]]
-        return f"{self.score:+.0f}" + (f": {', '.join(parts)}" if parts else "")
+        text = f"{self.score:+.0f}" + (f": {', '.join(parts)}" if parts else "")
+        return text + "".join(f"; {note}" for note in self.notes)
 
 
 def call_to_arms(
@@ -611,6 +617,7 @@ def call_to_arms(
     *,
     reputation: float | None = None,
     distance: float | None = None,
+    odds: tuple[int, int] | None = None,
 ) -> CallToArms:
     """Score ``ally``'s answer to ``caller``'s call to arms against ``enemy``.
 
@@ -618,8 +625,10 @@ def call_to_arms(
     D-109): the caller's diplomatic reputation (+5 a point), trust (on offense),
     attitudes towards the caller and the enemy, a defensive war, a truce or an alliance
     with the enemy or another war (-1000 each), war exhaustion (-5 a point), debt (-2.5
-    a month of income) and a distant war. Left out: a stability hit, the AI's view of
-    the odds.
+    a month of income) and a distant war; a stability hit, -50 a point (the wiki's
+    figure), when accepting breaks the ally's royal marriage with the enemy (D-116).
+    The game also weighs the odds and the ally's manpower, with no figure the files or
+    the wiki give: they are notes, not points.
 
     Args:
         campaign: The loaded save.
@@ -630,8 +639,10 @@ def call_to_arms(
         reputation: The caller's diplomatic reputation, when known (game files).
         distance: Map pixels between the ally's and the enemy's nearest provinces, when
             known (the map files).
+        odds: Regiments of the caller and its subjects against the enemy's, if known.
     """
     factors: list[tuple[str, float]] = []
+    notes: list[str] = []
     ally_country = campaign.country(ally) or {}
     if reputation:
         factors.append(
@@ -674,8 +685,42 @@ def call_to_arms(
     if debt and isinstance(income, int | float) and income > 0:
         months = debt / income  # -2.5 a month on offense too: Spain, 4 months, -10 (D-109)
         factors.append((f"debt ({months:.0f} months of income)", -2.5 * months))
+    if _married(campaign, ally, enemy):
+        factors.append(
+            (f"a royal marriage with {campaign.name(enemy)} broken (-1 stability)", STABILITY_HIT)
+        )
+    manpower = ally_country.get("manpower")
+    most = ally_country.get("max_manpower")
+    known = isinstance(manpower, int | float) and isinstance(most, int | float) and most > 0
+    if known and manpower / most < LOW_MANPOWER:
+        notes.append(f"its manpower is low ({manpower / most:.0%})")
+    if odds is not None and odds[1] > 0:
+        ratio = odds[0] / odds[1]
+        if ratio < WEAK_SIDE:
+            notes.append(f"the odds look poor: {odds[0]} regiments with subjects against {odds[1]}")
+        elif ratio > STRONG_SIDE:
+            notes.append(f"the odds look good: {odds[0]} regiments against {odds[1]}")
     factors.sort(key=lambda f: -abs(f[1]))
-    return CallToArms(round(sum(points for _, points in factors), 1), factors)
+    return CallToArms(round(sum(points for _, points in factors), 1), factors, notes)
+
+
+def _married(campaign: Campaign, one: str, other: str) -> bool:
+    """Whether two countries share a royal marriage."""
+    return any(
+        {link.get("first"), link.get("second")} == {one, other}
+        for link in campaign.active_links("royal_marriage")
+    )
+
+
+def side_regiments(campaign: Campaign, tag: str) -> int:
+    """Regiments of a country and of its subjects that always join its wars."""
+    country = campaign.country(tag) or {}
+    total = count_regiments(country)
+    for subject in as_list(country.get("subjects")):
+        kind = campaign.subject_type(tag, str(subject)) or "subject"
+        if _subject_likelihood(kind) == "certain":
+            total += count_regiments(campaign.country(str(subject)) or {})
+    return total
 
 
 def _ally(
@@ -696,6 +741,7 @@ def _ally(
         defensive,
         reputation=reputation(leader) if reputation else None,
         distance=distance(ally, enemy) if distance else None,
+        odds=(side_regiments(campaign, leader), side_regiments(campaign, enemy)),
     )
     return f"ally (call to arms {answer.describe()})", answer.likelihood
 

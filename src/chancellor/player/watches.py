@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from chancellor.context.campaign import Campaign, as_list, count_regiments
+from chancellor.save.parser import get_all
 
 COALITION_AE = 50.0
 WAR_ODDS_UNDEFENDED = 99.0  # war odds against a country with no regiments on its side
@@ -338,6 +339,63 @@ def _exists(campaign: Campaign, country: str, _: str) -> bool:
     return campaign.exists(country)
 
 
+def _allies_at_war(campaign: Campaign, country: str, _: str) -> float | None:
+    """Allies in a war the country is not in: one of them called it, or soon will."""
+    data = campaign.country(country)
+    if data is None:
+        return None
+    ours = {str(w.get("name")) for w in campaign.wars_of(country)}
+    count = 0
+    for ally in as_list(data.get("allies")):
+        wars = {str(w.get("name")) for w in campaign.wars_of(str(ally))}
+        if wars - ours:
+            count += 1
+    return float(count)
+
+
+def _person(campaign: Campaign, country: str, key: str) -> dict[str, Any] | None:
+    from chancellor.context.summarizer import _find_person
+
+    data = campaign.country(country) or {}
+    return _find_person(data, data.get(key))
+
+
+def _has_heir(campaign: Campaign, country: str, _: str) -> bool | None:
+    data = campaign.country(country)
+    if data is None:
+        return None
+    return isinstance(data.get("heir"), dict)
+
+
+def _ruler_age(campaign: Campaign, country: str, _: str) -> float | None:
+    from chancellor.context.summarizer import _years_between
+
+    ruler = _person(campaign, country, "monarch")
+    age = _years_between(ruler.get("birth_date"), campaign.date) if ruler else None
+    return float(age) if age is not None else None
+
+
+def _ruler_id(campaign: Campaign, country: str, _: str) -> float | None:
+    monarch = (campaign.country(country) or {}).get("monarch")
+    found = monarch.get("id") if isinstance(monarch, dict) else None
+    return float(found) if isinstance(found, int | float) else None
+
+
+def _loans(campaign: Campaign, country: str, _: str) -> float | None:
+    data = campaign.country(country)
+    if data is None:
+        return None
+    return float(sum(1 for loan in get_all(data, "loan") if isinstance(loan, dict)))
+
+
+def _rebel_provinces(campaign: Campaign, country: str, _: str) -> float | None:
+    data = campaign.country(country)
+    if data is None:
+        return None
+    owned = [p for p in as_list(data.get("owned_provinces")) if isinstance(p, int)]
+    return float(sum(1 for p in owned if (campaign.province(p) or {}).get("controller") == "REB"))
+
+
 def _year(campaign: Campaign, _: str, __: str) -> float | None:
     parts = campaign.date.split(".")
     try:
@@ -391,5 +449,26 @@ METRICS: dict[str, Metric] = {
     "truce": Metric("the country has a truce with `other`", "bool", True, _truce),
     "allied": Metric("the country is allied with `other`", "bool", True, _allied),
     "exists": Metric("the country exists (owns land)", "bool", False, _exists),
+    # D-117: an ally's war, the ruler and heir, debt and rebels.
+    "allies_at_war": Metric(
+        "allies in a war the country is not in (>= 1: an ally went to war)",
+        "number",
+        False,
+        _allies_at_war,
+    ),
+    "has_heir": Metric(
+        "the country has an heir (is false: the heir is gone)", "bool", False, _has_heir
+    ),
+    "ruler_age": Metric("the ruler's age in years", "number", False, _ruler_age),
+    "ruler_id": Metric(
+        "the ruler's id in the save: watch it with <= id - 1 or >= id + 1 to hear of a new ruler",
+        "number",
+        False,
+        _ruler_id,
+    ),
+    "loans": Metric("loans taken", "number", False, _loans),
+    "rebel_provinces": Metric(
+        "the country's provinces held by rebels", "number", False, _rebel_provinces
+    ),
     "year": Metric("the in-game year, with a fraction for the month", "number", False, _year),
 }

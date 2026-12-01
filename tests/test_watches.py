@@ -172,3 +172,24 @@ def test_a_fired_watch_is_announced_in_the_planning_tools(campaign, tmp_path: Pa
     hint = toolbox.run("get_country_briefing", {}).rstrip().splitlines()[-1]
     assert "WATCH FIRED #1 at 1520.7.1: 100 ducats (tell the player)." in hint
     assert "**FIRED** at 1520.7.1" in toolbox.run("get_player_context", {})
+
+
+def test_an_allys_war_the_ruler_the_heir_loans_and_rebels():
+    # D-117. Castile, Austria's ally, joins France's war; Austria has an heir, a ruler
+    # born in 1480, two loans and a province held by rebels.
+    austria = (
+        "HAB={ owned_provinces={ 1 6 } allies={ CAS } monarch={ id=7 type=48 } "
+        "heir={ id=8 type=48 } loan={ amount=50 } loan={ amount=20 } history={ 1500.1.1={ "
+        'monarch={ name="Max" id={ id=7 type=48 } birth_date=1480.3.1 } } }'
+    )
+    world = (
+        WORLD.replace("HAB={ owned_provinces={ 1 }", austria).replace(
+            'attackers={ "FRA" }', 'attackers={ "FRA" "CAS" }'
+        )
+        + 'provinces={ -1={ owner="HAB" } -6={ owner="HAB" controller="REB" } }\n'
+    )
+    campaign = Campaign({"player": "HAB", "date": "1520.7.1"}, parse(world), Localisation({}))
+    assert _value(campaign, "allies_at_war") == 1
+    assert _value(campaign, "has_heir") is True and _value(campaign, "has_heir", "CAS") is False
+    assert _value(campaign, "ruler_age") == 40 and _value(campaign, "ruler_id") == 7
+    assert _value(campaign, "loans") == 2 and _value(campaign, "rebel_provinces") == 1

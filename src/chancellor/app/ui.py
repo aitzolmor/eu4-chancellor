@@ -38,6 +38,7 @@ from chancellor.app.icon_window import FloatingIcon
 from chancellor.app.layout import Docker, DockError, enable_dpi_awareness
 from chancellor.app.mcp_server import CampaignProvider
 from chancellor.app.notify import notify
+from chancellor.app.panel_text import translate_fields
 from chancellor.app.state import (
     PANEL_LANGUAGES,
     load_icon_place,
@@ -156,7 +157,8 @@ class PanelApi:
             }
             for w in fired
         ]
-        return {"ok": True, "alerts": watches + [alert.to_dict() for alert in alerts]}
+        found = watches + [alert.to_dict() for alert in alerts]
+        return {"ok": True, "alerts": self._in_language(found, "text")}
 
     def _announce(self, fired: list[int]) -> None:
         """Make fired watches noticeable outside the page (D-042).
@@ -225,7 +227,7 @@ class PanelApi:
             toolbox = self._provider.toolbox()
             return {
                 "ok": True,
-                "trends": toolbox.trends(),
+                "trends": self._in_language(toolbox.trends(), "text"),
                 "compare": toolbox.compare_options(),
             }
         except (RuntimeError, OSError, KeyError, ValueError) as exc:
@@ -238,7 +240,11 @@ class PanelApi:
             ``{"ok": True, "wars": [...]}`` or ``{"ok": False, "error": "<message>"}``.
         """
         try:
-            return {"ok": True, "wars": self._provider.toolbox().war_room()}
+            wars = self._provider.toolbox().war_room()
+            return {
+                "ok": True,
+                "wars": self._in_language(wars, "advice", "why", "closest", "score_source"),
+            }
         except (RuntimeError, OSError, KeyError, ValueError) as exc:
             return {"ok": False, "error": str(exc) or exc.__class__.__name__}
 
@@ -249,7 +255,10 @@ class PanelApi:
             ``{"ok": True, "roadmap": {...} | None}`` or ``{"ok": False, "error": "..."}``.
         """
         try:
-            return {"ok": True, "roadmap": self._provider.toolbox().roadmap()}
+            return {
+                "ok": True,
+                "roadmap": self._in_language(self._provider.toolbox().roadmap(), "text"),
+            }
         except (RuntimeError, OSError, KeyError, ValueError) as exc:
             return {"ok": False, "error": str(exc) or exc.__class__.__name__}
 
@@ -273,7 +282,9 @@ class PanelApi:
             ``{"ok": False, "error": "<message>"}``.
         """
         try:
-            return {"ok": True, "plan": self._provider.toolbox().player_plan()}
+            plan = self._provider.toolbox().player_plan()
+            fields = ("label", "progress", "now", "events", "description")
+            return {"ok": True, "plan": self._in_language(plan, *fields)}
         except (RuntimeError, OSError, KeyError, ValueError) as exc:
             return {"ok": False, "error": str(exc) or exc.__class__.__name__}
 
@@ -387,6 +398,15 @@ class PanelApi:
         """
         chosen = load_panel_language() or GAME_LANGUAGES.get(self._language or "", "en")
         return {"ok": True, "language": chosen}
+
+    def _in_language(self, data: Any, *fields: str) -> Any:
+        """``data`` with the named text fields in the panel's language (D-113)."""
+        return translate_fields(data, fields, self.panel_language()["language"])
+
+    def _autonomy_detail(self, state: Autonomy | None) -> dict[str, Any] | None:
+        """The autonomous mode's state for the page, in the panel's language."""
+        fields = ("summary", "reason", "status", "mode", "text")
+        return self._in_language(_autonomy_detail(state), *fields)
 
     def set_panel_language(self, code: str) -> dict[str, Any]:
         """Choose the language of the panel's own words, and remember it.
@@ -580,7 +600,7 @@ class PanelApi:
             ``{"ok": True, "autonomy": {...} | None}``.
         """
         state = load_autonomy(self._autonomy_file) if self._autonomy_file else None
-        return {"ok": True, "autonomy": _autonomy_detail(state)}
+        return {"ok": True, "autonomy": self._autonomy_detail(state)}
 
     def autonomy_log(self) -> dict[str, Any]:
         """The whole diary of the autonomous run, for the Claude tab (D-110).
@@ -593,7 +613,8 @@ class PanelApi:
             {k: str(v) for k, v in entry.items() if k in DIARY_FIELDS}
             for entry in (state.diary if state else [])
         ]
-        return {"ok": True, "state": _autonomy_detail(state), "diary": diary}
+        diary = self._in_language(diary, "text")
+        return {"ok": True, "state": self._autonomy_detail(state), "diary": diary}
 
     def stop_autonomy(self) -> dict[str, Any]:
         """The player's *Stop*: Claude reads it before its next action and stops.
@@ -606,7 +627,7 @@ class PanelApi:
         state = request_stop(self._autonomy_file)
         if state is None:
             return {"ok": False, "error": "Claude is not playing on its own."}
-        return {"ok": True, "autonomy": _autonomy_detail(state)}
+        return {"ok": True, "autonomy": self._autonomy_detail(state)}
 
     def _watch_autonomy(self, path: Path, interval: float = CHART_CHECK_SECONDS) -> None:
         """Tell the page whenever the autonomous mode's state changes, until the app quits."""
@@ -617,7 +638,7 @@ class PanelApi:
             stamp = state.updated if state else None
             if stamp != last:
                 last = stamp
-                self._emit("autonomy-changed", _autonomy_detail(state))
+                self._emit("autonomy-changed", self._autonomy_detail(state))
             now = bool(state and state.running)
             if running and not now and state is not None and self._notify is not None:
                 why = state.reason or state.status

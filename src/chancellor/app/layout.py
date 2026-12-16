@@ -38,6 +38,7 @@ CLAUDE_EXE = "claude.exe"
 # Two screens: the panel takes 60% of the second one, Claude Desktop the rest (D-110: the
 # War tab needed the room; a third made it scroll).
 PANEL_WIDTH_SHARE = 0.60
+MIN_PANEL_WIDTH = 480  # the panel never narrows below this to make room for Claude Desktop
 # One screen: an overlay column of 40% of the width, the panel on top (60% of the
 # height, D-110) and Claude Desktop below. Claude Desktop will not go narrower than about 600
 # logical pixels, so the column widens to whatever it accepts (Docker measures it).
@@ -146,6 +147,26 @@ def overlay_layout(work: Rect, width: int, side: str) -> Layout:
         mode="overlay",
         panel=Rect(left, work.top, width, panel_height),
         chat=Rect(left, work.top + panel_height, width, work.height - panel_height),
+    )
+
+
+def fit_chat(plan: Layout, accepted: int) -> Layout:
+    """Two screens: give Claude Desktop the width it accepted, the panel the rest (D-121).
+
+    Claude Desktop will not shrink below about 600 pixels; on a 1366-pixel screen its
+    40% share is 546, and it ran 58 pixels off the right edge. Its right edge stays on
+    the screen's and the panel narrows instead.
+    """
+    if plan.mode != "two_screens" or accepted <= plan.chat.width:
+        return plan
+    left, right = plan.panel.left, plan.chat.right
+    width = min(accepted, right - left - MIN_PANEL_WIDTH)
+    if width <= plan.chat.width:
+        return plan
+    return Layout(
+        mode=plan.mode,
+        panel=Rect(left, plan.panel.top, right - width - left, plan.panel.height),
+        chat=Rect(right - width, plan.chat.top, width, plan.chat.height),
     )
 
 
@@ -281,15 +302,21 @@ class Docker:
 
         overlay = layout.mode == "overlay"
         self._api.place(chat, layout.chat, topmost=overlay)
-        if overlay:
-            # Claude Desktop has a minimum width; widen the column to what it accepted.
-            accepted = self._api.visible_rect(chat).width
-            if accepted > layout.chat.width:
+        # Claude Desktop has a minimum width: widen its share to what it accepted.
+        accepted = self._api.visible_rect(chat).width
+        if accepted > layout.chat.width:
+            if overlay:
                 home = game_monitor or monitors[0]
                 layout = overlay_layout(home.work, accepted, side)
-                self._api.place(chat, layout.chat, topmost=True)
+            else:
+                layout = fit_chat(layout, accepted)
+            self._api.place(chat, layout.chat, topmost=overlay)
         self._api.place(panel, layout.panel, topmost=overlay)
         return {"mode": layout.mode, "game_found": game is not None}
+
+    def chat_window(self) -> int | None:
+        """Claude Desktop's visible window, if it is open."""
+        return self._api.find_window(exe=CLAUDE_EXE)
 
     def put_away(self) -> None:
         """Close the overlay: Claude Desktop drops behind the game (the panel is hidden)."""
@@ -686,20 +713,26 @@ class _Win32:
         self.user32.SetWindowPos(hwnd, self.HWND_BOTTOM, 0, 0, 0, 0, flags)
 
     def restore(self, state: WindowState) -> None:
+        """Put a window back where it was before docking.
+
+        As in :meth:`place`, it first moves onto its old monitor and only then takes its
+        old size: in one call a change of scaling rescales it on the way (D-121). A
+        last one-pixel resize makes it paint again: Claude Desktop stayed blank after
+        the panel closed, until something resized it.
+        """
         if not self.user32.IsWindow(state.hwnd):
             return
         rect = state.rect
         if self.user32.IsZoomed(state.hwnd):
             self.user32.ShowWindow(state.hwnd, self.SW_RESTORE)
+        flags = self.SWP_NOZORDER | self.SWP_NOACTIVATE
         self.user32.SetWindowPos(
-            state.hwnd,
-            None,
-            rect.left,
-            rect.top,
-            rect.width,
-            rect.height,
-            self.SWP_NOZORDER | self.SWP_NOACTIVATE,
+            state.hwnd, None, rect.left, rect.top, 0, 0, flags | self.SWP_NOSIZE
         )
+        for extra in (1, 0):
+            self.user32.SetWindowPos(
+                state.hwnd, None, rect.left, rect.top, rect.width + extra, rect.height, flags
+            )
         if state.maximized:
             self.user32.ShowWindow(state.hwnd, self.SW_MAXIMIZE)
 

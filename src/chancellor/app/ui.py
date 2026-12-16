@@ -110,6 +110,7 @@ class PanelApi:
         self._side = "right"  # the overlay side the player chose (set_overlay_side)
         self._redock = False  # docked when the second screen dropped: dock again on return
         self._quitting = False
+        self._undocked_by_hand = False
         self._stop_icon = threading.Event()
         self._chat: ApiChat | None = None  # the paid API chat, when settings allow it
         self._announced: set[int] = set()  # fired watches already flashed (D-042)
@@ -199,22 +200,65 @@ class PanelApi:
             return {}
         return {w["id"]: str(w["description"]) for w in fired}
 
-    def _auto_dock(self, attempts: int = 45, interval: float = 2.0) -> bool:
-        """Dock on the second screen at start, once Claude Desktop is open (D-106).
+    def _auto_dock(self, interval: float = 2.0, rounds: int | None = None) -> bool:
+        """Dock whenever Claude Desktop's window appears, while the app runs (D-106, D-121).
 
-        Claude Desktop may start after the panel, so it tries every ``interval`` seconds
-        for a while; the page hears of it to show the undock button.
+        Claude Desktop may start long after the panel, and closing it with its X only
+        hides it; each time its window shows up again it is docked, which also makes it
+        paint (it stayed blank until docked). After the player undocks by hand it stops.
+
+        Args:
+            interval: Seconds between looks.
+            rounds: Looks before giving up (for tests); ``None`` runs until the app quits.
+
+        Returns:
+            Whether it docked at least once.
         """
-        for _ in range(attempts):
-            if self._quitting or self._mode != "two_screens":
-                return False
-            result = self.dock()
-            if result.get("ok"):
-                self._emit("layout-changed", {"docked": True})
-                return True
-            if self._stop_icon.wait(interval):
-                return False
-        return False
+        docked_to: int | None = None
+        done = False
+        count = 0
+        while not self._quitting and not self._undocked_by_hand:
+            if self._mode == "two_screens":
+                try:
+                    chat = self._get_docker().chat_window()
+                except (DockError, OSError):
+                    chat = None
+                if chat is None:
+                    docked_to = None
+                elif chat != docked_to and self.dock().get("ok"):
+                    docked_to, done = chat, True
+                    self._emit("layout-changed", {"docked": True})
+            count += 1
+            if (rounds is not None and count >= rounds) or self._stop_icon.wait(interval):
+                break
+        return done
+
+    def war_candidates(self) -> dict[str, Any]:
+        """Countries to offer in the War tab's simulation (D-122).
+
+        Returns:
+            ``{"ok": True, "countries": [{"tag", "name", "why"}]}`` or an error.
+        """
+        try:
+            countries = self._provider.toolbox().war_candidates()
+        except Exception as exc:  # noqa: BLE001 - the page shows any failure
+            return {"ok": False, "error": str(exc)}
+        return {"ok": True, "countries": countries}
+
+    def war_simulation(self, target: str) -> dict[str, Any]:
+        """Both sides of a war on ``target`` as they would line up (D-122).
+
+        Args:
+            target: A tag or a country's name, in any of the game's spellings.
+
+        Returns:
+            ``{"ok": True, "war": {...}}`` or ``{"ok": False, "error": "<message>"}``.
+        """
+        try:
+            war = self._provider.toolbox().war_simulation(target)
+        except Exception as exc:  # noqa: BLE001 - unknown country, no save...
+            return {"ok": False, "error": str(exc)}
+        return {"ok": True, "war": war}
 
     def trends(self) -> dict[str, Any]:
         """The journal's numbers over the campaign, for the Charts tab (D-045).
@@ -328,6 +372,7 @@ class PanelApi:
         """Put the docked windows back where they were."""
         if self._docker is not None:
             self._docker.undock()
+        self._undocked_by_hand = True  # the automatic docking stops (D-121)
         return {"ok": True}
 
     def toggle_overlay(self) -> dict[str, Any]:

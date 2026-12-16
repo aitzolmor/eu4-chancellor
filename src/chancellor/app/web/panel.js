@@ -162,11 +162,9 @@ function renderMeta(status) {
 function render(status) {
   setText("country", `${status.name} (${status.tag})`);
   renderMeta(status);
-  // The War tab only while at war (D-091); back to the campaign when the war ends.
-  const atWar = Boolean(status.wars && status.wars.length);
-  $("tab-war").hidden = !atWar;
-  if (!atWar && currentTab === "war") showTab("campaign");
-  if (atWar && currentTab === "war") loadWarRoom();
+  // The War tab is always there: the war room while at war (D-091), and a war simulated
+  // before declaring it (D-122).
+  if (currentTab === "war") loadWarRoom();
   if (currentTab === "roadmap") loadRoadmap();
 
   show("ready");
@@ -449,6 +447,8 @@ function sideComparison(totals) {
 // One table of every country at war, sortable by any column (D-110).
 const COUNTRY_COLUMNS = [
   { key: "name", label: "Country", text: true, value: (f) => f.name },
+  // Only in a simulated war (D-122): how likely each country is to come.
+  { key: "likelihood", label: "Joins", value: (f) => (f.likelihood ? LIKELIHOODS.indexOf(f.likelihood) : undefined), format: (v) => t(LIKELIHOOD_TEXT[LIKELIHOODS[v]]), ascending: true, optional: true },
   { key: "infantry", label: "Inf", value: (f) => f.infantry },
   { key: "cavalry", label: "Cav", value: (f) => f.cavalry },
   { key: "artillery", label: "Art", value: (f) => f.artillery },
@@ -470,7 +470,8 @@ function countriesTable(war, redraw) {
     ...war.ours.map((f) => ({ ...f, side: "ours" })),
     ...war.theirs.map((f) => ({ ...f, side: "theirs" })),
   ];
-  const column = COUNTRY_COLUMNS.find((c) => c.key === warSort.key) || COUNTRY_COLUMNS[0];
+  const columns = COUNTRY_COLUMNS.filter((c) => !c.optional || rows.some((r) => c.value(r) !== undefined));
+  const column = columns.find((c) => c.key === warSort.key) || columns.find((c) => c.key === "force");
   rows.sort((a, b) => {
     const x = column.value(a);
     const y = column.value(b);
@@ -482,12 +483,12 @@ function countriesTable(war, redraw) {
   const wrap = el("div", "countries");
   const table = el("table", "war-table sortable");
   const head = el("tr");
-  for (const c of COUNTRY_COLUMNS) {
+  for (const c of columns) {
     const mark = c.key === warSort.key ? (warSort.descending ? " ▼" : " ▲") : "";
     const th = el("th", c.key === warSort.key ? "sorted" : "", t(c.label) + mark);
     th.title = t("Sort by this column");
     th.addEventListener("click", () => {
-      warSort.descending = warSort.key === c.key ? !warSort.descending : !c.text;
+      warSort.descending = warSort.key === c.key ? !warSort.descending : !(c.text || c.ascending);
       warSort.key = c.key;
       redraw();
     });
@@ -497,7 +498,8 @@ function countriesTable(war, redraw) {
   const shown = warSort.all ? rows : rows.slice(0, COUNTRIES_SHOWN);
   for (const f of shown) {
     const tr = el("tr", f.side);
-    for (const c of COUNTRY_COLUMNS) {
+    if (f.roles) tr.title = f.roles.join("; ");
+    for (const c of columns) {
       const v = c.value(f);
       const text = v === undefined || v === null ? "–" : c.format ? c.format(v) : c.text ? v : number.format(v);
       tr.append(el("td", "", text));
@@ -594,7 +596,107 @@ async function loadWarRoom() {
   } catch (error) {
     setText("war-loading", t("War room unavailable: {error}", { error }));
   }
+  loadWarCandidates();
 }
+
+// --- A war before declaring it (D-122) ---------------------------------------------------
+const LIKELIHOODS = ["certain", "likely", "possible", "unlikely"];
+const LIKELIHOOD_TEXT = { certain: "Certain", likely: "Likely", possible: "Possible", unlikely: "Unlikely" };
+const REASON_TEXT = { rival: "your rival", "rivals you": "rivals you", neighbour: "neighbour" };
+let lastSimulation = null;
+
+async function loadWarCandidates() {
+  try {
+    const result = await window.pywebview.api.war_candidates();
+    if (!result.ok) return;
+    const list = $("sim-list");
+    const chips = $("sim-chips");
+    list.replaceChildren();
+    chips.replaceChildren();
+    for (const c of result.countries) {
+      const option = el("option");
+      option.value = c.name;
+      option.label = c.why.map((w) => t(REASON_TEXT[w] || w)).join(", ");
+      list.append(option);
+    }
+    for (const c of result.countries.slice(0, 8)) {
+      const chip = el("button", "chip", c.name);
+      chip.type = "button";
+      chip.title = c.why.map((w) => t(REASON_TEXT[w] || w)).join(", ");
+      chip.addEventListener("click", () => {
+        $("sim-country").value = c.name;
+        simulateWar(c.tag);
+      });
+      chips.append(chip);
+    }
+  } catch (error) {
+    // the chips are a convenience; the box still takes any name
+  }
+}
+
+async function simulateWar(target) {
+  if (!target) return;
+  const body = $("sim-body");
+  body.replaceChildren(el("p", "quiet", t("Working out who would fight…")));
+  try {
+    const result = await window.pywebview.api.war_simulation(target);
+    if (!result.ok) {
+      body.replaceChildren(el("p", "quiet", t("Could not simulate it: {error}", { error: result.error })));
+      return;
+    }
+    lastSimulation = result.war;
+    body.replaceChildren(renderSimulation(result.war));
+  } catch (error) {
+    body.replaceChildren(el("p", "quiet", t("Could not simulate it: {error}", { error })));
+  }
+}
+
+function renderSimulation(war) {
+  const box = el("div", "sim-result");
+  const draw = () => box.replaceWith(renderSimulation(war));  // re-sort in place
+  box.append(el("h3", "", t("You against {name}", { name: war.name })));
+  const warnings = el("ul", "sim-warnings");
+  if (war.truce) {
+    const ends = war.truce.ends || "?";
+    warnings.append(el("li", "danger", t("Truce until about {date}: declaring now breaks it.", { date: ends })));
+  }
+  if (war.allies_against.length) {
+    warnings.append(el("li", "danger", t("Allies of yours bound to defend them: {names}.", { names: war.allies_against.join(", ") })));
+  }
+  if (war.coalition) {
+    const text = t("Coalition risk: {level}. They hold {ae} aggressive expansion against you; {count} countries in the world are at 50 or more.", {
+      level: t({ low: "low", medium: "medium", high: "high" }[war.coalition.level] || war.coalition.level),
+      ae: war.coalition.target_ae,
+      count: war.coalition.at_threshold,
+    });
+    warnings.append(el("li", war.coalition.level === "low" ? "" : "danger", text));
+  }
+  if (war.neutral.length) {
+    warnings.append(el("li", "", t("Tied to both sides, likely to stay out: {names}.", { names: war.neutral.join(", ") })));
+  }
+  if (warnings.childElementCount) box.append(warnings);
+  const grid = el("div", "war-grid");
+  const left = el("div", "war-column");
+  const right = el("div", "war-column");
+  left.append(el("h3", "", t("Expected: who is certain or likely to come")));
+  left.append(sideComparison(war.totals));
+  const worst = war.worst.theirs;
+  left.append(el("p", "quiet", t("Worst case, if every possible defender comes: {regiments} regiments, force {force}.", {
+    regiments: number.format(worst.regiments),
+    force: number.format(Math.round(worst.force)),
+  })));
+  right.append(el("h3", "", t("Countries")));
+  right.append(countriesTable(war, draw));
+  grid.append(left, right);
+  box.append(grid);
+  box.append(el("p", "quiet", t("Allies answer a call to arms by the game's own factors: trust, attitudes, other wars, truces, debt and distance. Hover a country to see them.")));
+  return box;
+}
+
+$("sim-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  simulateWar($("sim-country").value.trim());
+});
 
 // --- The roadmap (D-094) ---------------------------------------------------------------
 const STEP_LABEL = { done: "Done", current: "Now", next: "Later" };

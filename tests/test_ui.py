@@ -449,16 +449,28 @@ def test_a_watch_already_fired_at_start_is_not_notified():
     assert shown == []
 
 
-def test_the_panel_docks_by_itself_once_claude_desktop_is_there(monkeypatch):
+def test_the_panel_docks_claude_desktop_each_time_its_window_appears(monkeypatch):
+    # Claude Desktop opened late, then closed with its X (hidden) and opened again: each
+    # time its window shows up it is docked, which also makes it paint (D-121).
+    windows = iter([None, 7, 7, None, 7, 7])
     api = PanelApi(_Provider())
-    answers = iter([{"ok": False, "error": "Open Claude Desktop first"}, {"ok": True}])
-    monkeypatch.setattr(api, "dock", lambda: next(answers))
+    api._docker = type("D", (), {"chat_window": lambda self: next(windows)})()
+    docks = []
+    monkeypatch.setattr(api, "dock", lambda: docks.append(1) or {"ok": True})
     events = []
     monkeypatch.setattr(api, "_emit", lambda name, detail: events.append(name))
-    assert api._auto_dock(attempts=3, interval=0) is True
-    assert events == ["layout-changed"]
-    api._mode = "overlay"  # one screen: no docking at start
-    assert api._auto_dock(attempts=3, interval=0) is False
+    assert api._auto_dock(interval=0, rounds=6) is True
+    assert len(docks) == 2 and events == ["layout-changed"] * 2
+    api._mode = "overlay"  # one screen: no docking
+    assert api._auto_dock(interval=0, rounds=3) is False
+
+
+def test_undocking_by_hand_stops_the_automatic_docking(monkeypatch):
+    api = PanelApi(_Provider())
+    api._docker = type("D", (), {"undock": lambda self: None, "chat_window": lambda self: 7})()
+    monkeypatch.setattr(api, "dock", lambda: {"ok": True})
+    api.undock()
+    assert api._auto_dock(interval=0, rounds=3) is False
 
 
 def test_the_page_follows_a_dock_at_start():

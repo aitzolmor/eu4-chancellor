@@ -49,7 +49,7 @@ moved or resized: EU4 draws at its own resolution and ignores outside resizing (
 
 **Two screens** (preferred when available): EU4 keeps its whole screen; the Chancellor
 panel and Claude Desktop are docked side by side on the other one (panel 60%,
-Claude Desktop 40%, D-110; it docks by itself at start, D-106). *Dock beside the game* (in the panel's menu) arranges them;
+Claude Desktop 40%, D-110; Claude Desktop keeps its minimum width, about 600 pixels, and the panel takes the rest, D-121; it docks by itself whenever Claude Desktop's window appears, D-106 and D-121, until the player undocks by hand). *Dock beside the game* (in the panel's menu) arranges them;
 *Undock* puts them back.
 
 The app follows a screen appearing or dropping while it runs (D-027): when the second
@@ -139,13 +139,12 @@ should be done by, a progress bar and its measures; late steps marked; before th
 one, a «Draw up a roadmap» button that sends Claude Desktop the request and waits for
 the tab to fill in, D-110), **Claude** (while the autonomous mode runs and after a run,
 D-110: its whole diary, newest first, each decision with the reason Claude gave apart,
-events and their choices, its notes, checks and the roadmap's steps), **War** (only
-while at war, D-091, laid out for the wide panel without scrolling, D-110: the score on
+events and their choices, its notes, checks and the roadmap's steps), **War** (always there: the war room while at war, D-091, laid out for the wide panel without scrolling, D-110: the score on
 a bar from -100 to +100, a box saying to ask for peace and what the score covers;
 in two columns, your side against theirs as split bars (regiments by kind, men, ships,
 discipline, morale, and the force, regiments × strength), one table of every country at
 war sortable by any column (forces and quality; the first 14, or all), then what to do
-and the sieges in order with the closest army), **Charts** (D-045: the campaign's numbers
+and the sieges in order with the closest army; below, at peace or at war, *Simulate a war*, D-122: pick a rival or neighbour, or type any country, to see both sides as they would line up today, with each country's chance of joining as a sortable column, the expected totals as split bars, the enemy's worst case, and warnings for a truce, allies bound to the other side and the coalition risk), **Charts** (D-045: the campaign's numbers
 over time, from the journal, and, below, development, regiments and income against the
 rivals, or up to three countries picked with *Compare with*, D-048 and D-049; hovering a
 chart snaps to the nearest save and its tooltip lists the main events that save first

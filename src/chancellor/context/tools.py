@@ -100,6 +100,7 @@ from chancellor.context.trade import render_trade, trade_line, trade_report
 from chancellor.context.war_check import check_war, render_war_check
 from chancellor.context.war_plan import WarPlan, render_war_plan, war_plan
 from chancellor.context.war_room import war_room
+from chancellor.context.war_simulation import war_candidates, war_simulation
 from chancellor.context.wars import render_wars, war_reports
 from chancellor.context.world import render_world, world_overview
 from chancellor.game.ae_rules import AeRules
@@ -1259,6 +1260,23 @@ class Toolbox:
             )
             rooms.append(war_room(self.campaign, plan, self._unit_kinds, qualities))
         return rooms
+
+    def war_simulation(self, target: str) -> dict[str, Any]:
+        """The panel's war simulation (D-122): both sides of a war on ``target``."""
+        report = check_war(
+            self.campaign, self._tag(target), self.campaign.player, **self._call_to_arms_inputs()
+        )
+        tags = [p.tag for p in (*report.attackers, *report.defenders)]
+        qualities = (
+            {t: q for t in tags if (q := self.military_quality(t)) is not None}
+            if self.game_dir is not None
+            else None
+        )
+        return war_simulation(self.campaign, report, self._unit_kinds, qualities)
+
+    def war_candidates(self) -> list[dict[str, Any]]:
+        """Rivals and neighbours to offer in the war simulation (D-122)."""
+        return war_candidates(self.campaign)
 
     def _get_armies(self, args: dict[str, Any]) -> str:
         tag = self._tag(args.get("country"))

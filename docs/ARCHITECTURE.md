@@ -95,6 +95,7 @@ flowchart LR
 | `context.military` | Military quality per country: discipline, morale, tactics, siege ability, damage, unit power and the best general, summed from ideas, policies, advisors, modifiers, army tradition, professionalism and technology; one strength factor per regiment (D-092) | 6 |
 | `game.military_rules` | What raises an army's quality, from `technologies/mil.txt`, `ideas`, `policies`, `advisortypes` and `static_modifiers` (cached; D-092) | 6 |
 | `context.war_room` | The panel's War tab: each side's forces (regiments by category, men, ships by kind), the score, the peace the score covers, the plan's advice and the sieges with the closest army (D-091) | 6 |
+| `context.war_simulation` | The War tab's simulated war: the war check's participants on both sides with their forces, quality and chance of joining, expected and worst-case totals, truce and coalition warnings; and the rivals and neighbours to offer (D-122) | 6 |
 | `context.casus_belli` | Casus belli read from the save when the probe mod is not running: each type's conditions checked with `FROM` the target (D-101) | 6 |
 | `game.cb_types` | Casus belli types and their conditions from `common/cb_types` (cached; D-101) | 6 |
 | `context.ideas` | Which idea group to take: the groups' modifiers by theme, weighed by what the save shows (war, AE, overextension, debt, subjects, religious unity) (D-103) | 6 |

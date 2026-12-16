@@ -3052,3 +3052,58 @@ to war" needed two watches. `create_watch` takes `match`: `all` (the default, as
 before) or `any` (`and`/`or` are forgiven). It is stored with the watch, older watches
 read back as `all`, and `get_player_context` lists an `any` watch's conditions after
 "Any of:".
+
+## D-120 — Opinion: the modifiers the save does not store
+
+**Date:** 2026-12-12 · **Status:** Accepted (fixes the briefings' opinions)
+
+The user asked Claude whether to declare a war, and Claude said some allies thought
+little of Austria; in the game they were well disposed. The save's `cached_sum` only adds
+the dated modifiers in a relation's `opinion` list (events, improved relations, the
+universal empire, AE). The "fixed state" modifiers of
+`common/opinion_modifiers/00_opinion_modifiers.txt` are worked out by the game and never
+written: in the user's 1648 save the Palatinate's opinion of Austria read -20, with an
+alliance (+50) and the same religion (+25) missing. `Campaign.opinion` now adds alliance
++50, royal marriage +25, same religion +25, a guarantee by the other country +10, trade
+power transferred either way +20, fighting a war together +25 or against each other -20
+(`Campaign.fixed_opinion`, values from the 1.37 file). Dynasty, differing religions,
+cores and claims, rivalry and subjects are not counted, so the figure is "about".
+
+The calls to arms never used the opinion (they score trust and attitudes, D-095), so
+their verdicts are unchanged; the "already in another war" verdict (-1000, D-109) could
+not be reproduced on this save, where no ally is at war, and is left to check in game.
+
+## D-121 — Docking: Claude Desktop's minimum width, a repaint and docking it when it appears
+
+**Date:** 2026-12-12 · **Status:** Accepted (refines D-022, D-106 and D-110)
+
+Three faults the user met on two screens. Claude Desktop will not shrink below about
+600 pixels; on their 1366-pixel second screen its 40% share is 546, so it ran 58 pixels
+off the right edge. As the overlay already did, docking now reads the width it accepted
+and, on two screens, keeps its right edge on the screen's and narrows the panel
+(`fit_chat`, never below 480 pixels).
+
+Claude Desktop also stayed blank when it opened after the panel, and again after the
+panel closed, until docking resized it or the process was killed (closing it with its X
+only hides it). Undocking moved and sized it in one call, often onto a screen with
+another scaling; it now moves first and sizes after, as docking does, and ends with a
+one-pixel resize that makes it paint. The panel also docks Claude Desktop whenever its
+window appears (it gave up after 90 seconds before), which docks it again after it is
+hidden and reopened; undocking by hand stops this. The blank window is an inference from
+the code (a resize fixed it every time), still to confirm on the user's screens.
+
+## D-122 — A war simulated before declaring it
+
+**Date:** 2026-12-12 · **Status:** Accepted (extends D-091)
+
+The user found the War tab worth reading but only there at war, when the choice is made.
+The tab is now always shown; below the war room, *Simulate a war* takes a country (chips
+for rivals, those rivalling the player and neighbours, or any name or tag) and shows
+both sides as the war check lines them up, the player's allies and subjects and the
+target's included, each with its forces, quality and chance of joining (a sortable
+*Joins* column; hovering a row gives its role and the call to arms' factors). The split
+bars compare what each side is expected to bring (certain and likely), with the enemy's
+worst case under them, as the war check's balance does, and the warnings come first: a
+truce to break, allies of the player bound to the other side, the coalition risk.
+`context.war_simulation` turns the war check into plain values with the war room's own
+`forces` and totals, so both read the same.

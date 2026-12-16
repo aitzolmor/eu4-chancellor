@@ -524,6 +524,21 @@ war, mercenaries after scrolling their list). Ideas from watching it play:
   Built (D-110): it cannot be unseen (Claude Desktop takes no message from other
   programs; only the paid API could answer unseen), so the button pastes and sends it.
 
+### Findings from the user's own play (2026-12-12)
+
+- [x] Allies' opinions read too low: the save leaves out alliance, religion and other
+  fixed modifiers (D-120)
+- [ ] Allies said to stay out because "already in another war" while the game said they
+  would come: not reproduced on the 1648 save; check the next case against the game's
+  call-to-arms window
+- [x] Docked on two screens, Claude Desktop ran off the right edge (its minimum width,
+  D-121)
+- [x] Claude Desktop blank after opening it with the panel running, and after the panel
+  closed (D-121: restored in two steps with a repaint, docked whenever it appears)
+- [ ] Check the blank window fix on the user's screens
+- [x] The War tab before a war: a simulated war against any country, both sides with
+  their allies (D-122)
+
 ### Idea: a war room and a roadmap tab for the panel (2026-11-27, the user's)
 
 The panel as it is goes unopened while playing: most of it repeats the game. Two views

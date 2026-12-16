@@ -15,6 +15,11 @@ Read [CLAUDE.md](../CLAUDE.md) first for the conventions, then this file. For de
 
 Phase 4: getting the Chancellor in front of the player while they play.
 
+- **2026-12-12, the user's own play:** allies' opinions read too low (fixed, D-120);
+  Claude Desktop off the edge and blank around docking (fixed in code, D-121; the blank
+  window still to confirm on the user's screens); a war simulated before declaring it in
+  the War tab (D-122). An ally said to stay out for "another war" is still to reproduce.
+
 - **2026-11-13, tools:** the first play-test through the MCP tools found ten issues;
   all are fixed (#15–#22): armies at sea counted, HRE section with the next imperial
   reform, aggressive expansion, overextension and monarch power, truces (estimated end,

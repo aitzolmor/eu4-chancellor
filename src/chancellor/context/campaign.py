@@ -27,6 +27,18 @@ _OWNER = re.compile(r'\bowner="?([A-Z0-9]{3})"?')
 _CONTROLLER = re.compile(r'\bcontroller="?([A-Z0-9]{3})"?')
 _NAME = re.compile(r'\bname="([^"]*)"')  # a province's own name comes first in its block
 _AE_MODIFIER = '"aggressive_expansion"'
+# Opinion modifiers the game works out from the state of the world and never writes into a
+# relation's ``opinion`` list, so ``cached_sum`` leaves them out (D-120). Values from
+# ``common/opinion_modifiers/00_opinion_modifiers.txt`` (1.37, "fixed state").
+FIXED_OPINION = {
+    "alliance": 50.0,
+    "royal_marriage": 25.0,
+    "same_religion": 25.0,
+    "guaranteed": 10.0,
+    "trade_power": 20.0,  # transfers_trade_power and getting_trade_power
+    "in_war_together": 25.0,
+    "at_war": -20.0,
+}
 
 
 @dataclass(frozen=True)
@@ -323,10 +335,55 @@ class Campaign:
         return sorted(found, key=lambda t: _date_key(t.estimated_end or "9999.1.1"))
 
     def opinion(self, holder: str, of: str) -> float | None:
-        """``holder``'s total opinion of ``of`` (the save's ``cached_sum``), if known."""
+        """``holder``'s opinion of ``of`` as the game shows it, about (D-120).
+
+        The save's ``cached_sum`` only adds the dated modifiers (events, improved
+        relations, aggressive expansion); :meth:`fixed_opinion` adds the ones the game
+        works out on the fly, such as an alliance. ``None`` when the two have no relation.
+        """
         relation = ((self.country(holder) or {}).get("active_relations") or {}).get(of)
-        value = relation.get("cached_sum") if isinstance(relation, dict) else None
-        return float(value) if isinstance(value, int | float) else None
+        if not isinstance(relation, dict):
+            return None
+        stored = relation.get("cached_sum")
+        stored = float(stored) if isinstance(stored, int | float) else 0.0
+        return stored + sum(points for _, points in self.fixed_opinion(holder, of))
+
+    def fixed_opinion(self, holder: str, of: str) -> list[tuple[str, float]]:
+        """Opinion modifiers of ``holder`` towards ``of`` that the save does not store.
+
+        Alliance, royal marriage, same religion, a guarantee by ``of``, trade power
+        transferred either way, fighting a war together or against each other (values
+        in :data:`FIXED_OPINION`). Not counted: dynasty, differing religions, cores and
+        claims, rivalry, subjects and diplomatic reputation.
+        """
+        found: list[str] = []
+        pair = {holder, of}
+
+        def linked(kind: str) -> bool:
+            return any(
+                {link.get("first"), link.get("second")} == pair for link in self.active_links(kind)
+            )
+
+        if linked("alliance"):
+            found.append("alliance")
+        if linked("royal_marriage"):
+            found.append("royal_marriage")
+        mine, theirs = self.country(holder) or {}, self.country(of) or {}
+        if mine.get("religion") and mine.get("religion") == theirs.get("religion"):
+            found.append("same_religion")
+        if of in self.guarantors_of(holder):
+            found.append("guaranteed")
+        if linked("transfer_trade_power"):
+            found.append("trade_power")
+        for war in self.wars_of(holder):
+            attackers, defenders = as_list(war.get("attackers")), as_list(war.get("defenders"))
+            if pair <= set(attackers) or pair <= set(defenders):
+                found.append("in_war_together")
+                break
+            if of in attackers or of in defenders:
+                found.append("at_war")
+                break
+        return [(name, FIXED_OPINION[name]) for name in found]
 
     def trust(self, holder: str, of: str) -> float | None:
         """``holder``'s trust in ``of`` (``trust_value``); absent at the default of 50."""

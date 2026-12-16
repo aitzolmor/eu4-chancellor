@@ -154,7 +154,7 @@ mission target (e.g. Venice) stays visible.
 
 ## D-015 — Chat agent: terminal first, manual streaming loop, Opus 5.5
 
-**Date:** 2026-11-13 · **Status:** Accepted; model, effort and limits superseded by D-028
+**Date:** 2026-11-13 · **Status:** Accepted; model, effort and limits superseded by D-028; the API chat removed by D-129
 
 - **Terminal first.** `chancellor chat` ships the whole agent (tools, loop, save
   following) before any window code. The desktop window (D-005, D-006) will reuse
@@ -253,7 +253,7 @@ variables.
 
 ## D-020 — Hybrid chat: Claude Desktop by default, the API only on the player's request
 
-**Date:** 2026-11-13 · **Status:** Accepted
+**Date:** 2026-11-13 · **Status:** Accepted; the API chat removed by D-129
 
 The vision placed an API-driven chat inside the Chancellor's window. Since D-016 the same
 tools also work in Claude Desktop through MCP, covered by the player's subscription,
@@ -425,7 +425,7 @@ before the game sees it, so a player who uses that combination in game can pick 
 
 ## D-028 — The API chat runs on a budget: Sonnet 5.5, priced responses, hard caps
 
-**Date:** 2026-11-14 · **Status:** Accepted (supersedes the model and effort of D-015)
+**Date:** 2026-11-14 · **Status:** Accepted (supersedes the model and effort of D-015); the API chat removed by D-129
 
 The player's API balance is 5 EUR and will not be topped up. As built for D-015, one
 unlucky question could have spent all of it: 64,000 output tokens per request and up to
@@ -3248,3 +3248,17 @@ game files: what each mode allows, refuses or asks. A drill can name more action
 (`also`). A second job builds the executables on Windows and runs `chancellor.exe` on the
 same save: a module PyInstaller misses, or a page left out, now fails before a release.
 Python 3.13 joins 3.11 and 3.12.
+
+## D-129 — No API chat: the chat is Claude Desktop
+
+**Date:** 2026-12-16 · **Status:** Accepted (supersedes D-015, D-020 and D-028)
+
+The player decided to remove the chat that billed the Anthropic API: they play through
+Claude Desktop, which has the same tools at no extra cost (D-016), and the outside review
+had found errors in it that nobody would meet. Out go `chancellor chat`, the panel's API
+mode with its tab and badge, `llm.client`, `llm.cost`, `app.chat`, `app.api_chat`,
+`app.budget`, the settings they read and the `anthropic` dependency.
+
+`llm.local` stays: `eval --model` and `drill --model` measure a local model with it, at no
+cost (D-062). `ANTHROPIC_API_KEY` and the `CHANCELLOR_*` settings of the chat are ignored
+where they are still written, and so is the total spent in `state.json`.

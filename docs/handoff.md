@@ -5,7 +5,7 @@ to what is true now: history goes in [DECISIONS](DECISIONS.md) and
 [ROADMAP](ROADMAP.md).
 
 Read [CLAUDE.md](../CLAUDE.md) first for the conventions, then this file. For depth:
-[ROADMAP](ROADMAP.md) (task list), [DECISIONS](DECISIONS.md) (why, D-001 to D-128),
+[ROADMAP](ROADMAP.md) (task list), [DECISIONS](DECISIONS.md) (why, D-001 to D-129),
 [SAVE_FORMAT](SAVE_FORMAT.md) (verified save facts), [ARCHITECTURE](ARCHITECTURE.md)
 (every module).
 
@@ -16,36 +16,33 @@ The player talks to **Claude Desktop**, which reads the campaign through the MCP
 alerts, charts, the War tab and the roadmap. Claude can also **act in the game** with
 computer use, one action at a time (`prepare_action`, `verify_action`) or on its own
 towards a goal (the autonomous mode). The **probe mod** adds monthly figures, the war
-score and casus belli. The user plays Austria (1648 in the newest save), in Spanish, on
-easy, non-ironman.
+score and casus belli. The user plays Austria, now Austria-Hungary (`AUH`,
+1699 in the newest save), in Spanish, on easy, non-ironman.
 
 ## Where the work is
 
 A **consolidation** after an outside review of the repository, whose findings were
 checked one by one (ROADMAP, *Consolidation after an outside review*). Done: war figures
 (D-123), the autonomous mode's *Stop* and limits (D-124), the player's files (D-125), the
-smaller errors (D-126), the tools split by area (D-127), CI (D-128). No new features
-until the rest is done.
+smaller errors (D-126), the tools split by area (D-127), CI (D-128), the API
+chat removed (D-129). No new features until the rest is done.
 
 ## Next
 
-1. **Remove the API chat**: the user's decision of 2026-12-16; what goes with it is in
-   ROADMAP. Do not fix its errors.
-2. **Checks only the user can make, in the game:**
+1. **Checks only the user can make, in the game:**
    - *Stop* and Ctrl+Shift+X during a real run, first in a campaign that does not matter;
    - Claude Desktop no longer blank: open the panel then Claude, close the panel, close
      Claude and open it again (D-121);
    - an ally said to stay out for "another war" that the game says would come: note the
      ally and the date (not reproduced on the 1648 save);
-   - what a province costs on the peace screen at the next war: Austria should pay 20%
-     less (D-126).
-3. The review's points not checked yet, and the packaged folder on a computer without
+   - what a province costs on the peace screen at the next war: Austria-Hungary should
+     pay 20% less (D-126).
+2. The review's points not checked yet, and the packaged folder on a computer without
    Python (ROADMAP).
 
 ## Rules the user has set
 
-- The paid API only when they switch it on; their balance is 5 EUR and will not be topped
-  up (D-028). Never make a live call without asking.
+- No paid API: the app does not use one (D-129).
 - The user is no expert in the game: have them check numbers against its tooltips, not
   strategy.
 - Reading the game's memory is ruled out, and so is getting round the wiki's block.
@@ -87,8 +84,6 @@ until the rest is done.
   `exists()` (regex) instead.
 - A "C-speed" brace scanner was measured and was not faster, so it was dropped. Opening
   the save is now ~2.3 s.
-- The `anthropic` SDK takes **~10 s to import** on this machine, so it is imported lazily
-  and only `chat` pays for it.
 
 ### Tooling on this machine
 
@@ -196,8 +191,8 @@ until the rest is done.
 
 ### Secrets
 
-The API key lives only in the git-ignored `.env`. Never print it, and never put it in
-`mcp-config` output or in commits.
+The app needs none. An old `.env` may still hold an `ANTHROPIC_API_KEY`, which nothing
+reads: never print it or commit it.
 
 **Tip:** a Claude Code session on this machine has the `eu4-chancellor` MCP tools too
 (`mcp__eu4-chancellor__*`), so play-tests can be run from here at no API cost. They read

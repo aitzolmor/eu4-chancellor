@@ -338,16 +338,6 @@ def build_parser() -> argparse.ArgumentParser:
     wiki_search.add_argument("query", nargs="+", help="English game terms.")
     wiki_search.add_argument("--max", type=int, default=4, help="Results to show (default 4).")
 
-    chat = sub.add_parser(
-        "chat",
-        help="Chat with the Chancellor about your campaign (needs an Anthropic API key).",
-        description=(
-            "Ask questions in plain language; Claude looks up your save and the game files "
-            "with the same queries as the other commands. Reloads automatically when you save."
-        ),
-    )
-    chat.add_argument("--save", type=Path, help="Save file to use (default: the current one).")
-    chat.add_argument("--language", help="Name language (default: game setting).")
     return parser
 
 
@@ -555,17 +545,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             kept = f" (previous file kept as {backup.name})" if backup else ""
             print(f"Added the Chancellor to {path}{kept}.", file=sys.stderr)
             return 0
-        if args.command == "chat":
-            settings = load_settings()
-
-            def load(current: Settings) -> tuple[Campaign, Path]:
-                campaign, path = _load_campaign(args, current)
-                args.save = None  # after the first load, always follow the newest save
-                return campaign, path
-
-            from chancellor.app.chat import run_chat  # deferred: the SDK is slow to import
-
-            return run_chat(settings, load)
         if args.command == "probe":
             settings = load_settings()
             if settings.save_dir is None:

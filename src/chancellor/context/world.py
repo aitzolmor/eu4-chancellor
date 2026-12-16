@@ -2,7 +2,7 @@
 
 Gives the assistant the big picture that every long-term plan depends on: who is strong,
 who is allied with whom, and where the fighting is. The result is structured
-(:class:`WorldOverview`) so the chat agent can use it as a tool;
+(:class:`WorldOverview`) so a model can use it as a tool;
 :func:`render_world` turns it into Markdown for the CLI.
 """
 

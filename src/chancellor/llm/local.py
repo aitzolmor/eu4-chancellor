@@ -3,7 +3,7 @@
 Used to measure how other models do with the same tools (D-062): LM Studio, Ollama and
 most local servers speak this API (``/v1/chat/completions`` with ``tools``). This is a
 plain loop with no streaming, caching or pricing: for evaluating a model on the
-evaluation set, not for the panel's chat, which stays on the Anthropic API (D-028).
+evaluation set, not a chat.
 
 Small models have small contexts, so a tool result longer than ``max_tool_chars`` is cut,
 with a note saying so; the evaluation reports when that happened.

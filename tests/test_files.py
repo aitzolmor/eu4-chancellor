@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from chancellor.app.state import add_api_spent, load_api_spent, save_overlay_side
+from chancellor.app.state import load_overlay_side, save_overlay_side, save_panel_language
 from chancellor.context.act import Action, ActionStore
 from chancellor.files import load_json, locked, set_aside_files, state_dir, write_text
 from chancellor.player.context import (
@@ -145,16 +145,16 @@ def test_a_file_the_system_refuses_is_not_taken_for_an_empty_one(tmp_path: Path,
     assert path.read_bytes() == before and not set_aside_files(path)
 
 
-def test_prepared_actions_and_the_api_total_survive_damage(tmp_path: Path):
+def test_prepared_actions_and_the_app_state_survive_damage(tmp_path: Path):
     store = ActionStore(tmp_path / "actions.json")
     for _ in range(2):
         store.add(Action(0, "raise_stability", None, "Raise stability", "HAB", "1500.1.1", {}))
     store.path.write_text('[{"id": 1, "new": 2}]', encoding="utf-8")  # another version's
     assert [a.id for a in store.all()] == [1]
-    add_api_spent(1.25)
     save_overlay_side("left")
+    save_panel_language("es")
     (state_dir() / "state.json").write_text("{", encoding="utf-8")
-    assert load_api_spent() == 1.25
+    assert load_overlay_side() == "left"
 
 
 def test_a_missing_file_is_empty_and_creates_nothing(tmp_path: Path):

@@ -18,7 +18,6 @@ def _settings(tmp_path: Path) -> Settings:
     return Settings(
         save_dir=tmp_path / "save games",
         game_dir=tmp_path / "game",
-        api_key=None,
         language="spanish",
     )
 

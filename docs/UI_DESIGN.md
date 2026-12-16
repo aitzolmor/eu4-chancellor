@@ -2,7 +2,7 @@
 
 Design of the Chancellor's desktop window (Phase 4, `app.ui`). It records what the window
 does, how it is laid out and how it fits the existing backend. Decisions behind it:
-D-006 (docked layout), D-020 (hybrid chat, API only on the player's request) and D-021
+D-006 (docked layout), D-129 (the chat is Claude Desktop) and D-021
 (shell and frontend).
 
 ## Goals
@@ -11,33 +11,19 @@ D-006 (docked layout), D-020 (hybrid chat, API only on the player's request) and
    assistant share the screen without alt-tabbing.
 2. **Campaign awareness at a glance**: which save the assistant reads, and what needs
    attention (truces ending, coalitions, overextension, an imperial reform ready).
-3. **No spending without consent**: the chat costs nothing by default. The paid API chat
-   is a mode the player turns on, never something the app picks.
+3. **No spending**: the chat is Claude Desktop, covered by the player's subscription. The
+   app calls no paid API.
 4. **Room to grow**: charts and save history (Phase 5) and computer use (Phase 6) fit
    into the same window later.
 
 Non-goals for the first version: drawing over the game's DirectX surface, embedding the
 game window, a custom chat UI that replaces Claude Desktop.
 
-## Hybrid chat (D-020)
+## The chat (D-129)
 
-| Chat mode | Where the chat runs | Cost | Default |
-| --- | --- | --- | --- |
-| **Claude Desktop** | Claude Desktop, docked beside the game, using the Chancellor's tools through MCP | Covered by the Claude subscription | Yes |
-| **API** | A chat tab inside the Chancellor's window, driven by `ChancellorAgent` | Billed per question | Off; only the player turns it on |
-
-Rules for the API mode:
-
-- It is switched on only by an explicit action of the player: the chat-mode switch in the
-  header. Nothing switches it on automatically, and there is no fallback to the API when
-  Claude Desktop is missing or busy.
-- Turning it on asks for confirmation once per session, saying it is billed per question
-  and showing the model and effort in use.
-- While it is on, the header shows a badge with what has been spent of the budget
-  (D-028), and each answer shows what it cost.
-- Without `ANTHROPIC_API_KEY` the switch is disabled, with a tooltip saying why.
-- The choice is remembered only for the session; every launch starts in Claude Desktop
-  mode.
+The chat runs in Claude Desktop, docked beside the game, with the Chancellor's tools
+through MCP. The panel has none of its own: an API mode billed per question (D-020, D-028)
+was built, hardly used, and removed on 2026-12-16.
 
 ## Screen layout
 
@@ -100,7 +86,7 @@ From top to bottom:
 1. **Header**: country name and tag, in-game date, save file name, "read 2 min ago",
    a refresh button and a **"…" menu** with what is used now and then (D-027): *Dock*
    / *Undock* on two screens; *Back to the game* and the overlay side on one; the
-   hotkey; later the chat-mode switch and, in API mode, the billed badge. Under the
+   hotkey and the panel's language. Under the
    header, a status line shows results and errors only while there is something to
    say.
 2. **Alerts**: short, ranked lines from data the tools already produce, each linking to
@@ -150,8 +136,7 @@ and the sieges in order with the closest army; below, at peace or at war, *Simul
 over time, from the journal, and, below, development, regiments and income against the
 rivals, or up to three countries picked with *Compare with*, D-048 and D-049; hovering a
 chart snaps to the nearest save and its tooltip lists the main events that save first
-saw, whose small marks sit on the time axis, D-112) and
-**Chat** (only while the API mode is on).
+saw, whose small marks sit on the time axis, D-112).
 
 ## Architecture
 
@@ -160,12 +145,11 @@ pywebview window ──(js_api calls)──► chancellor.app.ui.Api ──► c
       ▲                                     │                    (same Toolbox as MCP)
       └──────(evaluate_js events)───────────┤
                                             ├──► watcher thread: new save → reload → push
-                                            ├──► app.layout: find, move and size windows
-                                            └──► llm.client.ChancellorAgent (API mode only)
+                                            └──► app.layout: find, move and size windows
 ```
 
 - `app.ui`: creates the window and a small `Api` object whose methods the page calls
-  (`status()`, `alerts()`, `dock()`, `set_chat_mode()`, ...). Results are JSON built from
+  (`status()`, `alerts()`, `dock()`, ...). Results are JSON built from
   the existing dataclasses; Markdown renderers stay for the CLI and the tools.
 - `watcher`: polls the save folder (as `CampaignProvider` does for MCP), reloads on a new
   save and pushes a `save-changed` event to the page.
@@ -223,9 +207,8 @@ way to the panel (D-113); names stay as the game wrote them.
    screens: a question is copied and Claude Desktop comes forward, and the hotkey works
    with EU4 (running as administrator) in front. The overlay toggle through the hotkey
    reuses the floating icon's code path; it was not tried separately on one screen.
-6. API chat tab behind the chat-mode switch, on a budget (D-028). **Done**
-   (`chancellor.app.api_chat`, `llm.cost`, `app.budget`); the page was checked with a
-   stubbed bridge.
+6. API chat tab behind the chat-mode switch, on a budget (D-028). Built, then removed
+   (D-129).
 7. Charts and history (Phase 5). **Charts done** (D-045, `charts.js`): six small
    line charts from the campaign journal, checked in the browser with 21 real
    saves. PDX Tools was evaluated (D-067): linked from the menu (*Open in PDX

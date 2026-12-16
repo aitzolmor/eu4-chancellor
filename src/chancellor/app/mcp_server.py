@@ -1,7 +1,7 @@
 """MCP server: the Chancellor's tools inside Claude Desktop (``chancellor mcp``).
 
 The Model Context Protocol lets Claude Desktop start a local program and call its tools.
-This server exposes the same queries as the CLI and the API chat (D-009, D-016), so a
+This server exposes the same queries as the CLI (D-009, D-016), so a
 player with a Claude subscription can use them in Claude Desktop with no API key and no
 per-question billing.
 

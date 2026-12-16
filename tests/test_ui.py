@@ -41,10 +41,6 @@ def test_status_reports_errors_to_the_page():
     assert result == {"ok": False, "error": "EU4_SAVE_DIR is not set"}
 
 
-def test_chat_mode_is_claude_desktop_until_the_player_switches():
-    assert PanelApi(_Provider()).chat_mode()["mode"] == "claude_desktop"
-
-
 def test_page_and_script_agree_on_element_ids():
     html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
     script = (WEB_DIR / "panel.js").read_text(encoding="utf-8")

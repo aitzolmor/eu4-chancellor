@@ -10,7 +10,6 @@ const FR = {
   // index.html
   "Chancellor": "Chancelier",
   "Reading your save…": "Lecture de votre sauvegarde…",
-  "The API chat is on: each question is billed": "Le chat API est activé : chaque question est facturée",
   "Read the save again": "Relire la sauvegarde",
   "More options": "Plus d'options",
   "Dock beside the game": "Ancrer à côté du jeu",
@@ -22,9 +21,6 @@ const FR = {
   "Open the panel on the": "Ouvrir le panneau à",
   "◀ Left": "◀ Gauche",
   "Right ▶": "Droite ▶",
-  "Chat in": "Discuter dans",
-  "Turn on": "Activer",
-  "Cancel": "Annuler",
   "Language": "Langue",
   "The chat runs in Claude Desktop and reads the same save.":
     "Le chat tourne dans Claude Desktop et lit la même sauvegarde.",
@@ -35,7 +31,6 @@ const FR = {
   "Roadmap": "Feuille de route",
   "War": "Guerre",
   "Charts": "Graphiques",
-  "Chat": "Chat",
   "Try again": "Réessayer",
   "Needs attention": "À surveiller",
   "Checking…": "Vérification…",
@@ -46,11 +41,6 @@ const FR = {
   "Reading the roadmap…": "Lecture de la feuille de route…",
   "Reading the war…": "Lecture de la guerre…",
   "Reading the campaign journal…": "Lecture du journal de campagne…",
-  "Ask anything about your campaign. Each question is billed to your API key.":
-    "Posez n'importe quelle question sur votre campagne. Chaque question est facturée sur votre clé API.",
-  "Ask the Chancellor…": "Demandez au Chancelier…",
-  "Your question": "Votre question",
-  "Send": "Envoyer",
   // panel.js: campaign
   "Watch: {text}": "Surveillance : {text}",
   "Seen: remove this watch": "Vu : retirer cette surveillance",
@@ -79,8 +69,6 @@ const FR = {
   "Drop the selected save on pdx.tools.": "Déposez la sauvegarde sélectionnée sur pdx.tools.",
   "opens or closes this panel over the game.": "ouvre ou ferme ce panneau par-dessus le jeu.",
   "brings Claude Desktop forward.": "met Claude Desktop au premier plan.",
-  "API · {spent} of {budget} spent": "API · {spent} sur {budget} dépensés",
-  "API chat on: {model}, up to {cap} a question.": "Chat API activé : {model}, jusqu'à {cap} par question.",
   // panel.js: war room
   "Regiments": "Régiments",
   "Infantry": "Infanterie",
@@ -165,13 +153,6 @@ const FR = {
   "Roadmap unavailable: {error}": "Feuille de route indisponible : {error}",
   "{done} of {total} steps done · drawn up on {date}": "{done} étapes sur {total} faites · rédigée le {date}",
   "Charts unavailable: {error}": "Graphiques indisponibles : {error}",
-  // panel.js: API chat
-  "Each question is billed to your API key: {model}, effort {effort}, up to {cap} a question. {spent} of {budget} spent so far. It stays on until you switch back or close the app.":
-    "Chaque question est facturée sur votre clé API : {model}, effort {effort}, jusqu'à {cap} par question. {spent} sur {budget} dépensés jusqu'ici. Il reste activé jusqu'à ce que vous reveniez en arrière ou fermiez l'application.",
-  "API chat on: questions are billed.": "Chat API activé : les questions sont facturées.",
-  "Back to Claude Desktop.": "Retour à Claude Desktop.",
-  "Answering…": "Réponse en cours…",
-  "Thinking…": "Réflexion…",
   // panel.js: Claude
   "Start": "Début",
   "Decision": "Décision",
@@ -230,7 +211,6 @@ const ES = {
   // index.html
   "Chancellor": "Canciller",
   "Reading your save…": "Leyendo tu partida guardada…",
-  "The API chat is on: each question is billed": "El chat por API está activo: cada pregunta se cobra",
   "Read the save again": "Volver a leer la partida",
   "More options": "Más opciones",
   "Dock beside the game": "Acoplar junto al juego",
@@ -242,9 +222,6 @@ const ES = {
   "Open the panel on the": "Abrir el panel a la",
   "◀ Left": "◀ Izquierda",
   "Right ▶": "Derecha ▶",
-  "Chat in": "Chat en",
-  "Turn on": "Activar",
-  "Cancel": "Cancelar",
   "Language": "Idioma",
   "The chat runs in Claude Desktop and reads the same save.":
     "El chat funciona en Claude Desktop y lee la misma partida.",
@@ -255,7 +232,6 @@ const ES = {
   "Roadmap": "Hoja de ruta",
   "War": "Guerra",
   "Charts": "Gráficas",
-  "Chat": "Chat",
   "Try again": "Reintentar",
   "Needs attention": "Requiere atención",
   "Checking…": "Comprobando…",
@@ -266,11 +242,6 @@ const ES = {
   "Reading the roadmap…": "Leyendo la hoja de ruta…",
   "Reading the war…": "Leyendo la guerra…",
   "Reading the campaign journal…": "Leyendo el diario de campaña…",
-  "Ask anything about your campaign. Each question is billed to your API key.":
-    "Pregunta lo que quieras sobre tu campaña. Cada pregunta se cobra a tu clave de API.",
-  "Ask the Chancellor…": "Pregunta al Canciller…",
-  "Your question": "Tu pregunta",
-  "Send": "Enviar",
   // panel.js: campaign
   "Watch: {text}": "Vigilancia: {text}",
   "Seen: remove this watch": "Visto: quitar esta vigilancia",
@@ -299,8 +270,6 @@ const ES = {
   "Drop the selected save on pdx.tools.": "Suelta la partida seleccionada en pdx.tools.",
   "opens or closes this panel over the game.": "abre o cierra este panel sobre el juego.",
   "brings Claude Desktop forward.": "trae Claude Desktop al frente.",
-  "API · {spent} of {budget} spent": "API · {spent} de {budget} gastados",
-  "API chat on: {model}, up to {cap} a question.": "Chat por API activo: {model}, hasta {cap} por pregunta.",
   // panel.js: war room
   "Regiments": "Regimientos",
   "Infantry": "Infantería",
@@ -385,13 +354,6 @@ const ES = {
   "Roadmap unavailable: {error}": "Hoja de ruta no disponible: {error}",
   "{done} of {total} steps done · drawn up on {date}": "{done} de {total} pasos hechos · preparada el {date}",
   "Charts unavailable: {error}": "Gráficas no disponibles: {error}",
-  // panel.js: API chat
-  "Each question is billed to your API key: {model}, effort {effort}, up to {cap} a question. {spent} of {budget} spent so far. It stays on until you switch back or close the app.":
-    "Cada pregunta se cobra a tu clave de API: {model}, esfuerzo {effort}, hasta {cap} por pregunta. Llevas {spent} de {budget} gastados. Sigue activo hasta que vuelvas atrás o cierres la aplicación.",
-  "API chat on: questions are billed.": "Chat por API activo: las preguntas se cobran.",
-  "Back to Claude Desktop.": "De vuelta a Claude Desktop.",
-  "Answering…": "Respondiendo…",
-  "Thinking…": "Pensando…",
   // panel.js: Claude
   "Start": "Inicio",
   "Decision": "Decisión",

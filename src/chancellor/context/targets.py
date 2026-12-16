@@ -12,7 +12,7 @@ Crosses three things that are otherwise separate queries:
    owner gives the expected and worst-case strength of both sides. Subjects, allies,
    coalition members and countries already at war are flagged.
 
-The result (:class:`TargetReport`) is structured so the chat agent can use it as a tool;
+The result (:class:`TargetReport`) is structured so a model can use it as a tool;
 :func:`render_targets` turns it into Markdown for the CLI.
 """
 

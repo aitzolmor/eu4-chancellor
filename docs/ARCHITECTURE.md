@@ -29,8 +29,8 @@ flowchart LR
 
 The player talks to Claude Desktop, which calls the tools through the MCP server; the
 panel shows the same `Toolbox`'s results beside the game. Both run at once and share the
-player's files. The CLI and the paid API chat (`llm.client`, to be removed, ROADMAP) are
-two more front ends over the same tools.
+player's files. The CLI is one more
+front end over the same tools.
 
 ## Modules
 
@@ -70,15 +70,11 @@ two more front ends over the same tools.
 | `context.toolbox.definitions` | What the model is told about each tool, and the check of the arguments it sends (D-127) | 6 |
 | `context.toolbox.base` | What the areas share: the save, the game data read on first use, a country's modifiers, quality and casus belli (D-127) | 6 |
 | `context.toolbox.countries` / `wars` / `player` / `actions` / `autonomy` | The tools by area: countries and the world; wars and peace; goals, watches, roadmap and journal; `prepare_action` and `verify_action`; the autonomous mode (D-127) | 6 |
-| `llm.client` | `ChancellorAgent`: streaming tool-use loop on the Messages API (caching, thinking, fallbacks) | 4 |
-| `app.chat` | Terminal chat: follows the newest save, prints streamed answers and tool calls | 4 |
 | `app.mcp_server` | MCP server for Claude Desktop: the same tools over stdio, reloading the newest save | 4 |
 | `watcher` | `SaveWatcher`: polls the current save and reports it once it has finished writing; the panel reloads on it | 4 |
-| `app.ui` | pywebview panel beside the game: campaign status, alerts, chat-mode switch (D-020, D-021, [UI_DESIGN](UI_DESIGN.md)) | 4 |
+| `app.ui` | pywebview panel beside the game: campaign status, alerts, charts, the War tab (D-021, [UI_DESIGN](UI_DESIGN.md)) | 4 |
 | `app.layout` | Window arrangement: `plan_layout` (pure rules: dock on two screens, overlay column on one) and `Docker` (Win32 find, place, restore; per-monitor DPI aware) | 4 |
-| `app.state` | Small state kept between sessions (the icon's place, the overlay side, the API spending) as JSON next to the cache | 4 |
-| `app.budget` | The API budget: running total across sessions, the cap for the next question (D-028) | 4 |
-| `app.api_chat` | The panel's API chat: switched on by the player, answers on a worker thread, streamed to the page as events | 4 |
+| `app.state` | Small state kept between sessions (the icon's place, the overlay side) as JSON next to the cache | 4 |
 | `context.power` | Monarch power: costs of the next technologies with their parts, ideas, stability, generals; monthly gain; months to each technology; leaders and advisors (D-029) | 4 |
 | `wiki.wikitext` | Wiki pages to plain sections: headings, the game version each was checked for, no markup (D-032) | 4 |
 | `player.context` | The player's context per campaign: goals, wants and limits, decisions, notes; matched by campaign id or by country and date; a JSON file in the game's user folder (D-039) | 4 |
@@ -130,7 +126,6 @@ two more front ends over the same tools.
 | `context.coring` | What coring each uncored province costs (admin power and months), with its parts (D-033) | 4 |
 | `game.coring_rules` | Its rules: coring defines, war exhaustion, corruption, innovativeness, ideas, policies, reforms, privileges, golden bulls, imperial reforms, modifiers | 4 |
 | `game.power_rules` | The cost rules behind it, read from `defines.lua`, technologies, institutions, advisor types, idea groups, event and static modifiers | 4 |
-| `llm.cost` | Prices per model and the cost of a response from its usage, cache writes and reads included | 4 |
 | `app.hotkey` | System-wide shortcut: `parse_hotkey` (pure) and `GlobalHotkey` (`RegisterHotKey` on its own message-loop thread) | 4 |
 | `app.frozen` | Running from the packaged executables: which program starts the panel, the CLI or the MCP server, and the windowed entry point (D-108) | 6 |
 | `app.notify` | Windows notifications through PowerShell's toast API, for a fired watch or the autonomous mode stopping (D-106) | 6 |

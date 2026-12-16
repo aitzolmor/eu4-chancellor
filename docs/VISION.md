@@ -23,8 +23,8 @@ Players ask about the whole world, not just their own realm:
 - **The world state.** Great powers, alliance blocs and major wars shape every plan.
 
 So context is built from **queries** that can be pointed at any country or question. Each
-query returns structured data: the CLI renders it as Markdown today, and the chat agent
-calls the same functions as tools later, so the player never has to paste context by hand.
+query returns structured data: the CLI renders it as Markdown today, and Claude
+calls the same functions as tools, so the player never has to paste context by hand.
 
 ### Game knowledge for long-term planning
 
@@ -53,9 +53,8 @@ The game and the assistant should feel like a single application. Embedding a ch
 EU4 is not possible (mods cannot make network requests), so the approach is the reverse:
 the assistant becomes the workspace and arranges the game around it.
 
-The chat itself runs in Claude Desktop by default (covered by the Claude subscription);
-an API-driven chat inside the window is available only when the player switches it on
-(D-020). The design is in [UI_DESIGN.md](UI_DESIGN.md).
+The chat itself runs in Claude Desktop, covered by the Claude subscription (D-129). The
+design is in [UI_DESIGN.md](UI_DESIGN.md).
 
 Realistic options, in order of preference:
 

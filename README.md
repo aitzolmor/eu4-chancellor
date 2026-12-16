@@ -21,7 +21,7 @@ exactly the context it needs to answer your question — no copy-pasting require
 
 ```mermaid
 flowchart LR
-    A[".eu4 save"] --> B[loader] --> C[parser] --> D["summarizer / tools"] --> E[LLM] --> F[chat window]
+    A[".eu4 save"] --> B[loader] --> C[parser] --> D["summarizer / tools"] --> E[Claude Desktop]
 ```
 
 ## Roadmap at a glance
@@ -32,7 +32,7 @@ flowchart LR
 | 1 | CLI that copies a campaign summary to the clipboard | Working MVP |
 | 2 | Query tools: any country's briefing, war feasibility, world overview | Working |
 | 3 | Game knowledge: missions, decisions and events crossed with the campaign | Working |
-| 4 | Chat workspace docked beside the game, with an agent that uses the tools | Terminal chat working |
+| 4 | Chat workspace docked beside the game, with Claude using the tools | Working |
 | 5 | Charts and trends across your saves | Planned |
 | 6 | Experimental: Claude acts in-game through computer use | Idea |
 
@@ -140,31 +140,17 @@ subjects or allies (diplomacy, not war).
 | Francia (FRA) | our rival, rivals us, neighbour | 714 | 64 | 10 | -46 (Rivalidad) |
 ```
 
-Coming next: a desktop window docked beside the game for the chat (Phase 4), then charts of
-your campaign across saves (Phase 5).
-
 Game data (localisation, missions, decisions…) is parsed once and cached in your user
 cache folder. It is rebuilt automatically after a game patch; `chancellor clear-cache`
 removes it.
 
 ## Chat
 
-```bash
-chancellor chat
-```
-
 Ask in plain language, in any language: *"¿Me sale rentable atacar a Borgoña?"*, *"What
-should Austria aim for in the next 50 years?"*. The Chancellor (Claude Sonnet 5.5) decides
-which queries to run (country briefings, war checks, the world overview, missions,
-formable nations, expansion targets), reads the results, and answers with the numbers
-behind its advice. When you save the game, the next question uses the new save.
-
-It needs an Anthropic API key in `.env` (`ANTHROPIC_API_KEY`, see `.env.example`). Each
-question is billed by the API: a few tool lookups plus the answer usually cost a few cents.
-The app keeps a budget (D-028): every response is priced as it arrives, a question stops
-before it could cost more than its cap (default $0.50), and once the total budget
-(default $5) is spent the chat refuses new questions. `/usage` shows the tokens and money
-spent. The desktop panel has the same chat as a mode you switch on in its "…" menu.
+should Austria aim for in the next 50 years?"*. The chat is Claude Desktop, or a free local
+model in LM Studio: the Chancellor gives it tools (country briefings, war checks, the world
+overview, missions, formable nations, expansion targets) and it answers with the numbers
+behind its advice. Both are set up below; the app itself never calls a paid API.
 
 ## Add the game wiki (optional)
 
@@ -186,7 +172,7 @@ import again with fresh exports to update it.
 
 Tell the Chancellor what you want in a campaign ("I want to form Germany", "no
 colonies", "Gelre will be my vassal") and it records it; every new chat, in Claude
-Desktop or the panel, reads it first. See or correct what it recorded with:
+Desktop reads it first. See or correct what it recorded with:
 
 ```bash
 chancellor player-context
@@ -227,7 +213,7 @@ chancellor journal --backfill --ids 1c4db895,11e70c34   # reads the groups you p
 The game changes a campaign's id now and then, so you pick the groups that belong
 to the game you are playing (about 7 seconds a save).
 
-## Use it from Claude Desktop (no API key needed)
+## Use it from Claude Desktop (no API key)
 
 If you have a Claude subscription, Claude Desktop can use the Chancellor's tools directly
 through MCP. You chat in Claude Desktop as usual, and questions about your campaign are

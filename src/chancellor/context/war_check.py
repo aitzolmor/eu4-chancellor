@@ -5,7 +5,7 @@ allies, subjects, overlord, guarantors, the Holy Roman Emperor and any coalition
 the attacker, plus the attacker's own allies and subjects. Each participant gets a
 likelihood of joining, because EU4's AI can refuse calls to arms.
 
-The result is structured (:class:`WarCheck`) so the chat agent can use it as a tool;
+The result is structured (:class:`WarCheck`) so a model can use it as a tool;
 :func:`render_war_check` turns it into Markdown for the CLI.
 """
 

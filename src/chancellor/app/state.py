@@ -1,7 +1,7 @@
 """Small pieces of the desktop app's state kept between sessions.
 
-Where the floating icon was left, the side of the screen the overlay opens on, the
-panel's language and the running total spent on the API (:mod:`chancellor.app.budget`).
+Where the floating icon was left, the side of the screen the overlay opens on and
+the panel's language.
 
 Stored as JSON next to the game-data cache, not inside it, so ``chancellor
 clear-cache`` does not forget them. A missing file means "nothing saved", and an
@@ -65,23 +65,6 @@ def load_panel_language() -> str | None:
 def save_panel_language(code: str) -> None:
     """Remember the panel's language. Failing to write is not an error."""
     _write("panel_language", code)
-
-
-def load_api_spent() -> float:
-    """US dollars the app has spent on the API so far, across sessions."""
-    value = _read().get("api_spent_usd")
-    return float(value) if isinstance(value, int | float) and value >= 0 else 0.0
-
-
-def save_api_spent(amount: float) -> None:
-    """Record the running total spent on the API."""
-    _write("api_spent_usd", round(amount, 6))
-
-
-def add_api_spent(amount: float) -> None:
-    """Add to the total spent on the API, whichever program is spending (D-125)."""
-    with contextlib.suppress(OSError), locked(state_dir() / _FILE):
-        save_api_spent(load_api_spent() + amount)
 
 
 def _write(key: str, value: Any) -> None:

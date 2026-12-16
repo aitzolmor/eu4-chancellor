@@ -13,7 +13,7 @@ FIXTURE = Path(__file__).parent / "fixtures" / "mini_save.txt"
 @pytest.fixture(autouse=True)
 def isolated_env(monkeypatch, tmp_path: Path):
     """Keep the developer's real .env and environment out of CLI tests."""
-    for key in ("EU4_SAVE_DIR", "EU4_GAME_DIR", "EU4_LANGUAGE", "ANTHROPIC_API_KEY"):
+    for key in ("EU4_SAVE_DIR", "EU4_GAME_DIR", "EU4_LANGUAGE"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.chdir(tmp_path)
 
@@ -30,11 +30,6 @@ def test_version(capsys):
         main(["--version"])
     assert exc.value.code == 0
     assert __version__ in capsys.readouterr().out
-
-
-def test_chat_without_save_folder_fails_cleanly(capsys):
-    assert main(["chat"]) == 1
-    assert "EU4_SAVE_DIR" in capsys.readouterr().err
 
 
 def test_summary_without_configuration_fails(capsys):

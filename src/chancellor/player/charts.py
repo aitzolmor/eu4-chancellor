@@ -1,6 +1,6 @@
 """Pointing the player at a chart of the panel's Charts tab (D-068).
 
-The model answers in Claude Desktop (or the panel's API chat) while the charts live in
+The model answers in Claude Desktop while the charts live in
 the panel, another process. The ``show_chart`` tool writes a small request file next to
 the player's context; the panel watches it, opens its Charts tab and marks that chart.
 The tool also returns the chart's numbers, so the model cites what the player sees.

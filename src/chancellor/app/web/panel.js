@@ -3,7 +3,6 @@
 
 import { highlightChart, renderCharts } from "./charts.js";
 import { LANGUAGES, language, setLanguage, t, translatePage } from "./i18n.js";
-import { renderMarkdown } from "./markdown.js";
 
 const $ = (id) => document.getElementById(id);
 let readAt = null;
@@ -346,44 +345,11 @@ async function setUpHotkey() {
   hint.replaceChildren(keys, ` ${what}`);
 }
 
-// --- API chat (build order step 6, D-020, D-028) ---------------------------------------
-// Off by default and only for this session. Turning it on asks once per session; while it
-// is on, the header shows what has been spent of the budget.
-let chat = { mode: "claude_desktop" };
-let confirmedThisSession = false;
-let answer = null; // the assistant bubble being streamed: { text, body, tools, frame }
-
-const dollars = (value) => `$${Number(value ?? 0).toFixed(2)}`;
-// One question usually costs cents: show a tenth of a cent.
-const cents = (value) => `$${Number(value ?? 0).toFixed(3)}`;
-
-function showChatMode(state) {
-  chat = { ...chat, ...state };
-  const on = chat.mode === "api";
-  $("chat-desktop").setAttribute("aria-pressed", String(!on));
-  $("chat-api").setAttribute("aria-pressed", String(on));
-  $("chat-api").disabled = !on && !chat.api_available;
-  $("chat-api").title = chat.api_available ? "" : chat.reason ?? "";
-  $("api-badge").hidden = !on;
-  setText("api-badge", t("API · {spent} of {budget} spent", { spent: dollars(chat.spent), budget: dollars(chat.budget) }));
-  setText(
-    "chat-hint",
-    on
-      ? t("API chat on: {model}, up to {cap} a question.", { model: chat.model, cap: dollars(chat.question_cap) })
-      : t("The chat runs in Claude Desktop and reads the same save."),
-  );
-  $("tab-chat").hidden = !on;
-  if (!on && currentTab === "chat") showTab("campaign");
-  setBusy(Boolean(chat.busy));
-}
-
 let currentTab = "campaign";
 
-// Three tabs: Campaign (the default), Charts (D-045) and Chat (only in API mode).
 function showTab(name) {
-  if (name === "chat" && chat.mode !== "api") name = "campaign";
   currentTab = name;
-  for (const tab of ["campaign", "roadmap", "claude", "war", "charts", "chat"]) {
+  for (const tab of ["campaign", "roadmap", "claude", "war", "charts"]) {
     $(`tab-${tab}`).setAttribute("aria-selected", String(tab === name));
   }
   $("content").hidden = name !== "campaign";
@@ -391,8 +357,6 @@ function showTab(name) {
   $("roadmap").hidden = name !== "roadmap";
   $("claude").hidden = name !== "claude";
   $("charts").hidden = name !== "charts";
-  $("chat").hidden = name !== "chat";
-  if (name === "chat") $("chat-input").focus();
   if (name === "charts") loadCharts();
   if (name === "war") loadWarRoom();
   if (name === "roadmap") loadRoadmap();
@@ -850,154 +814,11 @@ window.addEventListener("resize", () => {
   resizeTimer = setTimeout(drawCharts, 150);
 });
 
-function askToTurnOn() {
-  const text = t(
-    "Each question is billed to your API key: {model}, effort {effort}, up to {cap} a question. " +
-      "{spent} of {budget} spent so far. It stays on until you switch back or close the app.",
-    {
-      model: chat.model,
-      effort: chat.effort,
-      cap: dollars(chat.question_cap),
-      spent: dollars(chat.spent),
-      budget: dollars(chat.budget),
-    },
-  );
-  setText("api-confirm-text", text);
-  $("api-confirm").hidden = false;
-  $("api-confirm-yes").focus();
-}
-
-async function setChatMode(mode) {
-  $("api-confirm").hidden = true;
-  const result = await window.pywebview.api.set_chat_mode(mode);
-  if (!result.ok) {
-    status(result.error, "error");
-    return;
-  }
-  showChatMode(result);
-  if (mode === "api") {
-    setMenu(false);
-    showTab("chat");
-    status(t("API chat on: questions are billed."));
-  } else {
-    status(t("Back to Claude Desktop."));
-  }
-}
-
-$("chat-desktop").addEventListener("click", () => setChatMode("claude_desktop"));
-$("chat-api").addEventListener("click", () => {
-  if (chat.mode === "api") return;
-  if (confirmedThisSession) setChatMode("api");
-  else askToTurnOn();
-});
-$("api-confirm-yes").addEventListener("click", () => {
-  confirmedThisSession = true;
-  setChatMode("api");
-});
-$("api-confirm-no").addEventListener("click", () => {
-  $("api-confirm").hidden = true;
-});
 $("tab-campaign").addEventListener("click", () => showTab("campaign"));
-$("tab-chat").addEventListener("click", () => showTab("chat"));
 $("tab-charts").addEventListener("click", () => showTab("charts"));
 $("tab-war").addEventListener("click", () => showTab("war"));
 $("tab-roadmap").addEventListener("click", () => showTab("roadmap"));
 $("tab-claude").addEventListener("click", () => showTab("claude"));
-
-function setBusy(busy) {
-  $("chat-send").disabled = busy;
-  $("chat-send").textContent = t(busy ? "Answering…" : "Send");
-}
-
-function bubble(role, text = "") {
-  $("chat-empty").hidden = true;
-  const item = document.createElement("article");
-  item.className = `bubble ${role}`;
-  const tools = document.createElement("p");
-  tools.className = "tools";
-  tools.hidden = true;
-  const body = document.createElement("div");
-  body.className = "body";
-  if (role === "user") body.textContent = text;
-  item.append(tools, body);
-  $("chat-log").append(item);
-  item.scrollIntoView({ block: "end" });
-  return { item, body, tools };
-}
-
-function renderAnswer() {
-  if (!answer) return;
-  answer.frame = null;
-  answer.body.innerHTML = renderMarkdown(answer.text);
-  answer.item.scrollIntoView({ block: "end" });
-}
-
-async function sendToApi(question) {
-  const text = question.trim();
-  if (!text) return;
-  bubble("user", text);
-  const pending = bubble("assistant");
-  pending.body.innerHTML = `<p class="quiet">${t("Thinking…")}</p>`;
-  answer = { ...pending, text: "", frame: null };
-  setBusy(true);
-  const result = await window.pywebview.api.ask_api(text);
-  if (!result.ok) {
-    answer.body.innerHTML = "";
-    answer.body.append(Object.assign(document.createElement("p"), { className: "error", textContent: result.error }));
-    answer = null;
-    setBusy(false);
-  }
-}
-
-window.addEventListener("chat-delta", (event) => {
-  if (!answer) return;
-  answer.text += event.detail.text;
-  if (!answer.frame) answer.frame = requestAnimationFrame(renderAnswer);
-});
-
-window.addEventListener("chat-tool", (event) => {
-  if (!answer) return;
-  answer.tools.hidden = false;
-  const chip = document.createElement("span");
-  chip.textContent = event.detail.name.replaceAll("_", " ");
-  answer.tools.append(chip);
-});
-
-window.addEventListener("chat-done", (event) => {
-  const { cost, note } = event.detail;
-  if (answer) {
-    renderAnswer();
-    if (note) answer.body.append(Object.assign(document.createElement("p"), { className: "note", textContent: note }));
-    answer.item.append(Object.assign(document.createElement("p"), { className: "cost", textContent: cents(cost) }));
-    answer = null;
-  }
-  showChatMode(event.detail);
-});
-
-window.addEventListener("chat-error", (event) => {
-  if (answer) {
-    renderAnswer();
-    answer.body.append(Object.assign(document.createElement("p"), { className: "error", textContent: event.detail.error }));
-    answer = null;
-  }
-  showChatMode(event.detail);
-});
-
-$("chat-form").addEventListener("submit", (event) => {
-  event.preventDefault();
-  if ($("chat-send").disabled) return;
-  const input = $("chat-input");
-  sendToApi(input.value);
-  input.value = "";
-});
-
-// Enter sends, Shift+Enter starts a new line.
-$("chat-input").addEventListener("keydown", (event) => {
-  if (event.key === "Enter" && !event.shiftKey) {
-    event.preventDefault();
-    $("chat-form").requestSubmit();
-  }
-});
 
 // Autonomous mode (D-070): the banner and the frame while it runs, and Stop; after it
 // stops, the run's report until the player closes it (D-075). The decisions themselves
@@ -1107,7 +928,6 @@ function showLanguage() {
 function redraw() {
   translatePage();
   showLanguage();
-  showChatMode({});
   setUpHotkey();
   if (lastAutonomy) showAutonomy(lastAutonomy);
   if (lastStatus) {
@@ -1141,7 +961,6 @@ async function start() {
   if (autonomy.ok) showAutonomy(autonomy.autonomy);
   await setUpLayout();
   setUpHotkey();
-  showChatMode(await window.pywebview.api.chat_mode());
   load();
 }
 

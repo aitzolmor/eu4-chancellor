@@ -14,9 +14,7 @@ Quick questions copy a ready-made prompt and bring Claude Desktop to the front, 
 system-wide shortcut (:mod:`chancellor.app.hotkey`) opens the overlay or Claude Desktop
 from inside the game. The app follows a second screen appearing or dropping while it
 runs (a Miracast link, for instance) and remembers where the icon was left
-(:mod:`chancellor.app.state`). By default the chat runs in Claude Desktop; the paid API
-chat (:mod:`chancellor.app.api_chat`) is a mode the player switches on for the session,
-within a budget (D-020, D-028).
+(:mod:`chancellor.app.state`). The chat runs in Claude Desktop (D-129).
 """
 
 from __future__ import annotations
@@ -32,7 +30,6 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from chancellor.app.api_chat import ApiChat
 from chancellor.app.hotkey import (
     DEFAULT_HOTKEY,
     DEFAULT_STOP_HOTKEY,
@@ -120,7 +117,6 @@ class PanelApi:
         self._quitting = False
         self._undocked_by_hand = False
         self._stop_icon = threading.Event()
-        self._chat: ApiChat | None = None  # the paid API chat, when settings allow it
         self._announced: set[int] = set()  # fired watches already flashed (D-042)
         self._autonomy_file: Path | None = None  # set by run_panel (D-070)
         self._notify: Callable[[str, str], Any] | None = None  # Windows notifications (D-106)
@@ -593,7 +589,7 @@ class PanelApi:
         """Send Claude Desktop one of the panel's requests (D-110): ``roadmap`` for now.
 
         The message appears in Claude Desktop as if the player typed it: Claude Desktop
-        takes no message from other programs, and only the paid API could answer unseen.
+        takes no message from other programs.
 
         Returns:
             ``{"ok": True}`` or ``{"ok": False, "error": "<message>"}``.
@@ -607,27 +603,6 @@ class PanelApi:
         except (DockError, OSError) as exc:
             return {"ok": False, "error": str(exc)}
         return {"ok": True}
-
-    def chat_mode(self) -> dict[str, Any]:
-        """The chat mode in use and the API budget, for the menu and the header badge.
-
-        Claude Desktop unless the player switched the API chat on this session (D-020).
-        """
-        if self._chat is None:
-            return {"mode": "claude_desktop", "api_available": False, "reason": "Not set up."}
-        return self._chat.state()
-
-    def set_chat_mode(self, mode: str) -> dict[str, Any]:
-        """Switch the chat between ``claude_desktop`` and ``api`` (the page confirms first)."""
-        if self._chat is None:
-            return {"ok": False, "error": "The API chat is not set up."}
-        return self._chat.set_mode(mode)
-
-    def ask_api(self, question: str) -> dict[str, Any]:
-        """Ask the paid API chat; the answer streams to the page as ``chat-*`` events."""
-        if self._chat is None:
-            return {"ok": False, "error": "The API chat is not set up."}
-        return self._chat.ask(question, self._emit)
 
     def open_pdx_tools(self) -> dict[str, Any]:
         """Open PDX Tools in the browser and show the latest save in Explorer (D-067).
@@ -794,7 +769,6 @@ def run_panel(settings: Settings, load: Callable[[Path], Campaign]) -> None:
     api._docker = docker
     api._mode = "overlay" if one_screen else "two_screens"
     api._side = load_overlay_side() or "right"
-    api._chat = ApiChat(settings, api._provider.toolbox)
     api._notify = notify if settings.notifications else None
     api._language = settings.language or (
         detect_language(settings.save_dir.parent) if settings.save_dir else None

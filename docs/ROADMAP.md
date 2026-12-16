@@ -464,9 +464,8 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
 - [ ] The panel while Claude Desktop uses the computer: it hides apps it was not
   granted; check whether granting the Chancellor panel keeps it on screen
 - [ ] Then a Castile run (Granada, Spain)
-- Deferred (2026-11-23, the user's call; revisit after the first live run): *Stop* on
-  the floating icon and the hotkey, and a coloured frame round the game's window. The
-  panel's banner and *Stop* stay the way to stop it
+- Deferred (2026-11-23, the user's call): *Stop* on the floating icon, and a coloured
+  frame round the game's window. The *Stop* shortcut was built in D-124
 
 ## Real-time data (prototype, D-044)
 
@@ -523,6 +522,27 @@ war, mercenaries after scrolling their list). Ideas from watching it play:
   otherwise like the early quick questions (the prompt pasted into Claude Desktop).
   Built (D-110): it cannot be unseen (Claude Desktop takes no message from other
   programs; only the paid API could answer unseen), so the button pastes and sends it.
+
+### Consolidation after an outside review (2026-12-16)
+
+No new features until these are done. Each claim was checked before being listed.
+
+- [x] War figures: the sign for a defender, separate peaces, several wars, a vassal's
+  overlord (D-123)
+- [x] The autonomous mode: a Stop that cannot be lost, its shortcut, no run started over,
+  stricter modes, unexpected losses reported (D-124)
+- [ ] Check in the game: Stop and its shortcut during a real run
+- [ ] The player's data: an unreadable context or journal file is read as empty and then
+  overwritten; set it aside, and lock the files the panel and the MCP server share
+- [ ] API chat: an answer cut off with a tool call pending, or a tool's unforeseen
+  exception, leaves the conversation broken until a restart
+- [ ] Smaller ones: `stability < 1` read as `>= 1` (the parser drops the operator),
+  "can buy it in N months" past the 999 cap, a byte order mark in `.env` and
+  `continue_game.json`, `eval --model` always exits 0
+- [ ] `PROVINCE_COST` was measured in one Austrian campaign: read
+  `province_warscore_cost`, or mark it as an estimate
+- [ ] Then: split `context/tools.py` by area, bring `handoff.md` and `ARCHITECTURE.md` up
+  to date, drills on trimmed saves and the executable's build in CI
 
 ### Findings from the user's own play (2026-12-12)
 

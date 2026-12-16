@@ -82,8 +82,9 @@ def save_steps(campaign: Campaign, name: str) -> list[str]:
     """Saving under a name, by keys where they exist (D-087)."""
     return [
         f"press Esc to open the menu and click {ui(campaign, 'save_game')}",
-        f"select the name box's text (Ctrl+A), type «{name}» and press Enter (or click "
-        f"{ui(campaign, 'save')})",
+        f"select the name box's text (Ctrl+A), type «{name}», check that the box shows "
+        "exactly that (the name already there is the player's own save, and Enter would "
+        f"overwrite it), and press Enter (or click {ui(campaign, 'save')})",
         "press Esc to close the menu (the game stays paused)",
     ]
 

@@ -125,7 +125,9 @@ player asks Claude Desktop directly.
 
 While Claude plays on its own (D-070), a banner above the alerts names the goal and the
 mode, with *Stop*, and the panel is framed in the autonomy colour. Its decisions are in
-the Claude tab only (D-112; the banner showed the latest entries before, D-075). When
+the Claude tab only (D-112; the banner showed the latest entries before, D-075). *Stop*
+also answers to Ctrl+Shift+X while Claude plays, and its button names the shortcut when
+Windows granted it (D-124). When
 the run ends the frame goes, and the same box, in quieter colours, becomes the run's
 report (why it stopped, actions prepared and seen done) until the player closes it.
 

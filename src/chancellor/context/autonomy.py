@@ -23,6 +23,8 @@ from pathlib import Path
 from typing import Any, Literal
 
 from chancellor.context.campaign import Campaign
+from chancellor.context.wars import war_score
+from chancellor.files import write_text
 from chancellor.save.parser import get_all
 
 AUTONOMY_FILE = "autonomy.json"
@@ -34,7 +36,16 @@ Verdict = Literal["allow", "refuse", "ask"]
 MODE_ALLOWS: dict[str, frozenset[str]] = {
     "prudent": frozenset(),
     "urgent": frozenset(
-        {"loan", "mercenaries", "stability_hit", "ae_edge", "even_war", "even_battle"}
+        {
+            "loan",
+            "mercenaries",
+            "stability_hit",
+            "ae_edge",
+            "even_war",
+            "even_battle",
+            "unrest",
+            "empty_treasury",
+        }
     ),
     "desperate": frozenset(
         {
@@ -46,6 +57,9 @@ MODE_ALLOWS: dict[str, frozenset[str]] = {
             "even_battle",
             "coalition",
             "deficit",
+            "unrest",
+            "empty_treasury",
+            "no_cb",
         }
     ),
 }
@@ -58,7 +72,15 @@ HARM_TEXT = {
     "even_battle": "marching on an enemy army at odds below 1.5 to 1",
     "coalition": "risking a coalition",
     "deficit": "running a deficit",
+    "unrest": "angering an estate (loyalty lost, rebels)",
+    "empty_treasury": "spending the reserve (under three months of expenses left)",
+    "no_cb": "a war without a casus belli",
 }
+# Loans a run may take before the player is asked again (D-124).
+MAX_LOANS = {"urgent": 3, "desperate": 5}
+RESERVE_MONTHS = 3  # months of expenses a prudent run keeps in the treasury
+# At peace these add to every month's expenses: a deficit when the balance is negative.
+RECURRING_COSTS = ("hire_advisor", "hire_mercenaries", "recruit_regiment")
 # Red lines: kinds (present or future) that ask the player whatever the mode.
 RED_LINE_KINDS = {
     "cede_provinces": "ceding provinces",
@@ -261,6 +283,7 @@ class Autonomy:
             this conversation (D-086).
         conversation_from: The game date this conversation took the run over.
         updated: When it last changed (nanoseconds), for the panel.
+        run: The run's id; the *Stop* file names it (D-124).
     """
 
     goal: int
@@ -278,6 +301,7 @@ class Autonomy:
     checks: int = 0
     conversation_from: str = ""
     updated: int = 0
+    run: str = ""
 
     @property
     def running(self) -> bool:
@@ -294,18 +318,40 @@ def load(path: Path) -> Autonomy | None:
     """The state, or ``None`` when there is none or it cannot be read."""
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
-        return Autonomy(**raw) if isinstance(raw, dict) else None
+        state = Autonomy(**raw) if isinstance(raw, dict) else None
     except (OSError, ValueError, TypeError):
         return None
+    if state is not None:
+        state.stop_requested = stop_pending(path, state)
+    return state
+
+
+def stop_path(path: Path) -> Path:
+    """The *Stop* file, beside the state (D-124)."""
+    return path.with_suffix(".stop")
+
+
+def stop_pending(path: Path, state: Autonomy) -> bool:
+    """Whether the player has pressed *Stop* in this run, read from disk now.
+
+    The request has a file of its own, which only :func:`request_stop` writes: a tool
+    that loaded the state before the press and saves it after cannot undo it.
+    """
+    if not state.running:
+        return False
+    if state.stop_requested:
+        return True
+    try:
+        return stop_path(path).read_text(encoding="utf-8") == state.run
+    except OSError:
+        return False
 
 
 def save(path: Path, state: Autonomy) -> Autonomy:
     """Write the state (atomically: the panel never reads half a file)."""
     state.updated = time.time_ns()
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(".tmp")
-    temporary.write_text(json.dumps(asdict(state), indent=1), encoding="utf-8")
-    temporary.replace(path)
+    write_text(path, json.dumps(asdict(state), indent=1))
     return state
 
 
@@ -331,16 +377,30 @@ def start(
     if years:
         year, rest = started_on.split(".", 1)
         until = f"{int(year) + years}.{rest}"
-    return Autonomy(goal, goal_text, mode, started_on, until, drill=drill)
+    run = str(time.time_ns())
+    return Autonomy(goal, goal_text, mode, started_on, until, drill=drill, run=run)
 
 
 def request_stop(path: Path) -> Autonomy | None:
-    """The player's *Stop*: marked now, applied at Claude's next status check."""
+    """The player's *Stop*: marked now, applied at Claude's next tool call (D-124)."""
     state = load(path)
     if state is None or not state.running:
         return state
+    write_text(stop_path(path), state.run)
     state.stop_requested = True
-    return save(path, state)
+    return state
+
+
+def keep_previous(path: Path) -> None:
+    """Set the last run's state aside (``autonomy_previous.json``) before a new one."""
+    if path.is_file():
+        previous = path.with_name(f"{path.stem}_previous.json")
+        write_text(previous, path.read_text(encoding="utf-8"))
+
+
+def loans_taken(state: Autonomy) -> int:
+    """Loans this run was allowed to take, from its diary."""
+    return sum(1 for e in state.diary if e.get("allowed") == "take_loan")
 
 
 def note(state: Autonomy, date: str, kind: str, text: str, **extra: str) -> Autonomy:
@@ -431,11 +491,8 @@ def check_stop(
     if "bankruptcy" in modifiers:
         return "ended", "the country went bankrupt"
     for war in wars:
-        score = war.quarterly_score
-        if score is None:
-            continue
-        ours = score if war.side == "attacker" else -score
-        if ours <= LOSING_SCORE:
+        ours, _source = war_score(campaign, war)
+        if ours is not None and ours <= LOSING_SCORE:
             return "ended", f"the war «{war.name}» is being lost (war score {ours:g})"
     setbacks = check_setbacks(campaign, state.mode, live)
     stops = [text for level, text in setbacks if level == "stop"]
@@ -536,7 +593,11 @@ def harms_of(kind: str, facts: dict[str, Any]) -> tuple[set[str], list[str]]:
             theirs, worst case) and ``coalition`` (``low``, ``medium``, ``high``); for
             ``make_peace``, ``terms`` and ``ae`` (the deal's AE harm, D-099); for
             ``move_army``, ``ours`` and ``enemy_there``
-            (regiments of the army and of the enemy armies at the destination).
+            (regiments of the army and of the enemy armies at the destination). Since
+            D-124 also ``cb`` (``yes``, ``none``, ``unknown``) for a war, ``loans`` (taken
+            in this run) and ``max_loans`` for a loan, ``left`` (ducats after the
+            expense) and ``expenses`` (a month) for a building, and ``balance`` (a month)
+            at peace for what costs every month.
     """
     harms: set[str] = set()
     red: list[str] = []
@@ -547,6 +608,18 @@ def harms_of(kind: str, facts: dict[str, Any]) -> tuple[set[str], list[str]]:
         red += [RED_LINE_KINDS.get(k, k) for k in facts.get("red") or ()]
     if kind in ("take_loan",):
         harms.add("loan")
+        limit = facts.get("max_loans")
+        if limit is not None and (facts.get("loans") or 0) >= limit:
+            red.append(f"more than {limit} loans in one run")
+    if kind in ("seize_land", "revoke_privilege"):
+        harms.add("unrest")
+    if kind == "annex_subject":
+        red.append("annexing a subject, which cannot be undone")
+    if kind in RECURRING_COSTS and (facts.get("balance") or 0.0) < 0:
+        harms.add("deficit")
+    reserve = RESERVE_MONTHS * (facts.get("expenses") or 0.0)
+    if kind == "build_building" and facts.get("left", reserve) < reserve:
+        harms.add("empty_treasury")
     if kind in ("hire_mercenaries",):
         harms.add("mercenaries")
     if kind == "move_army" and facts.get("enemy_there"):
@@ -572,6 +645,11 @@ def harms_of(kind: str, facts: dict[str, Any]) -> tuple[set[str], list[str]]:
             red.append(f"declaring war on a stronger side (odds {odds:.1f} to 1)")
         elif odds < SAFE_ODDS:
             harms.add("even_war")
+        cb = facts.get("cb", "unknown")
+        if cb == "none":
+            harms.add("no_cb")
+        elif cb != "yes":
+            red.append("a war whose casus belli could not be confirmed")
         coalition = facts.get("coalition")
         if coalition == "high":
             harms.add("coalition")
@@ -583,9 +661,14 @@ def harms_of(kind: str, facts: dict[str, Any]) -> tuple[set[str], list[str]]:
 def guard(mode: str, kind: str, facts: dict[str, Any]) -> Guard:
     """Apply the mode to an action: allow it, refuse it, or ask the player."""
     harms, red = harms_of(kind, facts)
+    refused = sorted(harms - MODE_ALLOWS.get(mode, frozenset()))
+    if refused and kind != "event_option":  # an event must be answered: there, ask
+        return Guard(
+            "refuse",
+            [f"the {mode} mode does not accept {HARM_TEXT[h]}" for h in refused],
+        )
     if red:
         return Guard("ask", [f"red line: {text}" for text in red])
-    refused = sorted(harms - MODE_ALLOWS.get(mode, frozenset()))
     if refused:
         return Guard(
             "refuse",

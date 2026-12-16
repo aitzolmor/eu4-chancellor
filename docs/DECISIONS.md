@@ -3107,3 +3107,63 @@ worst case under them, as the war check's balance does, and the warnings come fi
 truce to break, allies of the player bound to the other side, the coalition risk.
 `context.war_simulation` turns the war check into plain values with the war room's own
 `forces` and totals, so both read the same.
+
+## D-123 — War figures from our side, for those still fighting
+
+**Date:** 2026-12-16 · **Status:** Accepted (fixes D-063 and D-102)
+
+An outside review of the repository found four wrong war figures; each was reproduced
+with a small save first. The save keeps `last_warscore_quarter` from the attacker's side.
+`wars.war_score` turned it round for a defender, but the peace advice and `get_wars` read
+it raw, so a defender losing at -70 was told "the war is won enough to take what you
+want". Everything now goes through `war_score`.
+
+`persistent_attackers` and `persistent_defenders` list everyone who ever fought.
+Countries that made a separate peace are now set apart (`WarReport.our_left`,
+`their_left`): their losses count, their armies, forts and provinces do not. The war
+check passed no number of wars to `war_score`, so with two wars it could show the other
+one's live score as exact. And attacking a vassal now brings its overlord's other
+subjects and allies (a tributary's overlord only might come), in the war check and in the
+War tab's simulation.
+
+## D-124 — A Stop that cannot be lost, and a stricter prudent mode
+
+**Date:** 2026-12-16 · **Status:** Accepted (refines D-070, D-076 and D-087)
+
+The same review showed that *Stop* could be lost: it was a field of `autonomy.json`, and
+a tool that had loaded the state before the press wrote it back without it. The request
+now has a file of its own, `autonomy.stop`, naming the run (`Autonomy.run`); only the
+panel writes it, and no tool clears it: another run has another id. `prepare_action`
+reads it before and after its checks and answers STOP instead of steps. A click Claude
+has already been told to make can still happen.
+
+*Stop* also has a shortcut, Ctrl+Shift+X (`CHANCELLOR_STOP_HOTKEY`), since the panel may
+be hidden while Claude uses the computer. It is registered only while Claude plays, so
+other programs keep it the rest of the time, and a Windows notification confirms it.
+
+`start_autonomy` refuses while a run is going (a drill can be replaced) and points to
+`autonomy_resume`; the last run is kept in `autonomy_previous.json`.
+
+The modes now cover what they promised:
+
+- a war without a casus belli is for the desperate mode only, and one that could not be
+  confirmed (the probe mod did not check it) asks the player;
+- seizing land and revoking privileges anger the estates: not when prudent;
+- annexing a subject cannot be undone: it always asks;
+- a building that leaves under three months of expenses is refused when prudent,
+  counting the buildings already allowed since the save;
+- at peace, hiring (advisors, mercenaries, regiments) while the balance is negative is
+  the `deficit` cost, which was defined but never used;
+- loans beyond three (urgent) or five (desperate) in a run ask the player;
+- an action both refused by the mode and crossing a red line is refused, not asked.
+
+`verify_action` says what else the country lost since the action was prepared
+(provinces, subjects, allies, its religion), and a white peace that cost land is *not
+done*. The save asked for before a risky action must be newer than the request, and its
+step says to check the name box before Enter. It is still advice: nothing holds the
+action back until the save exists.
+
+State files shared by the panel and the MCP server are written by `chancellor.files`,
+with a temporary file per writer and retries when Windows holds the target. So far the
+autonomous mode and the prepared actions use it; the player's context and the journal
+are next.

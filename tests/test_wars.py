@@ -95,7 +95,7 @@ def test_the_report_and_the_briefing_line():
     assert "- They occupy nothing." in text
     assert "  - Otomanos: 7,064 in battle, 33,898 to attrition, 14 ships" in text
     assert "the game keeps only some, so they are not a tally" in text
-    assert "last quarterly check: 56 (next check 1532.3.11)" in text
+    assert "last quarterly check: +56 for our side (next check 1532.3.11)" in text
     line = war_line(campaign, war_reports(campaign)[0])
     assert line.startswith("began 1528.9.17; we occupy 2 of their provinces")
     briefing = summarize(campaign)

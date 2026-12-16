@@ -72,6 +72,9 @@ _NON_JOINING_SUBJECTS = {
     "cultural_sphere_of_influence_subject",
 }
 
+# Tributaries are not defended like the rest: their overlord is asked, and may refuse.
+_TRIBUTARIES = {"tributary_state", "nahuatl_tributary"}
+
 
 @dataclass
 class Participant:
@@ -252,7 +255,20 @@ def check_war(
     add(defenders, target, "target", "certain")
     overlord = tgt.get("overlord")
     if isinstance(overlord, str) and overlord != attacker:
-        add(defenders, overlord, "overlord", "certain")
+        tributary = campaign.subject_type(overlord, target) in _TRIBUTARIES
+        joins: Likelihood = "possible" if tributary else "certain"
+        add(defenders, overlord, "overlord", joins)
+        if joins == "certain":  # the overlord leads the defence and calls its own (D-123)
+            lord = campaign.country(overlord) or {}
+            for subject in as_list(lord.get("subjects")):
+                if subject == target:
+                    continue
+                kind = campaign.subject_type(overlord, subject) or "subject"
+                role = f"{campaign.name(overlord)}'s subject ({campaign.subject_type_name(kind)})"
+                add(defenders, subject, role, _subject_likelihood(kind))
+            for ally in as_list(lord.get("allies")):
+                role, how = _ally(campaign, ally, overlord, attacker, True, reputation, distance)
+                add(defenders, ally, f"{campaign.name(overlord)}'s {role}", how)
     for subject in as_list(tgt.get("subjects")):
         kind = campaign.subject_type(target, subject) or "subject"
         add(
@@ -451,9 +467,11 @@ def render_war_check(
     ]
     if check.truce:
         lines += [f"**{_truce_warning(campaign, check)}**", ""]
-    for war in war_reports(campaign, check.attacker):  # already fighting it (D-102)
+    fighting = war_reports(campaign, check.attacker)  # already fighting it (D-102)
+    mine = live if check.attacker == campaign.player else None  # the mod logs the player's
+    for war in fighting:
         if check.target in war.their_side:
-            score, source = war_score(campaign, war, live)
+            score, source = war_score(campaign, war, mine, len(fighting))
             scored = (
                 f"war score {score:+g} ({source})" if score is not None else "war score unknown"
             )

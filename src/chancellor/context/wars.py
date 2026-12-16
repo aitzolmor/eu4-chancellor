@@ -95,8 +95,8 @@ class WarReport:
         name: The war's name.
         started: The date of its first history entry (the declaration).
         side: ``attacker`` or ``defender``.
-        our_side: Countries on the country's side (including those who left).
-        their_side: Countries on the other side (including those who left).
+        our_side: Countries on the country's side still fighting, its leader first.
+        their_side: Countries on the other side still fighting, their leader first.
         goal: ``(casus belli, province id)`` of the war goal, if any.
         occupied_by_us: Enemy provinces our side controls, as ``(id, owner)``.
         occupied_by_them: Our side's provinces they control, as ``(id, owner)``.
@@ -105,6 +105,9 @@ class WarReport:
         losses: Country → its :class:`Losses` in the war.
         quarterly_score: The war score the game recorded at its last quarterly check.
         next_check: When the game checks it again.
+        our_left: Countries of our side that made a separate peace (D-123): their losses
+            count, their land and armies do not.
+        their_left: The same on the other side.
     """
 
     name: str
@@ -120,6 +123,8 @@ class WarReport:
     losses: dict[str, Losses] = field(default_factory=dict)
     quarterly_score: float | None = None
     next_check: str | None = None
+    our_left: list[str] = field(default_factory=list)
+    their_left: list[str] = field(default_factory=list)
 
 
 def war_reports(campaign: Campaign, tag: str | None = None) -> list[WarReport]:
@@ -129,10 +134,15 @@ def war_reports(campaign: Campaign, tag: str | None = None) -> list[WarReport]:
     controllers = campaign.province_controllers
     reports = []
     for war in campaign.wars_of(tag):
-        attackers = _tags(war, "persistent_attackers") or _tags(war, "attackers")
-        defenders = _tags(war, "persistent_defenders") or _tags(war, "defenders")
+        attackers, attackers_left = _members(war, "attackers")
+        defenders, defenders_left = _members(war, "defenders")
         side = "attacker" if tag in attackers else "defender"
         ours, theirs = (attackers, defenders) if side == "attacker" else (defenders, attackers)
+        ours_left, theirs_left = (
+            (attackers_left, defenders_left)
+            if side == "attacker"
+            else (defenders_left, attackers_left)
+        )
         goal_block = war.get("take_province")
         goal = None
         if isinstance(goal_block, dict) and isinstance(goal_block.get("province"), int):
@@ -159,7 +169,7 @@ def war_reports(campaign: Campaign, tag: str | None = None) -> list[WarReport]:
                     for p, o in owners.items()
                     if o in ours_set and controllers.get(p) in theirs_set
                 ),
-                battles=_battles(war, ours_set),
+                battles=_battles(war, ours_set | set(ours_left)),
                 participation={
                     str(p["tag"]): float(p.get("value") or 0.0)
                     for p in get_all(war, "participants")
@@ -174,6 +184,8 @@ def war_reports(campaign: Campaign, tag: str | None = None) -> list[WarReport]:
                 next_check=str(war["next_quarter_update"])
                 if war.get("next_quarter_update")
                 else None,
+                our_left=ours_left,
+                their_left=theirs_left,
             )
         )
     return reports
@@ -241,13 +253,17 @@ def render_wars(
             )
         lines.append(f"- Our side: {_names(campaign, war.our_side)}.")
         lines.append(f"- Their side: {_names(campaign, war.their_side)}.")
+        left = [*war.our_left, *war.their_left]
+        if left:
+            lines.append(f"- Out of the war by a separate peace: {_names(campaign, left)}.")
         now = live_score(war, live, len(reports), campaign)
         if now:
             lines.append(f"- War score: {now}.")
-        if war.quarterly_score is not None:
+        quarterly, _source = war_score(campaign, war)  # from our side (D-123)
+        if quarterly is not None:
             lines.append(
                 f"- War score recorded by the game at its last quarterly check: "
-                f"{war.quarterly_score:g}"
+                f"{quarterly:+g} for our side"
                 + (f" (next check {war.next_check})" if war.next_check else "")
                 + (
                     "."
@@ -298,7 +314,8 @@ def war_score(
 
 def war_line(campaign: Campaign, war: WarReport, live: Any = None, wars: int = 1) -> str:
     """One briefing line on a war's state, with the war score (D-102)."""
-    ours, theirs = side_losses(war, war.our_side), side_losses(war, war.their_side)
+    ours = side_losses(war, [*war.our_side, *war.our_left])
+    theirs = side_losses(war, [*war.their_side, *war.their_left])
     parts = [
         f"began {war.started}",
         f"we occupy {len(war.occupied_by_us)} of their provinces",
@@ -348,7 +365,8 @@ def side_losses(war: WarReport, side: list[str]) -> Losses:
 
 
 def _battle_lines(campaign: Campaign, war: WarReport) -> list[str]:
-    ours, theirs = side_losses(war, war.our_side), side_losses(war, war.their_side)
+    ours = side_losses(war, [*war.our_side, *war.our_left])
+    theirs = side_losses(war, [*war.their_side, *war.their_left])
     lines = [
         f"- Losses so far: our side {ours.battle:,} men in battle and {ours.attrition:,} to "
         f"attrition, {ours.ships} ships; their side {theirs.battle:,} in battle and "
@@ -414,6 +432,19 @@ def _battles(war: dict[str, Any], ours: set[str]) -> list[Battle]:
                         )
                     )
     return battles
+
+
+def _members(war: dict[str, Any], side: str) -> tuple[list[str], list[str]]:
+    """A side's countries still fighting, and those that left by a separate peace (D-123).
+
+    ``persistent_attackers`` lists everyone who ever fought, the leader first;
+    ``attackers`` only those still in the war.
+    """
+    ever, current = _tags(war, f"persistent_{side}"), _tags(war, side)
+    if not current:
+        return ever, []
+    fighting = [t for t in ever if t in current] + [t for t in current if t not in ever]
+    return fighting, [t for t in ever if t not in current]
 
 
 def _tags(war: dict[str, Any], key: str) -> list[str]:

@@ -68,6 +68,8 @@ class Settings:
             ``max``): how much the model thinks before answering.
         hotkey: The panel's system-wide shortcut, e.g. ``ctrl+shift+space``. ``None``
             uses the default (:data:`chancellor.app.hotkey.DEFAULT_HOTKEY`).
+        stop_hotkey: The shortcut that stops the autonomous mode while it runs
+            (:data:`chancellor.app.hotkey.DEFAULT_STOP_HOTKEY` by default).
         api_budget_usd: The most the app may spend on the API in all, across sessions.
         question_cap_usd: The most one question may cost.
         auto_dock: Whether the panel docks by itself at start on two screens (D-106);
@@ -83,6 +85,7 @@ class Settings:
     language: str | None = None
     effort: str = DEFAULT_EFFORT
     hotkey: str | None = None
+    stop_hotkey: str | None = None
     api_budget_usd: float = DEFAULT_API_BUDGET_USD
     question_cap_usd: float = DEFAULT_QUESTION_CAP_USD
     auto_dock: bool = True
@@ -131,6 +134,7 @@ def load_settings(dotenv_path: Path | None = None) -> Settings:
         language=get("EU4_LANGUAGE"),
         effort=get("CHANCELLOR_EFFORT") or DEFAULT_EFFORT,
         hotkey=get("CHANCELLOR_HOTKEY"),
+        stop_hotkey=get("CHANCELLOR_STOP_HOTKEY"),
         api_budget_usd=_dollars(get("CHANCELLOR_API_BUDGET_USD"), DEFAULT_API_BUDGET_USD),
         question_cap_usd=_dollars(get("CHANCELLOR_QUESTION_CAP_USD"), DEFAULT_QUESTION_CAP_USD),
         auto_dock=_switch(get("CHANCELLOR_AUTO_DOCK")),

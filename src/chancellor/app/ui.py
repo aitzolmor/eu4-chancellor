@@ -33,7 +33,13 @@ from pathlib import Path
 from typing import Any
 
 from chancellor.app.api_chat import ApiChat
-from chancellor.app.hotkey import DEFAULT_HOTKEY, GlobalHotkey, HotkeyError, describe_hotkey
+from chancellor.app.hotkey import (
+    DEFAULT_HOTKEY,
+    DEFAULT_STOP_HOTKEY,
+    GlobalHotkey,
+    HotkeyError,
+    describe_hotkey,
+)
 from chancellor.app.icon_window import FloatingIcon
 from chancellor.app.layout import Docker, DockError, enable_dpi_awareness
 from chancellor.app.mcp_server import CampaignProvider
@@ -101,6 +107,8 @@ class PanelApi:
         self._provider = provider
         self._clock = clock
         self._hotkey: GlobalHotkey | None = None
+        self._stop_keys: str | None = None  # set when the app opens (D-124)
+        self._stop_hotkey: GlobalHotkey | None = None  # only while Claude plays
         self._game_dir = game_dir
         self._reforms: ImperialReformLibrary | None = None
         self._docker: Docker | None = None
@@ -451,7 +459,11 @@ class PanelApi:
     def _autonomy_detail(self, state: Autonomy | None) -> dict[str, Any] | None:
         """The autonomous mode's state for the page, in the panel's language."""
         fields = ("summary", "reason", "status", "mode", "text")
-        return self._in_language(_autonomy_detail(state), *fields)
+        detail = _autonomy_detail(state)
+        if detail is not None:
+            key = self._stop_hotkey
+            detail["stop_keys"] = describe_hotkey(key.text) if key and key.registered else ""
+        return self._in_language(detail, *fields)
 
     def set_panel_language(self, code: str) -> dict[str, Any]:
         """Choose the language of the panel's own words, and remember it.
@@ -680,7 +692,8 @@ class PanelApi:
         running: bool | None = None
         while not self._stop_icon.wait(interval):
             state = load_autonomy(path)
-            stamp = state.updated if state else None
+            self._listen_for_stop(bool(state and state.running))
+            stamp = (state.updated, state.stop_requested) if state else None
             if stamp != last:
                 last = stamp
                 self._emit("autonomy-changed", self._autonomy_detail(state))
@@ -689,6 +702,29 @@ class PanelApi:
                 why = state.reason or state.status
                 self._notify("EU4 Chancellor: the autonomous mode stopped", why)  # D-106
             running = now
+        self._listen_for_stop(False)
+
+    def _listen_for_stop(self, running: bool) -> None:
+        """Hold the *Stop* shortcut only while Claude plays, so other programs keep it."""
+        if running and self._stop_hotkey is None and self._stop_keys is not None:
+            try:
+                self._stop_hotkey = GlobalHotkey(self._stop_keys, self._on_stop_hotkey)
+            except HotkeyError:
+                self._stop_keys = None  # a shortcut that cannot be read: the button stays
+                return
+            self._stop_hotkey.start()
+        elif not running and self._stop_hotkey is not None:
+            self._stop_hotkey.stop()
+            self._stop_hotkey = None
+
+    def _on_stop_hotkey(self) -> None:
+        """The *Stop* shortcut: the same as the panel's button, whichever window is in front."""
+        result = self.stop_autonomy()
+        if not result["ok"]:
+            return
+        self._emit("autonomy-changed", result["autonomy"])
+        if self._notify is not None:
+            self._notify("EU4 Chancellor: Stop received", "Claude stops before its next action")
 
     def show_requested_chart(self, request: dict[str, Any]) -> None:
         """Bring the panel up on the chart the Chancellor pointed to (D-068).
@@ -799,6 +835,7 @@ def run_panel(settings: Settings, load: Callable[[Path], Campaign]) -> None:
         api._hotkey = None
     if api._hotkey is not None:
         panel.events.closed += api._hotkey.stop
+    api._stop_keys = settings.stop_hotkey or DEFAULT_STOP_HOTKEY
 
     def started() -> None:
         if api._hotkey is not None:

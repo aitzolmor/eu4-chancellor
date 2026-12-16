@@ -1068,6 +1068,7 @@ function showAutonomy(state) {
     $("autonomy-title").textContent = t("Claude is playing");
     $("autonomy-goal").textContent = `${t("Goal #{goal}: {text} ({mode} mode).", { goal: state.goal, text: state.goal_text, mode: state.mode })}${drill}${stopping}`;
     $("autonomy-stop").disabled = Boolean(state.stop_requested);
+    $("autonomy-stop").textContent = t("Stop") + (state.stop_keys ? ` (${state.stop_keys})` : "");
     return;
   }
   const more = t(" Its decisions are in the Claude tab.");

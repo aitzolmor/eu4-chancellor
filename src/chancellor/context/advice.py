@@ -27,7 +27,7 @@ from chancellor.context.ledger import Ledger
 from chancellor.context.missions import MissionTree, one_line
 from chancellor.context.power import PowerReport, months_until_affordable
 from chancellor.context.targets import TargetReport
-from chancellor.context.wars import WarReport, development
+from chancellor.context.wars import WarReport, development, war_score
 from chancellor.save.parser import get_all
 
 Priority = Literal["now", "soon", "consider"]
@@ -517,7 +517,7 @@ def _peace(campaign: Campaign, wars: list[WarReport], live: Any) -> list[Recomme
             score, how = reading
             source = f"war score {score:+.0f} against {name} ({how}, the probe mod on {live.date})"
         elif war.quarterly_score is not None:
-            score = war.quarterly_score
+            score = war_score(campaign, war)[0] or 0.0  # turned round for a defender (D-123)
             source = f"war score {score:+.0f} at the game's last quarterly check"
         else:
             continue

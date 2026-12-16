@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import math
 import re
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
@@ -25,9 +26,11 @@ from chancellor.context.act import (
     ActionError,
     ActionStore,
     actions_path,
+    holdings,
     render_prepared,
     render_verified,
     save_name,
+    side_effects,
 )
 from chancellor.context.act import SUPPORTED as ACT_KINDS
 from chancellor.context.act import prepare as prepare_action
@@ -44,13 +47,17 @@ from chancellor.context.alerts import ReadyNow, ready_now
 from chancellor.context.armies import armies_of, enemies_at_war, render_armies
 from chancellor.context.autonomy import (
     DRILL_NOTE,
+    MAX_LOANS,
     AutonomyError,
     autonomy_path,
     check_setbacks,
     fresh_conversation_due,
+    keep_previous,
     last_progress,
     last_roadmap_step,
+    loans_taken,
     render_resume,
+    stop_pending,
 )
 from chancellor.context.autonomy import MODE_ALLOWS as AUTONOMY_ALLOWS
 from chancellor.context.autonomy import MODES as AUTONOMY_MODES
@@ -1869,6 +1876,10 @@ class Toolbox:
         return render_chart(self.trends(), chart, shown)
 
     def _prepare_action(self, args: dict[str, Any]) -> str:
+        path = autonomy_path(self.context_file)
+        running = load_autonomy(path)
+        if running is not None and running.stop_requested:  # Stop comes first (D-124)
+            return self._autonomy_status({})
         kind, target = str(args["kind"]), args.get("target")
         if kind in COUNTRY_ACTIONS and target:
             target = self._tag(str(target))
@@ -1905,7 +1916,6 @@ class Toolbox:
         if kind == "make_peace":
             extra["terms"] = args.get("terms")
             if (args.get("terms") or "demand") == "demand" and target:
-                running = load_autonomy(autonomy_path(self.context_file))
                 mode = running.mode if running is not None and running.running else None
                 extra["deal"] = self._peace_deal(str(target), args.get("demands") or [], mode)
         if kind == "recruit_regiment":
@@ -1950,10 +1960,12 @@ class Toolbox:
             prepared = prepare_action(self.campaign, kind, target, **extra)
         except ActionError as exc:
             raise ToolInputError(str(exc)) from exc
-        state = load_autonomy(autonomy_path(self.context_file))
+        state = load_autonomy(path)
         verdict = None
         if state is not None and state.running:
-            facts = self._action_facts(kind, target)
+            facts = self._action_facts(kind, target) | self._spending_facts(
+                kind, prepared.action, state
+            )
             if kind == "make_peace":
                 facts["terms"] = args.get("terms") or "demand"
                 deal = extra.get("deal")
@@ -1968,8 +1980,13 @@ class Toolbox:
             risky = bool(red) or bool(harms & {"even_war", "even_battle", "coalition", "ae_edge"})
         if risky and prepared.possible and kind != "save_game":
             name = save_name(prepared.action.title, self._today())
-            prepared.action.before["save_name"] = name
+            prepared.action.before |= {"save_name": name, "save_asked": time.time()}
             prepared.steps = [*save_steps(self.campaign, name), *prepared.steps]
+        if state is not None and stop_pending(path, state):  # pressed while this was checked
+            return self._autonomy_status({})
+        prepared.action.before["holdings"] = holdings(self.campaign, tag)
+        if kind == "save_game":
+            prepared.action.before["save_asked"] = time.time()
         recorded = None
         if prepared.possible and (verdict is None or verdict.verdict != "refuse"):
             recorded = ActionStore(actions_path(self.context_file)).add(prepared.action)
@@ -1992,8 +2009,9 @@ class Toolbox:
                 "action",
                 f"{title}: {outcome}" + (f". Why: {why}" if why else ""),
                 action=str(recorded.id) if recorded else "",
+                allowed=kind if outcome == "allowed" else "",
             )
-            save_autonomy(autonomy_path(self.context_file), state)
+            save_autonomy(path, state)
         mode = state.mode if verdict is not None and state is not None else None
         text = render_prepared(self.campaign, prepared, verdict, mode)
         if state is not None and state.running and state.drill:
@@ -2012,7 +2030,43 @@ class Toolbox:
         odds = ours / theirs if theirs else float(ours > 0) * 99.0
         odds *= self._quality_ratio(report)  # what each regiment is worth (D-092)
         risk = report.coalition_risk.level if report.coalition_risk else None
-        return {"odds": odds, "coalition": risk}
+        return {"odds": odds, "coalition": risk, "cb": self._has_casus_belli(str(target))}
+
+    def _has_casus_belli(self, target: str) -> str:
+        """``yes``, ``none`` (the mod checked) or ``unknown`` (the save may miss some)."""
+        data = self._casus_belli([target]).data
+        if data is None:
+            return "unknown"
+        if data.against(target):
+            return "yes"
+        return "none" if data.covers(target) and data.source != "save" else "unknown"
+
+    def _spending_facts(self, kind: str, action: Any, state: Any) -> dict[str, Any]:
+        """What an action costs the treasury, for the autonomous mode's guard (D-124)."""
+        if kind == "take_loan":
+            return {"loans": loans_taken(state), "max_loans": MAX_LOANS.get(state.mode)}
+        tag = self.campaign.player
+        ledger = read_ledger(self.campaign, tag)
+        if kind == "build_building" and action.before.get("cost") is not None:
+            live = load_figures(self.campaign, self.game_log)
+            treasury = (live.values if live else {}).get("treasury")
+            if treasury is None:
+                treasury = (self.campaign.country(tag) or {}).get("treasury") or 0.0
+            # Buildings allowed since this save are not in its treasury yet.
+            spent = sum(
+                float(a.before.get("cost") or 0.0)
+                for a in ActionStore(actions_path(self.context_file)).all()
+                if a.kind == kind
+                and a.id in state.actions
+                and a.status == "prepared"
+                and a.prepared_on == self.campaign.date
+            )
+            left = float(treasury) - spent - float(action.before["cost"])
+            return {"left": left, "expenses": ledger.recurring_expenses}
+        income, expenses = ledger.recurring_income, ledger.recurring_expenses
+        if income is None or expenses is None or self.campaign.wars_of(tag):
+            return {}
+        return {"balance": income - expenses}
 
     def military_quality(self, tag: str) -> Quality | None:
         """A country's military quality (D-092), or ``None`` without the game files."""
@@ -2083,6 +2137,14 @@ class Toolbox:
 
     def _start_autonomy(self, args: dict[str, Any]) -> str:
         goal_id = int(args["goal"])
+        path = autonomy_path(self.context_file)
+        current = load_autonomy(path)
+        if current is not None and current.running and not current.drill:  # D-124
+            raise ToolInputError(
+                f"The autonomous mode is already running towards goal #{current.goal} "
+                f"({current.goal_text}), since {current.started_on}. To carry it on, call "
+                "autonomy_resume. To start another, ask the player first, then stop_autonomy."
+            )
         view = PlayerContextStore(self.context_file).view(self._save_key())
         entries = view.campaign.entries if view.campaign else []
         goal = next((e for e in entries if e.id == goal_id and e.kind == "goal"), None)
@@ -2121,7 +2183,8 @@ class Toolbox:
             + ")",
             progress=render_goal(items) if items else "",
         )
-        save_autonomy(autonomy_path(self.context_file), state)
+        keep_previous(path)
+        save_autonomy(path, state)
         return self._autonomy_status({})
 
     def _autonomy_status(self, args: dict[str, Any]) -> str:
@@ -2148,6 +2211,7 @@ class Toolbox:
             figures = live.values if live else None
             # Before any stop, so the final report has them too (D-083).
             unseen = self._record_event_choices(state, path)
+            state.stop_requested = stop_pending(path, state)  # pressed meanwhile (D-124)
             stop = check_autonomy_stop(
                 self.campaign,
                 state,
@@ -2322,12 +2386,14 @@ class Toolbox:
                 hired[category] = person.name
         return hired if hired or not power else {c: "?" for c in power}
 
-    def _save_names(self) -> set[str] | None:
-        """The save files' names (without ``.eu4``), when the save folder is known."""
+    def _saves(self) -> dict[str, float] | None:
+        """Save name (without ``.eu4``) → when it was written, if the folder is known."""
         if self.game_log is None:
             return None
         folder = self.game_log.parent.parent / "save games"
-        return {p.stem for p in folder.glob("*.eu4")} if folder.is_dir() else None
+        if not folder.is_dir():
+            return None
+        return {p.stem: p.stat().st_mtime for p in folder.glob("*.eu4")}
 
     def _event_choices(self) -> list[tuple[str, str, int]]:
         """The options picked in event windows this game session (the game log)."""
@@ -2376,13 +2442,25 @@ class Toolbox:
             )
         result = verify_action(self.campaign, action)
         saved = action.before.get("save_name")
-        names = self._save_names()
-        if action.kind == "save_game" and names is not None:
-            found = saved in names
+        saves = self._saves()
+        asked = float(action.before.get("save_asked") or 0.0)
+        if action.kind == "save_game" and saves is not None:
+            found = saves.get(saved, -1.0) >= asked - SAVE_CLOCK_SLACK
             result = (found, f"«{saved}» is {'in' if found else 'not in'} the save folder")
-        elif saved and names is not None and result[0] is not None:
-            made = "was made first" if saved in names else "was not found: it was skipped"
+        elif saved and saves is not None and result[0] is not None:
+            made = "was made first"
+            if saved not in saves:
+                made = "was not found: it was skipped"
+            elif saves[saved] < asked - SAVE_CLOCK_SLACK:
+                made = "is an older file: it was not made for this action"
             result = (result[0], f"{result[1]}; the save «{saved}» {made}")
+        if result[0] is not None:  # what the action was not meant to change (D-124)
+            also = side_effects(self.campaign, action)
+            if also:
+                result = (
+                    result[0],
+                    f"{result[1]}. CHECK, also changed since it was prepared: {'; '.join(also)}",
+                )
         if result[0] is not None:
             action.status = "done" if result[0] else "not_done"
             action.checked_on = self.campaign.date
@@ -2676,6 +2754,7 @@ PROVINCE_ACTIONS = (
     "mothball_fort",
     "reactivate_fort",
 )
+SAVE_CLOCK_SLACK = 2.0  # seconds a file's clock may differ from this one's
 # Actions whose target is a country, given by name or tag.
 COUNTRY_ACTIONS = (
     "declare_war",

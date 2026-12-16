@@ -1,5 +1,6 @@
 """Act: prepare an action for computer use, then check it in the next save (D-069)."""
 
+import os
 from pathlib import Path
 
 import pytest
@@ -400,7 +401,7 @@ def test_a_war_begins_with_a_named_save_that_verify_looks_for(tmp_path: Path):
     )
     name = "chancellor before Declare war on Nápoles 1540-1-1"
     assert "2. press Esc to open the menu and click «Save Game»" in text
-    assert f"type «{name}» and press Enter" in text
+    assert f"type «{name}», check that the box shows exactly that" in text
     assert text.index("Save Game") < text.index("Declare War")  # saving comes first
     at_war = later(
         '}\nprovinces={ => }\nactive_war={ attackers={ "HAB" } defenders={ "NAP" } }\nprovinces={'
@@ -410,6 +411,44 @@ def test_a_war_begins_with_a_named_save_that_verify_looks_for(tmp_path: Path):
     (tmp_path / "save games" / f"{name}.eu4").write_bytes(b"")
     made = Toolbox(at_war, None, context, log).run("verify_action", {})
     assert f"the save «{name}» was made first" in made
+    os.utime(tmp_path / "save games" / f"{name}.eu4", (1_000_000, 1_000_000))
+    old = Toolbox(at_war, None, context, log).run("verify_action", {})
+    assert f"the save «{name}» is an older file" in old
+
+
+HELD = """
+countries={
+    HAB={ owned_provinces={ 133 134 } subjects={ BOH } allies={ POL VEN } religion=catholic }
+    BOH={ owned_provinces={ 1 } } POL={ owned_provinces={ 2 } } VEN={ owned_provinces={ 3 } }
+    NAP={ owned_provinces={ 4 } }
+}
+provinces={
+    -133={ name="Linz" owner="HAB" } -134={ name="Wien" owner="HAB" }
+}
+active_war={ attackers={ "HAB" } defenders={ "NAP" } }
+"""
+
+
+def test_verify_tells_what_else_the_country_lost(tmp_path: Path):
+    context = tmp_path / "player_context.json"
+    Toolbox(campaign(world=HELD), None, context).run(
+        "prepare_action", {"kind": "make_peace", "target": "NAP", "terms": "white_peace"}
+    )
+    peace = HELD[: HELD.index("active_war")]
+    fair = Toolbox(campaign("1540.3.1", peace), None, context).run("verify_action", {})
+    assert "**Done**" in fair and "CHECK" not in fair
+    ceded = (
+        peace.replace('name="Linz" owner="HAB"', 'name="Linz" owner="NAP"')
+        .replace("owned_provinces={ 133 134 }", "owned_provinces={ 134 }")
+        .replace("subjects={ BOH }", "")
+        .replace("allies={ POL VEN }", "allies={ VEN }")
+    )
+    text = Toolbox(campaign("1540.3.1", ceded), None, context).run("verify_action", {"id": 1})
+    assert "**Not done**" in text and "not by a white peace: you lost Linz (now Nápoles's)" in text
+    assert "no longer subjects: BOH" in text and "no longer allies: POL" in text
+    given = peace.replace('name="Linz" owner="HAB"', 'name="Linz" owner="BOH"')
+    text = Toolbox(campaign("1540.3.1", given), None, context).run("verify_action", {"id": 1})
+    assert "CHECK" not in text  # handed to the player's own subject
 
 
 def test_a_plain_action_needs_no_save_but_one_can_be_asked_for(tmp_path: Path):

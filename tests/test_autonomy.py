@@ -55,13 +55,26 @@ def test_start_checks_the_mode_and_the_limit():
     ("mode", "kind", "facts", "verdict"),
     [
         ("prudent", "raise_stability", {}, "allow"),
-        ("prudent", "declare_war", {"odds": 2.0, "coalition": "low"}, "allow"),
-        ("prudent", "declare_war", {"odds": 1.2, "coalition": "low"}, "refuse"),
-        ("urgent", "declare_war", {"odds": 1.2, "coalition": "low"}, "allow"),
-        ("urgent", "declare_war", {"odds": 2.0, "coalition": "high"}, "refuse"),
-        ("desperate", "declare_war", {"odds": 2.0, "coalition": "high"}, "allow"),
+        ("prudent", "declare_war", {"odds": 2.0, "coalition": "low", "cb": "yes"}, "allow"),
+        ("prudent", "declare_war", {"odds": 1.2, "coalition": "low", "cb": "yes"}, "refuse"),
+        ("urgent", "declare_war", {"odds": 1.2, "coalition": "low", "cb": "yes"}, "allow"),
+        ("urgent", "declare_war", {"odds": 2.0, "coalition": "high", "cb": "yes"}, "refuse"),
+        ("desperate", "declare_war", {"odds": 2.0, "coalition": "high", "cb": "yes"}, "allow"),
         ("desperate", "declare_war", {"odds": 0.8, "coalition": "low"}, "ask"),  # red line
         ("desperate", "declare_war", {}, "ask"),  # odds unknown
+        ("urgent", "declare_war", {"odds": 2.0, "coalition": "low", "cb": "none"}, "refuse"),
+        ("desperate", "declare_war", {"odds": 2.0, "coalition": "low", "cb": "none"}, "allow"),
+        ("desperate", "declare_war", {"odds": 2.0, "coalition": "low"}, "ask"),  # cb unknown
+        ("prudent", "seize_land", {}, "refuse"),
+        ("prudent", "revoke_privilege", {}, "refuse"),
+        ("urgent", "seize_land", {}, "allow"),
+        ("desperate", "annex_subject", {}, "ask"),  # cannot be undone
+        ("prudent", "build_building", {"left": 20.0, "expenses": 10.0}, "refuse"),
+        ("prudent", "build_building", {"left": 40.0, "expenses": 10.0}, "allow"),
+        ("prudent", "hire_advisor", {"balance": -1.0}, "refuse"),
+        ("prudent", "hire_advisor", {"balance": 3.0}, "allow"),
+        ("urgent", "take_loan", {"loans": 2, "max_loans": 3}, "allow"),
+        ("urgent", "take_loan", {"loans": 3, "max_loans": 3}, "ask"),
         ("prudent", "take_loan", {}, "refuse"),
         ("urgent", "take_loan", {}, "allow"),
         ("desperate", "cede_provinces", {}, "ask"),
@@ -72,7 +85,9 @@ def test_each_mode_accepts_its_own_costs(mode, kind, facts, verdict):
 
 
 def _war(side: str, score: float) -> SimpleNamespace:
-    return SimpleNamespace(name="Conquest of Ceuta", side=side, quarterly_score=score)
+    return SimpleNamespace(
+        name="Conquest of Ceuta", side=side, quarterly_score=score, their_side=["MOR"]
+    )
 
 
 def test_the_stops():
@@ -95,6 +110,85 @@ def test_the_state_round_trips_and_stop_is_requested(tmp_path: Path):
     save(path, start(3, "Save 300 ducats", "prudent", "1444.11.11", None))
     assert request_stop(path).stop_requested is True
     assert load(path).stop_requested is True
+
+
+def test_a_stop_survives_a_tool_that_loaded_the_state_before_it(tmp_path: Path):
+    path = autonomy_path(tmp_path / "player_context.json")
+    save(path, start(1, "x", "prudent", "1444.11.11", None))
+    busy = load(path)  # a tool works on it...
+    request_stop(path)  # ...the player presses Stop...
+    save(path, busy)  # ...and the tool writes what it had
+    assert load(path).stop_requested is True
+    save(path, start(1, "x", "prudent", "1444.11.11", None))
+    assert load(path).stop_requested is False  # another run: an old Stop does not count
+
+
+def test_no_action_is_prepared_once_stop_is_pressed(tmp_path: Path, monkeypatch):
+    context = tmp_path / "player_context.json"
+    path = autonomy_path(context)
+    toolbox = Toolbox(campaign(), None, context)
+    goal = _goal(toolbox, "Save 300 ducats", 300)
+    toolbox.run("start_autonomy", {"goal": goal})
+    request_stop(path)
+    text = toolbox.run("prepare_action", {"kind": "raise_stability"})
+    assert "**STOP**: the player pressed Stop" in text
+    state = load(path)
+    assert state.status == "stopped" and state.actions == []
+    # Pressed while the action is being checked: stopped as well.
+    toolbox.run("start_autonomy", {"goal": goal})
+    facts = toolbox._action_facts
+    monkeypatch.setattr(toolbox, "_action_facts", lambda *a: request_stop(path) and facts(*a))
+    assert "**STOP**" in toolbox.run("prepare_action", {"kind": "raise_stability"})
+    assert load(path).status == "stopped" and load(path).actions == []
+
+
+def test_a_running_run_is_not_started_over(tmp_path: Path):
+    context = tmp_path / "player_context.json"
+    toolbox = Toolbox(campaign(), None, context)
+    goal = _goal(toolbox, "Save 300 ducats", 300)
+    toolbox.run("start_autonomy", {"goal": goal, "drill": True})
+    toolbox.run("start_autonomy", {"goal": goal})  # a drill has nothing to lose
+    toolbox.run("autonomy_note", {"text": "my plan"})
+    for drill in (True, False):
+        with pytest.raises(ToolInputError, match="already running.*autonomy_resume"):
+            toolbox.run("start_autonomy", {"goal": goal, "drill": drill})
+    assert any(e["text"] == "my plan" for e in load(autonomy_path(context)).diary)
+    toolbox.run("stop_autonomy", {})
+    toolbox.run("start_autonomy", {"goal": goal})
+    previous = load(autonomy_path(context).with_name("autonomy_previous.json"))
+    assert any(e["text"] == "my plan" for e in previous.diary)  # the last run is kept
+
+
+def test_the_stop_shortcut_is_held_only_while_claude_plays(tmp_path: Path, monkeypatch):
+    calls: list[str] = []
+
+    class Key:
+        def __init__(self, text, action):
+            self.text, self.action, self.registered = text, action, True
+
+        def start(self):
+            calls.append("start")
+
+        def stop(self):
+            calls.append("stop")
+
+    monkeypatch.setattr("chancellor.app.ui.GlobalHotkey", Key)
+    path = autonomy_path(tmp_path / "player_context.json")
+    api = PanelApi(SimpleNamespace())
+    api._autonomy_file, api._stop_keys = path, "ctrl+shift+x"
+    events, told = [], []
+    api._emit = lambda name, detail: events.append(detail)
+    api._notify = lambda title, text: told.append(title)
+    save(path, start(1, "x", "prudent", "1444.11.11", None))
+    api._listen_for_stop(True)
+    api._listen_for_stop(True)
+    assert calls == ["start"]
+    assert api.autonomy()["autonomy"]["stop_keys"] == "Ctrl+Shift+X"
+    api._stop_hotkey.action()
+    assert load(path).stop_requested and events[-1]["stop_requested"]
+    assert told == ["EU4 Chancellor: Stop received"]
+    api._listen_for_stop(False)
+    assert calls == ["start", "stop"] and api._stop_hotkey is None
 
 
 def _goal(toolbox: Toolbox, text: str, value: float) -> int:

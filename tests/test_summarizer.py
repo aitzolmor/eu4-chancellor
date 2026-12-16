@@ -76,9 +76,9 @@ def test_only_own_wars_are_listed(briefing: str):
 def test_key_countries_table(briefing: str):
     header = "| Country | Relation | Development | Regiments | Mil tech | Their opinion of HAB |"
     assert header in briefing
-    assert "| Ottomans (TUR) | rival, rivals it, at war | 498 | 2 | 6 | -25" in briefing
+    assert "| Ottomans (TUR) | rival, rivals it, at war | 498 | 2 | 6 | -45" in briefing
     assert "| Bohemia (BOH) | ally, neighbour | 170 | 1 | 5 | +150" in briefing
-    assert "| HUN (HUN) | subject, neighbour | 298 | 0 | 5 | +42" in briefing
+    assert "| HUN (HUN) | subject, neighbour | 298 | 0 | 5 | +67" in briefing
 
 
 def test_player_briefing_has_no_relation_section(briefing: str):
@@ -117,7 +117,7 @@ def test_relation_to_player(ottoman: str):
     assert "rivalled by the player" in ottoman
     assert "borders the player" in ottoman
     assert "at war with the player (Austrian Conquest of Nikopol)" in ottoman
-    assert "- Its opinion of HAB: -25" in ottoman
+    assert "- Its opinion of HAB: -45" in ottoman
 
 
 def test_strength_comparison(ottoman: str):

@@ -94,7 +94,7 @@ def test_the_store_keeps_one_snapshot_a_date_and_trims_old_ones(tmp_path: Path):
     assert "wars" not in kept[0] and "numbers" in kept[0]  # trimmed to its numbers
     assert "wars" in kept[-1]
     (tmp_path / "journal.json").write_text("{broken", encoding="utf-8")
-    assert store.snapshots("c") == []
+    assert len(store.snapshots("c")) == DETAILED + 2  # all but the last change (D-125)
 
 
 def test_entries_stop_at_the_save_being_read():

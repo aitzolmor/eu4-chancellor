@@ -64,7 +64,6 @@ chancellor world            # great powers, rankings, alliances, wars
 chancellor missions         # mission tree with progress (reads game files)
 chancellor decisions --formables  # formable nations with a requirement checklist
 chancellor targets          # where to expand: wanted provinces by owner, with war odds
-chancellor chat             # talk to the Chancellor (needs ANTHROPIC_API_KEY; billed)
 chancellor mcp              # MCP server for Claude Desktop (stdio; never print to stdout)
 chancellor mcp-config       # Claude Desktop config entry with absolute paths
 chancellor app              # desktop panel (needs: pip install -e ".[ui]")

@@ -214,3 +214,35 @@ def test_truces_soonest_first():
     campaign = Campaign({"player": "HAB"}, parse_lazy(save))
     # FER ends 1479.3, TUR 1484.7, NOE has no war date; OLD no longer exists.
     assert [t.other for t in campaign.truces("HAB")] == ["FER", "TUR", "NOE"]
+
+
+# The Palatinate's opinion of Austria in the user's 1648 save: the save stores -20 (dated
+# modifiers only), but an ally of the same religion sees Austria far higher (D-120).
+ALLY_OPINION = """
+countries={
+    HAB={ owned_provinces={ 1 } religion=catholic }
+    PAL={ owned_provinces={ 2 } religion=catholic active_relations={
+        HAB={ opinion={ modifier="kept_universal_empire" current_opinion=-38.268 }
+              opinion={ modifier="picked_right_incident_option" current_opinion=18.268 }
+              cached_sum=-20 attitude="attitude_allied" } } }
+    SWI={ owned_provinces={ 3 } religion=reformed active_relations={
+        HAB={ cached_sum=-5 } } }
+}
+diplomacy={
+    alliance={ first="HAB" second="PAL" start_date="1600.1.1" }
+    guarantee={ first="HAB" second="PAL" start_date="1600.1.1" }
+    royal_marriage={ first="SWI" second="HAB" start_date="1600.1.1" end_date="1640.1.1" }
+}
+"""
+
+
+def test_opinion_adds_what_the_game_works_out():
+    campaign = Campaign({"player": "HAB", "date": "1648.5.6"}, parse(ALLY_OPINION))
+    assert campaign.fixed_opinion("PAL", "HAB") == [
+        ("alliance", 50.0),
+        ("same_religion", 25.0),
+        ("guaranteed", 10.0),
+    ]
+    assert campaign.opinion("PAL", "HAB") == 65.0
+    assert campaign.opinion("SWI", "HAB") == -5.0  # the marriage ended
+    assert campaign.opinion("HAB", "SWI") is None  # no relation stored

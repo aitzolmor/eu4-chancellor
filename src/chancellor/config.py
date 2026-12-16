@@ -18,14 +18,6 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-DEFAULT_MODEL = "claude-sonnet-5-5"
-DEFAULT_EFFORT = "medium"
-# The player's API balance is small and fixed (D-028): what the app may spend in all, and
-# the most one question may cost, in US dollars.
-DEFAULT_API_BUDGET_USD = 5.0
-DEFAULT_QUESTION_CAP_USD = 0.50
-
-
 CONFIG_ENV = "CHANCELLOR_CONFIG"  # overrides where the user's config is (tests)
 
 
@@ -60,16 +52,12 @@ class Settings:
         save_dir: Folder where EU4 writes its ``.eu4`` save files.
         game_dir: EU4 installation folder (contains ``eu4.exe``, ``common/``,
             ``localisation/``). Used for readable names and game mechanics data.
-        api_key: API key for the LLM provider. Only required from Phase 2 onwards.
-        model: Model identifier used by the LLM client.
         language: Localisation language (e.g. ``"spanish"``). ``None`` means detect it
             from the game's ``settings.txt``.
-        effort: Effort level for the chat agent (``low``, ``medium``, ``high``, ``xhigh``,
-            ``max``): how much the model thinks before answering.
         hotkey: The panel's system-wide shortcut, e.g. ``ctrl+shift+space``. ``None``
             uses the default (:data:`chancellor.app.hotkey.DEFAULT_HOTKEY`).
-        api_budget_usd: The most the app may spend on the API in all, across sessions.
-        question_cap_usd: The most one question may cost.
+        stop_hotkey: The shortcut that stops the autonomous mode while it runs
+            (:data:`chancellor.app.hotkey.DEFAULT_STOP_HOTKEY` by default).
         auto_dock: Whether the panel docks by itself at start on two screens (D-106);
             ``CHANCELLOR_AUTO_DOCK=0`` turns it off.
         notifications: Whether a fired watch or a stop of the autonomous mode shows a
@@ -78,13 +66,9 @@ class Settings:
 
     save_dir: Path | None
     game_dir: Path | None
-    api_key: str | None
-    model: str = DEFAULT_MODEL
     language: str | None = None
-    effort: str = DEFAULT_EFFORT
     hotkey: str | None = None
-    api_budget_usd: float = DEFAULT_API_BUDGET_USD
-    question_cap_usd: float = DEFAULT_QUESTION_CAP_USD
+    stop_hotkey: str | None = None
     auto_dock: bool = True
     notifications: bool = True
 
@@ -94,7 +78,7 @@ def _read_dotenv(path: Path) -> dict[str, str]:
     values: dict[str, str] = {}
     if not path.is_file():
         return values
-    for raw_line in path.read_text(encoding="utf-8").splitlines():
+    for raw_line in path.read_text(encoding="utf-8-sig").splitlines():  # Notepad may mark it
         line = raw_line.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
@@ -126,13 +110,9 @@ def load_settings(dotenv_path: Path | None = None) -> Settings:
     return Settings(
         save_dir=get_path("EU4_SAVE_DIR"),
         game_dir=get_path("EU4_GAME_DIR"),
-        api_key=get("ANTHROPIC_API_KEY"),
-        model=get("CHANCELLOR_MODEL") or DEFAULT_MODEL,
         language=get("EU4_LANGUAGE"),
-        effort=get("CHANCELLOR_EFFORT") or DEFAULT_EFFORT,
         hotkey=get("CHANCELLOR_HOTKEY"),
-        api_budget_usd=_dollars(get("CHANCELLOR_API_BUDGET_USD"), DEFAULT_API_BUDGET_USD),
-        question_cap_usd=_dollars(get("CHANCELLOR_QUESTION_CAP_USD"), DEFAULT_QUESTION_CAP_USD),
+        stop_hotkey=get("CHANCELLOR_STOP_HOTKEY"),
         auto_dock=_switch(get("CHANCELLOR_AUTO_DOCK")),
         notifications=_switch(get("CHANCELLOR_NOTIFICATIONS")),
     )
@@ -143,12 +123,3 @@ def _switch(value: str | None, default: bool = True) -> bool:
     if value is None:
         return default
     return value.strip().lower() not in ("0", "no", "false", "off")
-
-
-def _dollars(value: str | None, default: float) -> float:
-    """A non-negative amount of dollars from the environment, or ``default``."""
-    try:
-        amount = float(value) if value else default
-    except ValueError:
-        return default
-    return amount if amount >= 0 else default

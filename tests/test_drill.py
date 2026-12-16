@@ -138,6 +138,19 @@ def test_a_model_takes_the_next_step(tmp_path: Path):
     assert not idle.passed and "prepared no action" in render_model_drill(idle, "qwen")
 
 
+# --- the drills that run anywhere: the trimmed save, no game files (D-128) --------------
+
+FIXTURES = Path(__file__).parent / "fixtures"
+TRIMMED = load_drills(FIXTURES / "drills_trimmed.toml")
+
+
+@pytest.mark.parametrize("drill", TRIMMED, ids=[d.id for d in TRIMMED])
+def test_the_drills_on_the_trimmed_save(drill: Drill, tmp_path: Path):
+    run = dry_run(Saves(FIXTURES, None, "english").toolbox(drill, tmp_path), drill)
+    failures = check(run)
+    assert not failures, render_dry_run(run, failures)
+
+
 # --- the committed drills, on the developer's saves -------------------------------------
 
 

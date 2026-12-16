@@ -77,11 +77,11 @@ def test_settings_come_from_env_then_dotenv_then_the_user_config(tmp_path: Path,
 
 
 def test_writing_the_config_keeps_other_keys():
-    write_user_config({"ANTHROPIC_API_KEY": "kept", "EU4_GAME_DIR": "/old"})
+    write_user_config({"CHANCELLOR_HOTKEY": "kept", "EU4_GAME_DIR": "/old"})
     path = write_user_config({"EU4_GAME_DIR": "/new"})
     assert path == user_config_path()
     text = path.read_text(encoding="utf-8")
-    assert "ANTHROPIC_API_KEY=kept" in text and "EU4_GAME_DIR=/new" in text
+    assert "CHANCELLOR_HOTKEY=kept" in text and "EU4_GAME_DIR=/new" in text
     assert "EU4_GAME_DIR=/old" not in text
 
 

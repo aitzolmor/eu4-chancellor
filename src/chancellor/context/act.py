@@ -25,10 +25,12 @@ from chancellor.context.armies import armies_of, find_army
 from chancellor.context.campaign import Campaign, as_list, count_regiments, land_armies
 from chancellor.context.guide import steps as guide_steps
 from chancellor.context.guide import ui
+from chancellor.files import load_json, locked, save_with_backup
 from chancellor.save.parser import LazyBlock, get_all
 
 ACTIONS_FILE = "actions.json"
 KEPT = 20  # actions remembered
+LOST_NAMED = 6  # lost provinces named in a check
 
 # Kinds of recommendation (D-056) that can be carried out and checked in the save.
 SUPPORTED = (
@@ -175,29 +177,24 @@ class ActionStore:
         self.path = path
 
     def all(self) -> list[Action]:
-        """Every remembered action (an unreadable file counts as empty)."""
-        try:
-            raw = json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return []
-        return [Action(**item) for item in raw if isinstance(item, dict)]
+        """Every remembered action."""
+        return load_json(self.path, lambda raw: [Action(**item) for item in raw], list)
 
     def add(self, action: Action) -> Action:
         """Remember a new action, giving it the next id."""
-        actions = self.all()
-        action.id = max((a.id for a in actions), default=0) + 1
-        self._write([*actions, action][-KEPT:])
+        with locked(self.path):
+            actions = self.all()
+            action.id = max((a.id for a in actions), default=0) + 1
+            self._write([*actions, action][-KEPT:])
         return action
 
     def update(self, action: Action) -> None:
         """Store a changed action."""
-        self._write([action if a.id == action.id else a for a in self.all()])
+        with locked(self.path):
+            self._write([action if a.id == action.id else a for a in self.all()])
 
     def _write(self, actions: list[Action]) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = self.path.with_suffix(".tmp")
-        temporary.write_text(json.dumps([asdict(a) for a in actions], indent=1), encoding="utf-8")
-        temporary.replace(self.path)
+        save_with_backup(self.path, json.dumps([asdict(a) for a in actions], indent=1))
 
 
 def prepare(
@@ -366,7 +363,7 @@ def prepare(
                     "change it)",
                 )
             )
-        before |= {"province": int(province), "building": key}
+        before |= {"province": int(province), "building": key, "cost": building_cost}
         place = data.get("name") or campaign.loc.province(province)
         title = f"Build {campaign.loc.get('building_' + key, '') or key} in {place}"
     elif kind in ("offer_alliance", "royal_marriage"):
@@ -691,6 +688,58 @@ def save_name(what: str, date: str) -> str:
     return f"chancellor before {text} {stamp}" if text else f"chancellor {stamp}"
 
 
+def holdings(campaign: Campaign, tag: str) -> dict[str, Any]:
+    """What an action should not change unasked: land, subjects, allies, religion (D-124)."""
+    country = campaign.country(tag) or {}
+    return {
+        "provinces": [p for p in as_list(country.get("owned_provinces")) if isinstance(p, int)],
+        "subjects": [str(t) for t in as_list(country.get("subjects"))],
+        "allies": [str(t) for t in as_list(country.get("allies"))],
+        "religion": country.get("religion"),
+    }
+
+
+def lost_provinces(campaign: Campaign, held: dict[str, Any]) -> str:
+    """The provinces held before that a country not under the player owns now, named."""
+    country = campaign.country(campaign.player) or {}
+    ours = {campaign.player, *(str(t) for t in as_list(country.get("subjects")))}
+    lost = []
+    for province in held.get("provinces") or []:
+        data = campaign.province(province) or {}
+        owner = data.get("owner")
+        if owner not in ours:
+            to = f" (now {campaign.name(str(owner))}'s)" if owner else " (no owner now)"
+            lost.append(f"{data.get('name') or campaign.loc.province(province)}{to}")
+    more = f" and {len(lost) - LOST_NAMED} more" if len(lost) > LOST_NAMED else ""
+    return ", ".join(lost[:LOST_NAMED]) + more
+
+
+def side_effects(campaign: Campaign, action: Action) -> list[str]:
+    """What the country lost since the action was prepared, asked for or not (D-124).
+
+    The save cannot tell the action's doing from anything else that happened meanwhile,
+    so these are facts to look at, not a verdict.
+    """
+    held = action.before.get("holdings")
+    if not isinstance(held, dict):
+        return []
+    now = holdings(campaign, campaign.player)
+    found = []
+    lost = lost_provinces(campaign, held)
+    if lost:
+        found.append(f"provinces lost: {lost}")
+    annexed = action.target if action.kind == "annex_subject" else None
+    subjects = [t for t in held["subjects"] if t not in now["subjects"] and t != annexed]
+    if subjects:
+        found.append(f"no longer subjects: {', '.join(campaign.name(t) for t in subjects)}")
+    allies = [t for t in held["allies"] if t not in now["allies"]]
+    if allies:
+        found.append(f"no longer allies: {', '.join(campaign.name(t) for t in allies)}")
+    if held.get("religion") and held["religion"] != now["religion"]:
+        found.append(f"religion changed to {campaign.text(str(now['religion']))}")
+    return found
+
+
 def verify(campaign: Campaign, action: Action) -> tuple[bool | None, str]:
     """Whether the newest save shows the action done.
 
@@ -834,6 +883,10 @@ def verify(campaign: Campaign, action: Action) -> tuple[bool | None, str]:
         demands = [int(p) for p in before.get("demands") or []]
         if not done:
             return False, "still at war with it"
+        if before.get("terms") == "white_peace":
+            lost = lost_provinces(campaign, before.get("holdings") or {})
+            if lost:
+                return False, f"the war is over, but not by a white peace: you lost {lost}"
         if not demands:
             return True, "the war is over"
         gained = [p for p in demands if (campaign.province(p) or {}).get("owner") == tag]

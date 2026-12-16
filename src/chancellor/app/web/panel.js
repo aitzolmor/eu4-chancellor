@@ -3,7 +3,6 @@
 
 import { highlightChart, renderCharts } from "./charts.js";
 import { LANGUAGES, language, setLanguage, t, translatePage } from "./i18n.js";
-import { renderMarkdown } from "./markdown.js";
 
 const $ = (id) => document.getElementById(id);
 let readAt = null;
@@ -162,11 +161,9 @@ function renderMeta(status) {
 function render(status) {
   setText("country", `${status.name} (${status.tag})`);
   renderMeta(status);
-  // The War tab only while at war (D-091); back to the campaign when the war ends.
-  const atWar = Boolean(status.wars && status.wars.length);
-  $("tab-war").hidden = !atWar;
-  if (!atWar && currentTab === "war") showTab("campaign");
-  if (atWar && currentTab === "war") loadWarRoom();
+  // The War tab is always there: the war room while at war (D-091), and a war simulated
+  // before declaring it (D-122).
+  if (currentTab === "war") loadWarRoom();
   if (currentTab === "roadmap") loadRoadmap();
 
   show("ready");
@@ -348,44 +345,11 @@ async function setUpHotkey() {
   hint.replaceChildren(keys, ` ${what}`);
 }
 
-// --- API chat (build order step 6, D-020, D-028) ---------------------------------------
-// Off by default and only for this session. Turning it on asks once per session; while it
-// is on, the header shows what has been spent of the budget.
-let chat = { mode: "claude_desktop" };
-let confirmedThisSession = false;
-let answer = null; // the assistant bubble being streamed: { text, body, tools, frame }
-
-const dollars = (value) => `$${Number(value ?? 0).toFixed(2)}`;
-// One question usually costs cents: show a tenth of a cent.
-const cents = (value) => `$${Number(value ?? 0).toFixed(3)}`;
-
-function showChatMode(state) {
-  chat = { ...chat, ...state };
-  const on = chat.mode === "api";
-  $("chat-desktop").setAttribute("aria-pressed", String(!on));
-  $("chat-api").setAttribute("aria-pressed", String(on));
-  $("chat-api").disabled = !on && !chat.api_available;
-  $("chat-api").title = chat.api_available ? "" : chat.reason ?? "";
-  $("api-badge").hidden = !on;
-  setText("api-badge", t("API · {spent} of {budget} spent", { spent: dollars(chat.spent), budget: dollars(chat.budget) }));
-  setText(
-    "chat-hint",
-    on
-      ? t("API chat on: {model}, up to {cap} a question.", { model: chat.model, cap: dollars(chat.question_cap) })
-      : t("The chat runs in Claude Desktop and reads the same save."),
-  );
-  $("tab-chat").hidden = !on;
-  if (!on && currentTab === "chat") showTab("campaign");
-  setBusy(Boolean(chat.busy));
-}
-
 let currentTab = "campaign";
 
-// Three tabs: Campaign (the default), Charts (D-045) and Chat (only in API mode).
 function showTab(name) {
-  if (name === "chat" && chat.mode !== "api") name = "campaign";
   currentTab = name;
-  for (const tab of ["campaign", "roadmap", "claude", "war", "charts", "chat"]) {
+  for (const tab of ["campaign", "roadmap", "claude", "war", "charts"]) {
     $(`tab-${tab}`).setAttribute("aria-selected", String(tab === name));
   }
   $("content").hidden = name !== "campaign";
@@ -393,8 +357,6 @@ function showTab(name) {
   $("roadmap").hidden = name !== "roadmap";
   $("claude").hidden = name !== "claude";
   $("charts").hidden = name !== "charts";
-  $("chat").hidden = name !== "chat";
-  if (name === "chat") $("chat-input").focus();
   if (name === "charts") loadCharts();
   if (name === "war") loadWarRoom();
   if (name === "roadmap") loadRoadmap();
@@ -449,6 +411,8 @@ function sideComparison(totals) {
 // One table of every country at war, sortable by any column (D-110).
 const COUNTRY_COLUMNS = [
   { key: "name", label: "Country", text: true, value: (f) => f.name },
+  // Only in a simulated war (D-122): how likely each country is to come.
+  { key: "likelihood", label: "Joins", value: (f) => (f.likelihood ? LIKELIHOODS.indexOf(f.likelihood) : undefined), format: (v) => t(LIKELIHOOD_TEXT[LIKELIHOODS[v]]), ascending: true, optional: true },
   { key: "infantry", label: "Inf", value: (f) => f.infantry },
   { key: "cavalry", label: "Cav", value: (f) => f.cavalry },
   { key: "artillery", label: "Art", value: (f) => f.artillery },
@@ -470,7 +434,8 @@ function countriesTable(war, redraw) {
     ...war.ours.map((f) => ({ ...f, side: "ours" })),
     ...war.theirs.map((f) => ({ ...f, side: "theirs" })),
   ];
-  const column = COUNTRY_COLUMNS.find((c) => c.key === warSort.key) || COUNTRY_COLUMNS[0];
+  const columns = COUNTRY_COLUMNS.filter((c) => !c.optional || rows.some((r) => c.value(r) !== undefined));
+  const column = columns.find((c) => c.key === warSort.key) || columns.find((c) => c.key === "force");
   rows.sort((a, b) => {
     const x = column.value(a);
     const y = column.value(b);
@@ -482,12 +447,12 @@ function countriesTable(war, redraw) {
   const wrap = el("div", "countries");
   const table = el("table", "war-table sortable");
   const head = el("tr");
-  for (const c of COUNTRY_COLUMNS) {
+  for (const c of columns) {
     const mark = c.key === warSort.key ? (warSort.descending ? " ▼" : " ▲") : "";
     const th = el("th", c.key === warSort.key ? "sorted" : "", t(c.label) + mark);
     th.title = t("Sort by this column");
     th.addEventListener("click", () => {
-      warSort.descending = warSort.key === c.key ? !warSort.descending : !c.text;
+      warSort.descending = warSort.key === c.key ? !warSort.descending : !(c.text || c.ascending);
       warSort.key = c.key;
       redraw();
     });
@@ -497,7 +462,8 @@ function countriesTable(war, redraw) {
   const shown = warSort.all ? rows : rows.slice(0, COUNTRIES_SHOWN);
   for (const f of shown) {
     const tr = el("tr", f.side);
-    for (const c of COUNTRY_COLUMNS) {
+    if (f.roles) tr.title = f.roles.join("; ");
+    for (const c of columns) {
       const v = c.value(f);
       const text = v === undefined || v === null ? "–" : c.format ? c.format(v) : c.text ? v : number.format(v);
       tr.append(el("td", "", text));
@@ -594,7 +560,107 @@ async function loadWarRoom() {
   } catch (error) {
     setText("war-loading", t("War room unavailable: {error}", { error }));
   }
+  loadWarCandidates();
 }
+
+// --- A war before declaring it (D-122) ---------------------------------------------------
+const LIKELIHOODS = ["certain", "likely", "possible", "unlikely"];
+const LIKELIHOOD_TEXT = { certain: "Certain", likely: "Likely", possible: "Possible", unlikely: "Unlikely" };
+const REASON_TEXT = { rival: "your rival", "rivals you": "rivals you", neighbour: "neighbour" };
+let lastSimulation = null;
+
+async function loadWarCandidates() {
+  try {
+    const result = await window.pywebview.api.war_candidates();
+    if (!result.ok) return;
+    const list = $("sim-list");
+    const chips = $("sim-chips");
+    list.replaceChildren();
+    chips.replaceChildren();
+    for (const c of result.countries) {
+      const option = el("option");
+      option.value = c.name;
+      option.label = c.why.map((w) => t(REASON_TEXT[w] || w)).join(", ");
+      list.append(option);
+    }
+    for (const c of result.countries.slice(0, 8)) {
+      const chip = el("button", "chip", c.name);
+      chip.type = "button";
+      chip.title = c.why.map((w) => t(REASON_TEXT[w] || w)).join(", ");
+      chip.addEventListener("click", () => {
+        $("sim-country").value = c.name;
+        simulateWar(c.tag);
+      });
+      chips.append(chip);
+    }
+  } catch (error) {
+    // the chips are a convenience; the box still takes any name
+  }
+}
+
+async function simulateWar(target) {
+  if (!target) return;
+  const body = $("sim-body");
+  body.replaceChildren(el("p", "quiet", t("Working out who would fight…")));
+  try {
+    const result = await window.pywebview.api.war_simulation(target);
+    if (!result.ok) {
+      body.replaceChildren(el("p", "quiet", t("Could not simulate it: {error}", { error: result.error })));
+      return;
+    }
+    lastSimulation = result.war;
+    body.replaceChildren(renderSimulation(result.war));
+  } catch (error) {
+    body.replaceChildren(el("p", "quiet", t("Could not simulate it: {error}", { error })));
+  }
+}
+
+function renderSimulation(war) {
+  const box = el("div", "sim-result");
+  const draw = () => box.replaceWith(renderSimulation(war));  // re-sort in place
+  box.append(el("h3", "", t("You against {name}", { name: war.name })));
+  const warnings = el("ul", "sim-warnings");
+  if (war.truce) {
+    const ends = war.truce.ends || "?";
+    warnings.append(el("li", "danger", t("Truce until about {date}: declaring now breaks it.", { date: ends })));
+  }
+  if (war.allies_against.length) {
+    warnings.append(el("li", "danger", t("Allies of yours bound to defend them: {names}.", { names: war.allies_against.join(", ") })));
+  }
+  if (war.coalition) {
+    const text = t("Coalition risk: {level}. They hold {ae} aggressive expansion against you; {count} countries in the world are at 50 or more.", {
+      level: t({ low: "low", medium: "medium", high: "high" }[war.coalition.level] || war.coalition.level),
+      ae: war.coalition.target_ae,
+      count: war.coalition.at_threshold,
+    });
+    warnings.append(el("li", war.coalition.level === "low" ? "" : "danger", text));
+  }
+  if (war.neutral.length) {
+    warnings.append(el("li", "", t("Tied to both sides, likely to stay out: {names}.", { names: war.neutral.join(", ") })));
+  }
+  if (warnings.childElementCount) box.append(warnings);
+  const grid = el("div", "war-grid");
+  const left = el("div", "war-column");
+  const right = el("div", "war-column");
+  left.append(el("h3", "", t("Expected: who is certain or likely to come")));
+  left.append(sideComparison(war.totals));
+  const worst = war.worst.theirs;
+  left.append(el("p", "quiet", t("Worst case, if every possible defender comes: {regiments} regiments, force {force}.", {
+    regiments: number.format(worst.regiments),
+    force: number.format(Math.round(worst.force)),
+  })));
+  right.append(el("h3", "", t("Countries")));
+  right.append(countriesTable(war, draw));
+  grid.append(left, right);
+  box.append(grid);
+  box.append(el("p", "quiet", t("Allies answer a call to arms by the game's own factors: trust, attitudes, other wars, truces, debt and distance. Hover a country to see them.")));
+  return box;
+}
+
+$("sim-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  simulateWar($("sim-country").value.trim());
+});
 
 // --- The roadmap (D-094) ---------------------------------------------------------------
 const STEP_LABEL = { done: "Done", current: "Now", next: "Later" };
@@ -748,154 +814,11 @@ window.addEventListener("resize", () => {
   resizeTimer = setTimeout(drawCharts, 150);
 });
 
-function askToTurnOn() {
-  const text = t(
-    "Each question is billed to your API key: {model}, effort {effort}, up to {cap} a question. " +
-      "{spent} of {budget} spent so far. It stays on until you switch back or close the app.",
-    {
-      model: chat.model,
-      effort: chat.effort,
-      cap: dollars(chat.question_cap),
-      spent: dollars(chat.spent),
-      budget: dollars(chat.budget),
-    },
-  );
-  setText("api-confirm-text", text);
-  $("api-confirm").hidden = false;
-  $("api-confirm-yes").focus();
-}
-
-async function setChatMode(mode) {
-  $("api-confirm").hidden = true;
-  const result = await window.pywebview.api.set_chat_mode(mode);
-  if (!result.ok) {
-    status(result.error, "error");
-    return;
-  }
-  showChatMode(result);
-  if (mode === "api") {
-    setMenu(false);
-    showTab("chat");
-    status(t("API chat on: questions are billed."));
-  } else {
-    status(t("Back to Claude Desktop."));
-  }
-}
-
-$("chat-desktop").addEventListener("click", () => setChatMode("claude_desktop"));
-$("chat-api").addEventListener("click", () => {
-  if (chat.mode === "api") return;
-  if (confirmedThisSession) setChatMode("api");
-  else askToTurnOn();
-});
-$("api-confirm-yes").addEventListener("click", () => {
-  confirmedThisSession = true;
-  setChatMode("api");
-});
-$("api-confirm-no").addEventListener("click", () => {
-  $("api-confirm").hidden = true;
-});
 $("tab-campaign").addEventListener("click", () => showTab("campaign"));
-$("tab-chat").addEventListener("click", () => showTab("chat"));
 $("tab-charts").addEventListener("click", () => showTab("charts"));
 $("tab-war").addEventListener("click", () => showTab("war"));
 $("tab-roadmap").addEventListener("click", () => showTab("roadmap"));
 $("tab-claude").addEventListener("click", () => showTab("claude"));
-
-function setBusy(busy) {
-  $("chat-send").disabled = busy;
-  $("chat-send").textContent = t(busy ? "Answering…" : "Send");
-}
-
-function bubble(role, text = "") {
-  $("chat-empty").hidden = true;
-  const item = document.createElement("article");
-  item.className = `bubble ${role}`;
-  const tools = document.createElement("p");
-  tools.className = "tools";
-  tools.hidden = true;
-  const body = document.createElement("div");
-  body.className = "body";
-  if (role === "user") body.textContent = text;
-  item.append(tools, body);
-  $("chat-log").append(item);
-  item.scrollIntoView({ block: "end" });
-  return { item, body, tools };
-}
-
-function renderAnswer() {
-  if (!answer) return;
-  answer.frame = null;
-  answer.body.innerHTML = renderMarkdown(answer.text);
-  answer.item.scrollIntoView({ block: "end" });
-}
-
-async function sendToApi(question) {
-  const text = question.trim();
-  if (!text) return;
-  bubble("user", text);
-  const pending = bubble("assistant");
-  pending.body.innerHTML = `<p class="quiet">${t("Thinking…")}</p>`;
-  answer = { ...pending, text: "", frame: null };
-  setBusy(true);
-  const result = await window.pywebview.api.ask_api(text);
-  if (!result.ok) {
-    answer.body.innerHTML = "";
-    answer.body.append(Object.assign(document.createElement("p"), { className: "error", textContent: result.error }));
-    answer = null;
-    setBusy(false);
-  }
-}
-
-window.addEventListener("chat-delta", (event) => {
-  if (!answer) return;
-  answer.text += event.detail.text;
-  if (!answer.frame) answer.frame = requestAnimationFrame(renderAnswer);
-});
-
-window.addEventListener("chat-tool", (event) => {
-  if (!answer) return;
-  answer.tools.hidden = false;
-  const chip = document.createElement("span");
-  chip.textContent = event.detail.name.replaceAll("_", " ");
-  answer.tools.append(chip);
-});
-
-window.addEventListener("chat-done", (event) => {
-  const { cost, note } = event.detail;
-  if (answer) {
-    renderAnswer();
-    if (note) answer.body.append(Object.assign(document.createElement("p"), { className: "note", textContent: note }));
-    answer.item.append(Object.assign(document.createElement("p"), { className: "cost", textContent: cents(cost) }));
-    answer = null;
-  }
-  showChatMode(event.detail);
-});
-
-window.addEventListener("chat-error", (event) => {
-  if (answer) {
-    renderAnswer();
-    answer.body.append(Object.assign(document.createElement("p"), { className: "error", textContent: event.detail.error }));
-    answer = null;
-  }
-  showChatMode(event.detail);
-});
-
-$("chat-form").addEventListener("submit", (event) => {
-  event.preventDefault();
-  if ($("chat-send").disabled) return;
-  const input = $("chat-input");
-  sendToApi(input.value);
-  input.value = "";
-});
-
-// Enter sends, Shift+Enter starts a new line.
-$("chat-input").addEventListener("keydown", (event) => {
-  if (event.key === "Enter" && !event.shiftKey) {
-    event.preventDefault();
-    $("chat-form").requestSubmit();
-  }
-});
 
 // Autonomous mode (D-070): the banner and the frame while it runs, and Stop; after it
 // stops, the run's report until the player closes it (D-075). The decisions themselves
@@ -966,6 +889,7 @@ function showAutonomy(state) {
     $("autonomy-title").textContent = t("Claude is playing");
     $("autonomy-goal").textContent = `${t("Goal #{goal}: {text} ({mode} mode).", { goal: state.goal, text: state.goal_text, mode: state.mode })}${drill}${stopping}`;
     $("autonomy-stop").disabled = Boolean(state.stop_requested);
+    $("autonomy-stop").textContent = t("Stop") + (state.stop_keys ? ` (${state.stop_keys})` : "");
     return;
   }
   const more = t(" Its decisions are in the Claude tab.");
@@ -1004,7 +928,6 @@ function showLanguage() {
 function redraw() {
   translatePage();
   showLanguage();
-  showChatMode({});
   setUpHotkey();
   if (lastAutonomy) showAutonomy(lastAutonomy);
   if (lastStatus) {
@@ -1038,7 +961,6 @@ async function start() {
   if (autonomy.ok) showAutonomy(autonomy.autonomy);
   await setUpLayout();
   setUpHotkey();
-  showChatMode(await window.pywebview.api.chat_mode());
   load();
 }
 

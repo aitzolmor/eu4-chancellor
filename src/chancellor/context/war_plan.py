@@ -164,6 +164,7 @@ def war_plan(
     strengths: dict[str, float] | None = None,
     positions: dict[int, tuple[float, float]] | None = None,
     terrain: Any = None,
+    cost_modifier: float = 0.0,
 ) -> WarPlan:
     """Plan one of the player's wars.
 
@@ -180,9 +181,10 @@ def war_plan(
         positions: Each province's city on the map, for marching days (D-097).
         terrain: Each province's terrain (``game.terrain.TerrainMap``), for marching
             days and supply limits.
+        cost_modifier: The player's ``province_warscore_cost`` (D-126).
     """
     tag = campaign.player
-    peace = peace_options(campaign, war, live=live, wars=wars)
+    peace = peace_options(campaign, war, live=live, wars=wars, cost_modifier=cost_modifier)
     ours = [a for t in war.our_side if campaign.exists(t) for a in armies_of(campaign, t, kinds)]
     mine = [a for a in ours if a.tag == tag]
     theirs = [

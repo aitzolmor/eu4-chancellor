@@ -14,6 +14,7 @@ import threading
 from collections.abc import Callable
 
 DEFAULT_HOTKEY = "ctrl+shift+space"
+DEFAULT_STOP_HOTKEY = "ctrl+shift+x"  # only while the autonomous mode runs (D-124)
 
 _MODIFIERS = {"alt": 0x0001, "ctrl": 0x0002, "control": 0x0002, "shift": 0x0004, "win": 0x0008}
 _MOD_NOREPEAT = 0x4000  # one message per press, not one per auto-repeat

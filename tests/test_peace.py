@@ -54,6 +54,17 @@ def test_costs_match_the_peace_screen():
     assert [province_cost(d) for d in (5, 25, 22, 24)] == [4.0, 20.0, 17.6, 19.2]
 
 
+def test_the_takers_modifier_changes_what_provinces_cost():
+    campaign = _campaign()
+    (war,) = war_reports(campaign)
+    plain, cheaper = peace_options(campaign, war), peace_options(campaign, war, cost_modifier=-0.2)
+    cost = {p.name: p.cost for p in cheaper.provinces}
+    assert cost["Barlad"] == 3.2 and cost["Poznan"] == 16.0
+    assert cheaper.releases == plain.releases  # only provinces change
+    assert "Provinces cost you -20% war score" in render_peace(campaign, [cheaper])
+    assert "Provinces cost you" not in render_peace(campaign, [plain])
+
+
 def test_what_can_be_demanded():
     campaign = _campaign()
     (war,) = war_reports(campaign)

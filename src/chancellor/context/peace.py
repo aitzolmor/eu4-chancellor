@@ -4,7 +4,8 @@ Each demand in a peace deal costs war score; a deal can spend up to the war scor
 side has (and never more than 100). The costs here are the ones the game's peace screen
 showed on the user's 1.37 campaign, which differ from the wiki (written for 1.24):
 
-* **A province** costs 0.8 × its development: 25 development, 20.0%. No extra per
+* **A province** costs 0.8 × its development: 25 development, 20.0%, changed by the
+  taker's ``province_warscore_cost`` (ideas, reforms, missions; D-126). No extra per
   province, for the capital, buildings, trade or for not being occupied: Poznan, Barlad,
   Varsovia and fifteen more Polish and Lithuanian provinces all matched to the decimal.
 * **Releasing a subject** of the enemy costs 0.4 × what its provinces would cost, up to
@@ -41,7 +42,7 @@ from chancellor.context.war_check import COALITION_AE, NEAR_COALITION_AE
 from chancellor.context.wars import WarReport, development, war_score
 from chancellor.save.parser import get_all
 
-PROVINCE_COST = 0.8  # war score per development, as the 1.37 peace screen shows it
+PROVINCE_COST = 0.8  # PEACE_COST_DEMAND_PROVINCE, a development; the peace screen agrees
 RELEASE_SUBJECT = 0.4  # share of the subject's province costs
 MAX_RELEASE_SUBJECT = 100.0  # MAX_PEACE_COST_CANCEL_SUBJECT
 MAX_DEAL = 100.0  # MAX_WARSCORE
@@ -137,6 +138,7 @@ class PeaceOptions:
         development: Enemy country → ``(own development, with its non-tributary subjects)``.
         others: Other terms (D-114): cores returned, nations released, vassalisation and
             the treaties that depend on the two countries.
+        cost_modifier: The taker's change of what provinces cost (D-126).
     """
 
     war: WarReport
@@ -146,6 +148,7 @@ class PeaceOptions:
     releases: list[tuple[str, str, float]] = field(default_factory=list)
     development: dict[str, tuple[float, float]] = field(default_factory=dict)
     others: list[OtherTerm] = field(default_factory=list)
+    cost_modifier: float = 0.0
 
 
 @dataclass
@@ -258,13 +261,23 @@ def best_deal(options: PeaceOptions, wanted: list[int] | None = None) -> Deal | 
     return Deal(chosen, left >= REPARATIONS, budget)
 
 
-def province_cost(development_points: float) -> float:
-    """War score a province costs in a peace: 0.8 × development."""
-    return round(PROVINCE_COST * development_points, 1)
+def province_cost(development_points: float, modifier: float = 0.0) -> float:
+    """War score a province costs in a peace: 0.8 × development.
+
+    Args:
+        development_points: Its development.
+        modifier: The taker's ``province_warscore_cost`` (-0.1: 10% less).
+    """
+    return round(PROVINCE_COST * development_points * max(1 + modifier, 0.0), 1)
 
 
 def peace_options(
-    campaign: Campaign, war: WarReport, tag: str | None = None, live: Any = None, wars: int = 1
+    campaign: Campaign,
+    war: WarReport,
+    tag: str | None = None,
+    live: Any = None,
+    wars: int = 1,
+    cost_modifier: float = 0.0,
 ) -> PeaceOptions:
     """What ``tag``'s side (the player's by default) can demand in a war.
 
@@ -274,6 +287,7 @@ def peace_options(
         tag: The country demanding.
         live: The probe mod's war score (``live.war_score.LiveWarScore``), if any.
         wars: How many wars the country is in (the exact live score needs one).
+        cost_modifier: The country's ``province_warscore_cost``, from the game files.
     """
     tag = tag or campaign.player
     score, source = war_score(campaign, war, live, wars)
@@ -287,7 +301,7 @@ def peace_options(
         if campaign.subject_type(tag, str(s)) not in _NON_SOVEREIGN
     ]
     goal = war.goal[1] if war.goal else None
-    options = PeaceOptions(war, score, source)
+    options = PeaceOptions(war, score, source, cost_modifier=cost_modifier)
     for enemy in war.their_side:
         country = campaign.country(enemy) or {}
         own = float(country.get("raw_development") or 0)
@@ -316,7 +330,7 @@ def peace_options(
                     str(data.get("name") or campaign.loc.province(province)),
                     enemy,
                     dev,
-                    province_cost(dev),
+                    province_cost(dev, cost_modifier),
                     occupied,
                     claimant,
                     province == goal,
@@ -458,6 +472,11 @@ def render_peace(campaign: Campaign, all_options: list[PeaceOptions], listed: in
             "",
             f"- War score: {budget}. A deal spends up to it (100 at most).",
         ]
+        if options.cost_modifier:
+            lines.append(
+                f"- Provinces cost you {options.cost_modifier:+.0%} war score (your ideas, "
+                "reforms, missions...), counted below."
+            )
         for enemy, (own, total) in options.development.items():
             if total > own:
                 lines.append(

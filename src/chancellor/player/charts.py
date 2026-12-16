@@ -1,6 +1,6 @@
 """Pointing the player at a chart of the panel's Charts tab (D-068).
 
-The model answers in Claude Desktop (or the panel's API chat) while the charts live in
+The model answers in Claude Desktop while the charts live in
 the panel, another process. The ``show_chart`` tool writes a small request file next to
 the player's context; the panel watches it, opens its Charts tab and marks that chart.
 The tool also returns the chart's numbers, so the model cites what the player sees.
@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from chancellor.files import write_text
 from chancellor.player.journal import NUMBERS, TREND_ROWS, _fmt, _sample
 
 REQUEST_FILE = "chart_request.json"
@@ -67,10 +68,7 @@ def request_path(context_file: Path) -> Path:
 def write_request(path: Path, chart: str) -> dict[str, Any]:
     """Ask the panel to show a chart. Returns what was written."""
     request = {"chart": chart, "at": time.time_ns()}
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(".tmp")
-    temporary.write_text(json.dumps(request), encoding="utf-8")
-    temporary.replace(path)  # the panel never reads half a file
+    write_text(path, json.dumps(request))  # the panel never reads half a file
     return request
 
 

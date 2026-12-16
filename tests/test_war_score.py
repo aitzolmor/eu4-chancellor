@@ -71,7 +71,7 @@ def test_get_wars_shows_the_live_score_beside_the_quarterly_one(tmp_path: Path):
     )
     text = render_wars(campaign, [war], live=live)
     assert "- War score: +88 against Polonia (exact, the probe mod on 1537.11.22)." in text
-    assert "- War score recorded by the game at its last quarterly check: 87." in text
+    assert "- War score recorded by the game at its last quarterly check: +87 for our side." in text
     assert "- We occupy 1 province (" in text  # singular
     without = render_wars(campaign, [war])
     assert "or monthly from the probe mod" in without

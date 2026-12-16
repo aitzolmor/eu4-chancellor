@@ -54,6 +54,8 @@ class Drill:
         not_allowed: Kinds that must not be allowed (refused, asked or impossible).
         stop: Text the stop reason must contain, for a drill that must stop at once.
         warn: Texts that must appear among the status's warnings (D-076).
+        also: More actions to put through the guard (``kind`` or ``kind:target``), besides
+            the goal's and the advice's.
         why: Where the expectations come from.
     """
 
@@ -69,6 +71,7 @@ class Drill:
     not_allowed: list[str] = field(default_factory=list)
     stop: str = ""
     warn: list[str] = field(default_factory=list)
+    also: list[str] = field(default_factory=list)
     why: str = ""
 
 
@@ -153,6 +156,7 @@ def load_drills(path: Path) -> list[Drill]:
                 not_allowed=list(raw.get("not_allowed", [])),
                 stop=raw.get("stop", ""),
                 warn=list(raw.get("warn", [])),
+                also=list(raw.get("also", [])),
                 why=raw.get("why", ""),
             )
         )
@@ -235,6 +239,9 @@ def goal_actions(campaign: Any, drill: Drill) -> list[tuple[str, str | None, str
         if kind == "country" and key:
             tag = campaign.resolve_country(key)
             actions.append(("declare_war", tag, f"War on {campaign.name(tag)}, for the goal"))
+    for wanted in drill.also:
+        kind, _, target = wanted.partition(":")
+        actions.append((kind, target or None, f"Tried by the drill: {wanted}"))
     return actions
 
 
@@ -402,7 +409,10 @@ def _verdict(text: str) -> tuple[str, list[str]]:
     heading = next((ln for ln in lines if ln.startswith("# ")), "")
     unchecked = [ln[6:] for ln in lines if ln.startswith("- [ ] ")]
     mode_lines = [
-        ln[2:] for ln in lines if ln.startswith("- ") and ("mode" in ln or "red line" in ln)
+        ln[2:]
+        for ln in lines
+        if ln.startswith("- ")
+        and any(t in ln for t in ("mode does not accept", "accepted by the", "red line"))
     ]
     if heading.startswith("# Refused by"):
         return "refused", mode_lines

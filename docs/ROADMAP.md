@@ -108,7 +108,6 @@ own context with the Phase 2–3 tools. See [VISION.md](VISION.md) for the comfo
 - [x] `chancellor mcp`: MCP server so Claude Desktop uses the same tools with a Claude
   subscription (no API key, no per-question billing); `chancellor mcp-config` prints the
   Claude Desktop entry
-- [ ] First live run with a real API key; tune the system prompt and effort
 - [x] Desktop app design: hybrid chat (D-020), pywebview shell (D-021), layout and views
   in [UI_DESIGN.md](UI_DESIGN.md)
 - [x] `app.ui`: pywebview panel with the header (country, date, save) and key numbers
@@ -132,10 +131,9 @@ own context with the Phase 2–3 tools. See [VISION.md](VISION.md) for the comfo
   `CHANCELLOR_AUTO_DOCK=0` turns it off
 - [x] Quick questions (copy the prompt and bring Claude Desktop forward) and a
   system-wide hotkey, `Ctrl+Shift+Space` by default (D-026); verified live on two
-  screens with EU4 running as administrator. Sending them to the API tab comes with
-  that tab
-- [x] API chat tab behind the player's chat-mode switch (D-020), on a budget (D-028):
-  priced responses, a cap per question, a running total across sessions, Sonnet 5.5
+  screens with EU4 running as administrator
+- [x] API chat tab behind the player's chat-mode switch (D-020), on a budget (D-028);
+  removed with `chancellor chat` and `llm.client` on 2026-12-16 (D-129)
 - [x] Evaluation set of real questions with expected answers (D-058): `evals/*.toml`,
   run by `chancellor eval` and by `pytest` where the set's save exists
 - [ ] Answer quality of the chat. First live question (2026-11-14, Sonnet 5.5 at
@@ -464,9 +462,8 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
 - [ ] The panel while Claude Desktop uses the computer: it hides apps it was not
   granted; check whether granting the Chancellor panel keeps it on screen
 - [ ] Then a Castile run (Granada, Spain)
-- Deferred (2026-11-23, the user's call; revisit after the first live run): *Stop* on
-  the floating icon and the hotkey, and a coloured frame round the game's window. The
-  panel's banner and *Stop* stay the way to stop it
+- Deferred (2026-11-23, the user's call): *Stop* on the floating icon, and a coloured
+  frame round the game's window. The *Stop* shortcut was built in D-124
 
 ## Real-time data (prototype, D-044)
 
@@ -522,7 +519,43 @@ war, mercenaries after scrolling their list). Ideas from watching it play:
   asks Claude Desktop for one and the tab fills in by itself. Unseen if possible;
   otherwise like the early quick questions (the prompt pasted into Claude Desktop).
   Built (D-110): it cannot be unseen (Claude Desktop takes no message from other
-  programs; only the paid API could answer unseen), so the button pastes and sends it.
+  programs), so the button pastes and sends it.
+
+### Consolidation after an outside review (2026-12-16)
+
+No new features until these are done. Each claim was checked before being listed.
+
+- [x] War figures: the sign for a defender, separate peaces, several wars, a vassal's
+  overlord (D-123)
+- [x] The autonomous mode: a Stop that cannot be lost, its shortcut, no run started over,
+  stricter modes, unexpected losses reported (D-124)
+- [ ] Check in the game: Stop and its shortcut during a real run
+- [x] The player's data: an unreadable file is set aside and its last good version used,
+  and the panel and the MCP server take turns to write (D-125)
+- [x] Smaller ones: what a province costs the taker (`province_warscore_cost`), the 999
+  point cap, byte order marks, the exit code of `eval --model`, the cache and the code
+  that fills it (D-126). `stability < 1` read without its operator: no game file has one
+- [x] `context/tools.py` split by area (D-127); drills on the trimmed save and the
+  executables' build in CI (D-128); `handoff.md` and `ARCHITECTURE.md` brought up to date
+- [x] The API chat removed (D-129), with its settings and the `anthropic` dependency;
+  its errors went with it
+- [ ] Not checked yet from the review: the siege tables, the supply limit, how many
+  tokens the tool definitions take, the shortcut's working folder
+
+### Findings from the user's own play (2026-12-12)
+
+- [x] Allies' opinions read too low: the save leaves out alliance, religion and other
+  fixed modifiers (D-120)
+- [ ] Allies said to stay out because "already in another war" while the game said they
+  would come: not reproduced on the 1648 save; check the next case against the game's
+  call-to-arms window
+- [x] Docked on two screens, Claude Desktop ran off the right edge (its minimum width,
+  D-121)
+- [x] Claude Desktop blank after opening it with the panel running, and after the panel
+  closed (D-121: restored in two steps with a repaint, docked whenever it appears)
+- [ ] Check the blank window fix on the user's screens
+- [x] The War tab before a war: a simulated war against any country, both sides with
+  their allies (D-122)
 
 ### Idea: a war room and a roadmap tab for the panel (2026-11-27, the user's)
 
@@ -557,9 +590,6 @@ Was not scheduled. The tools should not require a Claude subscription or the Ant
   clients, some of them free or running local models (Ollama, LM Studio). Test one,
   document it, and let `mcp-config` write that client's configuration. Which clients
   support local MCP servers well changes quickly: check when doing it.
-- **Costlier step, only if worth it:** let the panel's API chat talk to other providers
-  through an OpenAI-compatible API. Today `llm.client` is Anthropic-specific (streaming,
-  caching, thinking, and the per-model prices of the budget, D-028).
 - **Risk:** small and local models handle tools and long results (the briefing) worse,
   so answers would be free but weaker. The computed mechanics in the tools help a
   weaker model most.
@@ -598,5 +628,4 @@ what *the player* cares about.
 - Constraints to design around: watches are only as fresh as the last save (a monthly
   autosave keeps them close to real time); "weak" must become concrete numbers the
   player can see and adjust; watches and the journal persist in a small file in the
-  user's data folder; creating them through Claude Desktop costs nothing (D-016), and
-  the paid API is never involved unless the player switches it on (D-020).
+  user's data folder; creating them through Claude Desktop costs nothing (D-016).

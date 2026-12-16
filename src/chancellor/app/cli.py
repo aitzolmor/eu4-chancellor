@@ -11,7 +11,6 @@ from typing import Any
 
 from chancellor import __version__
 from chancellor.app.clipboard import ClipboardError, copy_to_clipboard
-from chancellor.app.state import state_dir
 from chancellor.config import Settings, load_settings, write_user_config
 from chancellor.context.ae import render_ae_section
 from chancellor.context.campaign import Campaign, CountryLookupError
@@ -23,6 +22,7 @@ from chancellor.context.tools import Toolbox, ToolInputError
 from chancellor.context.war_check import check_war, render_war_check
 from chancellor.context.world import render_world, world_overview
 from chancellor.discovery import find_game_installs, find_user_dir, game_version, is_game_dir
+from chancellor.files import state_dir
 from chancellor.game.ae_rules import AeRules
 from chancellor.game.cache import cache_dir, clear_cache
 from chancellor.game.coring_rules import CoringRules
@@ -338,16 +338,6 @@ def build_parser() -> argparse.ArgumentParser:
     wiki_search.add_argument("query", nargs="+", help="English game terms.")
     wiki_search.add_argument("--max", type=int, default=4, help="Results to show (default 4).")
 
-    chat = sub.add_parser(
-        "chat",
-        help="Chat with the Chancellor about your campaign (needs an Anthropic API key).",
-        description=(
-            "Ask questions in plain language; Claude looks up your save and the game files "
-            "with the same queries as the other commands. Reloads automatically when you save."
-        ),
-    )
-    chat.add_argument("--save", type=Path, help="Save file to use (default: the current one).")
-    chat.add_argument("--language", help="Name language (default: game setting).")
     return parser
 
 
@@ -555,17 +545,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             kept = f" (previous file kept as {backup.name})" if backup else ""
             print(f"Added the Chancellor to {path}{kept}.", file=sys.stderr)
             return 0
-        if args.command == "chat":
-            settings = load_settings()
-
-            def load(current: Settings) -> tuple[Campaign, Path]:
-                campaign, path = _load_campaign(args, current)
-                args.save = None  # after the first load, always follow the newest save
-                return campaign, path
-
-            from chancellor.app.chat import run_chat  # deferred: the SDK is slow to import
-
-            return run_chat(settings, load)
         if args.command == "probe":
             settings = load_settings()
             if settings.save_dir is None:
@@ -851,7 +830,11 @@ def _run_drills(args: argparse.Namespace) -> int:
 
 
 def _run_model_evals(args: argparse.Namespace) -> int:
-    """Ask a model the evaluation questions with the Chancellor's tools (D-062)."""
+    """Ask a model the evaluation questions with the Chancellor's tools (D-062).
+
+    Returns:
+        1 if any answer fails, as the checks without a model do (D-058).
+    """
     import tempfile
 
     from chancellor.app.mcp_server import INSTRUCTIONS
@@ -866,6 +849,7 @@ def _run_model_evals(args: argparse.Namespace) -> int:
 
     settings = load_settings()
     ids = [i.strip() for i in args.cases.split(",")] if args.cases else None
+    failed = 0
     for path in args.files or eval_files():
         evalset = load_eval(path)
         with tempfile.TemporaryDirectory() as work:
@@ -887,7 +871,8 @@ def _run_model_evals(args: argparse.Namespace) -> int:
                 ),
             )
         _write_stdout(render_model_results(evalset, args.model, results))
-    return 0
+        failed += sum(1 for r in results if not r.passed)
+    return 1 if failed else 0
 
 
 def _out(args: argparse.Namespace, result: Any, markdown: str) -> str:

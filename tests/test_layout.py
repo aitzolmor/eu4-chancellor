@@ -7,6 +7,7 @@ from chancellor.app.layout import (
     IconPlace,
     Monitor,
     Rect,
+    fit_chat,
     icon_place,
     icon_rect,
     monitor_at,
@@ -55,6 +56,20 @@ def test_overlay_widens_to_what_claude_desktop_accepts():
     assert plan.chat == Rect(1337, 797, 903, 531)
     assert plan.panel.left == 1337 and plan.panel.width == 903
     assert overlay_layout(MAIN.work, 5000, "left").chat.width == 2240  # never off-screen
+
+
+def test_two_screens_give_claude_desktop_the_width_it_accepts():
+    # The user's second screen: 1366 px at 100%. Claude Desktop's 40% is 546 px, but it
+    # will not go below ~604, so it ran 58 px off the right edge (D-121).
+    laptop = Monitor("DISPLAY7", Rect(2240, 424, 1366, 768), Rect(2240, 424, 1366, 720), 96, False)
+    plan = plan_layout([MAIN, laptop], MAIN)
+    assert plan.chat.width == 546
+    fitted = fit_chat(plan, 604)
+    assert fitted.chat == Rect(3002, 424, 604, 720)
+    assert fitted.chat.right == laptop.work.right
+    assert fitted.panel == Rect(2240, 424, 762, 720)
+    assert fit_chat(plan, 500) == plan  # narrower is fine as it is
+    assert fit_chat(plan, 5000).panel.width == layout.MIN_PANEL_WIDTH
 
 
 def test_without_a_known_game_monitor_the_primary_is_home():

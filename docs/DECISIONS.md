@@ -154,7 +154,7 @@ mission target (e.g. Venice) stays visible.
 
 ## D-015 — Chat agent: terminal first, manual streaming loop, Opus 5.5
 
-**Date:** 2026-11-13 · **Status:** Accepted; model, effort and limits superseded by D-028
+**Date:** 2026-11-13 · **Status:** Accepted; model, effort and limits superseded by D-028; the API chat removed by D-129
 
 - **Terminal first.** `chancellor chat` ships the whole agent (tools, loop, save
   following) before any window code. The desktop window (D-005, D-006) will reuse
@@ -253,7 +253,7 @@ variables.
 
 ## D-020 — Hybrid chat: Claude Desktop by default, the API only on the player's request
 
-**Date:** 2026-11-13 · **Status:** Accepted
+**Date:** 2026-11-13 · **Status:** Accepted; the API chat removed by D-129
 
 The vision placed an API-driven chat inside the Chancellor's window. Since D-016 the same
 tools also work in Claude Desktop through MCP, covered by the player's subscription,
@@ -425,7 +425,7 @@ before the game sees it, so a player who uses that combination in game can pick 
 
 ## D-028 — The API chat runs on a budget: Sonnet 5.5, priced responses, hard caps
 
-**Date:** 2026-11-14 · **Status:** Accepted (supersedes the model and effort of D-015)
+**Date:** 2026-11-14 · **Status:** Accepted (supersedes the model and effort of D-015); the API chat removed by D-129
 
 The player's API balance is 5 EUR and will not be topped up. As built for D-015, one
 unlucky question could have spent all of it: 64,000 output tokens per request and up to
@@ -3052,3 +3052,213 @@ to war" needed two watches. `create_watch` takes `match`: `all` (the default, as
 before) or `any` (`and`/`or` are forgiven). It is stored with the watch, older watches
 read back as `all`, and `get_player_context` lists an `any` watch's conditions after
 "Any of:".
+
+## D-120 — Opinion: the modifiers the save does not store
+
+**Date:** 2026-12-12 · **Status:** Accepted (fixes the briefings' opinions)
+
+The user asked Claude whether to declare a war, and Claude said some allies thought
+little of Austria; in the game they were well disposed. The save's `cached_sum` only adds
+the dated modifiers in a relation's `opinion` list (events, improved relations, the
+universal empire, AE). The "fixed state" modifiers of
+`common/opinion_modifiers/00_opinion_modifiers.txt` are worked out by the game and never
+written: in the user's 1648 save the Palatinate's opinion of Austria read -20, with an
+alliance (+50) and the same religion (+25) missing. `Campaign.opinion` now adds alliance
++50, royal marriage +25, same religion +25, a guarantee by the other country +10, trade
+power transferred either way +20, fighting a war together +25 or against each other -20
+(`Campaign.fixed_opinion`, values from the 1.37 file). Dynasty, differing religions,
+cores and claims, rivalry and subjects are not counted, so the figure is "about".
+
+The calls to arms never used the opinion (they score trust and attitudes, D-095), so
+their verdicts are unchanged; the "already in another war" verdict (-1000, D-109) could
+not be reproduced on this save, where no ally is at war, and is left to check in game.
+
+## D-121 — Docking: Claude Desktop's minimum width, a repaint and docking it when it appears
+
+**Date:** 2026-12-12 · **Status:** Accepted (refines D-022, D-106 and D-110)
+
+Three faults the user met on two screens. Claude Desktop will not shrink below about
+600 pixels; on their 1366-pixel second screen its 40% share is 546, so it ran 58 pixels
+off the right edge. As the overlay already did, docking now reads the width it accepted
+and, on two screens, keeps its right edge on the screen's and narrows the panel
+(`fit_chat`, never below 480 pixels).
+
+Claude Desktop also stayed blank when it opened after the panel, and again after the
+panel closed, until docking resized it or the process was killed (closing it with its X
+only hides it). Undocking moved and sized it in one call, often onto a screen with
+another scaling; it now moves first and sizes after, as docking does, and ends with a
+one-pixel resize that makes it paint. The panel also docks Claude Desktop whenever its
+window appears (it gave up after 90 seconds before), which docks it again after it is
+hidden and reopened; undocking by hand stops this. The blank window is an inference from
+the code (a resize fixed it every time), still to confirm on the user's screens.
+
+## D-122 — A war simulated before declaring it
+
+**Date:** 2026-12-12 · **Status:** Accepted (extends D-091)
+
+The user found the War tab worth reading but only there at war, when the choice is made.
+The tab is now always shown; below the war room, *Simulate a war* takes a country (chips
+for rivals, those rivalling the player and neighbours, or any name or tag) and shows
+both sides as the war check lines them up, the player's allies and subjects and the
+target's included, each with its forces, quality and chance of joining (a sortable
+*Joins* column; hovering a row gives its role and the call to arms' factors). The split
+bars compare what each side is expected to bring (certain and likely), with the enemy's
+worst case under them, as the war check's balance does, and the warnings come first: a
+truce to break, allies of the player bound to the other side, the coalition risk.
+`context.war_simulation` turns the war check into plain values with the war room's own
+`forces` and totals, so both read the same.
+
+## D-123 — War figures from our side, for those still fighting
+
+**Date:** 2026-12-16 · **Status:** Accepted (fixes D-063 and D-102)
+
+An outside review of the repository found four wrong war figures; each was reproduced
+with a small save first. The save keeps `last_warscore_quarter` from the attacker's side.
+`wars.war_score` turned it round for a defender, but the peace advice and `get_wars` read
+it raw, so a defender losing at -70 was told "the war is won enough to take what you
+want". Everything now goes through `war_score`.
+
+`persistent_attackers` and `persistent_defenders` list everyone who ever fought.
+Countries that made a separate peace are now set apart (`WarReport.our_left`,
+`their_left`): their losses count, their armies, forts and provinces do not. The war
+check passed no number of wars to `war_score`, so with two wars it could show the other
+one's live score as exact. And attacking a vassal now brings its overlord's other
+subjects and allies (a tributary's overlord only might come), in the war check and in the
+War tab's simulation.
+
+## D-124 — A Stop that cannot be lost, and a stricter prudent mode
+
+**Date:** 2026-12-16 · **Status:** Accepted (refines D-070, D-076 and D-087)
+
+The same review showed that *Stop* could be lost: it was a field of `autonomy.json`, and
+a tool that had loaded the state before the press wrote it back without it. The request
+now has a file of its own, `autonomy.stop`, naming the run (`Autonomy.run`); only the
+panel writes it, and no tool clears it: another run has another id. `prepare_action`
+reads it before and after its checks and answers STOP instead of steps. A click Claude
+has already been told to make can still happen.
+
+*Stop* also has a shortcut, Ctrl+Shift+X (`CHANCELLOR_STOP_HOTKEY`), since the panel may
+be hidden while Claude uses the computer. It is registered only while Claude plays, so
+other programs keep it the rest of the time, and a Windows notification confirms it.
+
+`start_autonomy` refuses while a run is going (a drill can be replaced) and points to
+`autonomy_resume`; the last run is kept in `autonomy_previous.json`.
+
+The modes now cover what they promised:
+
+- a war without a casus belli is for the desperate mode only, and one that could not be
+  confirmed (the probe mod did not check it) asks the player;
+- seizing land and revoking privileges anger the estates: not when prudent;
+- annexing a subject cannot be undone: it always asks;
+- a building that leaves under three months of expenses is refused when prudent,
+  counting the buildings already allowed since the save;
+- at peace, hiring (advisors, mercenaries, regiments) while the balance is negative is
+  the `deficit` cost, which was defined but never used;
+- loans beyond three (urgent) or five (desperate) in a run ask the player;
+- an action both refused by the mode and crossing a red line is refused, not asked.
+
+`verify_action` says what else the country lost since the action was prepared
+(provinces, subjects, allies, its religion), and a white peace that cost land is *not
+done*. The save asked for before a risky action must be newer than the request, and its
+step says to check the name box before Enter. It is still advice: nothing holds the
+action back until the save exists.
+
+State files shared by the panel and the MCP server are written by `chancellor.files`,
+with a temporary file per writer and retries when Windows holds the target. So far the
+autonomous mode and the prepared actions use it; the player's context and the journal
+followed in D-125.
+
+## D-125 — The player's files are never erased, and change in turns
+
+**Date:** 2026-12-16 · **Status:** Accepted (extends D-124)
+
+The context, the journal, the prepared actions and the app's `state.json` all treated an
+unreadable file as an empty one, and the next write replaced it: one truncated file
+would have cost every goal and the whole history, or set the API spending back to zero.
+The panel and the MCP server also changed the same files with no turns: each loads the
+whole file, edits it and writes it back, so the later write lost the other's change.
+
+All of them now go through `chancellor.files`:
+
+- **Damaged** (not JSON, or the wrong shape): renamed to
+  `<name>.unreadable-<when>.json`, and the version before the last change, kept in
+  `<name>.json.bak`, takes its place. At most the last change is lost.
+  `get_player_context` asks Claude to tell the player while such a file exists.
+- **Refused** by the system (another program holds it): tried again for a third of a
+  second, then an error. It is never read as empty.
+- **Turns:** a change holds a system lock on `<name>.lock` from reading to writing.
+  Windows frees it when the program ends, so a crash leaves nothing locked. It waits up
+  to ten seconds, then says another program is writing. A plain read takes no lock, as
+  files are replaced in one step.
+
+The lock sits beside the file, not in a temporary folder or as a named object, because
+Claude Desktop's processes see private copies of `AppData` (D-039). Replacing an entry's
+text is now one write instead of three. `autonomy.json` keeps its simpler rule: only the
+MCP server writes it, and *Stop* has its own file (D-124).
+
+`state_dir` moved to `chancellor.files`, so `player` and `wiki` no longer import `app`.
+Not covered: two computers changing the same file through OneDrive.
+
+## D-126 — Smaller errors from the review, and what a province costs *you*
+
+**Date:** 2026-12-16 · **Status:** Accepted (corrects D-064)
+
+- **Province costs in a peace.** The 0.8 a development measured in D-064 is the game's
+  `PEACE_COST_DEMAND_PROVINCE`, not a figure of one campaign, but the taker's
+  `province_warscore_cost` was left out. The user's Austria had none in 1537, when it was
+  measured; in 1648 its Diplomatic ideas make it -20%. `peace_options`, the war plan and
+  the peace the autonomous mode asks for now count it, and `get_peace_options` says so.
+  Releasing a subject keeps its own measured cost.
+- **Points stop at 999**, so "affordable in N months" no longer counts past them.
+- **A byte order mark** (Notepad writes one) no longer hides the first line of `.env` or
+  makes `continue_game.json`, the launcher's settings or a state file unreadable.
+- **`chancellor eval --model`** exits 1 when an answer fails, as `eval` did.
+- **The game-data cache** knows the code that parsed it: a hash of `game/*.py` and the
+  parser is in the fingerprint, so forgetting to bump `CACHE_FORMAT` cannot serve old
+  data. Each program writes its own temporary file.
+- **Not changed:** the parser drops comparison operators (`stability < 1`). No script in
+  `common`, `events`, `missions` or `decisions` of 1.37 uses one; only a mod's could be
+  misread. The parser's docstring says so.
+
+## D-127 — The tools in one module an area
+
+**Date:** 2026-12-16 · **Status:** Accepted
+
+`context/tools.py` had grown to 2,800 lines: the definitions, 33 tools and the game data
+they share. It is now `context/toolbox/`: `definitions` (what the model is told, and the
+check of what it sends), `base` (the save, the game data, lookups over both) and one
+class an area on top of it: `countries`, `wars`, `player`, `actions`, `autonomy`.
+`context/tools.py` joins them into `Toolbox` and stays what everything else imports.
+
+The methods were moved by a script and compared as syntax trees: none changed. Classes
+joined by inheritance, not separate objects, because the tools call each other (a war
+plan needs the peace, the autonomous mode needs everything) and the tests and the panel
+use `Toolbox` as one thing.
+
+`save`, `game`, `context`, `player`, `live` and `wiki` do not import `app`; a test keeps
+it so.
+
+## D-128 — CI builds the executables and runs drills
+
+**Date:** 2026-12-16 · **Status:** Accepted
+
+The drills of the autonomous mode need whole saves, so CI skipped all of them.
+`tests/fixtures/drills_trimmed.toml` has three on the trimmed save (D-107), without the
+game files: what each mode allows, refuses or asks. A drill can name more actions to try
+(`also`). A second job builds the executables on Windows and runs `chancellor.exe` on the
+same save: a module PyInstaller misses, or a page left out, now fails before a release.
+Python 3.13 joins 3.11 and 3.12.
+
+## D-129 — No API chat: the chat is Claude Desktop
+
+**Date:** 2026-12-16 · **Status:** Accepted (supersedes D-015, D-020 and D-028)
+
+The player decided to remove the chat that billed the Anthropic API: they play through
+Claude Desktop, which has the same tools at no extra cost (D-016), and the outside review
+had found errors in it that nobody would meet. Out go `chancellor chat`, the panel's API
+mode with its tab and badge, `llm.client`, `llm.cost`, `app.chat`, `app.api_chat`,
+`app.budget`, the settings they read and the `anthropic` dependency.
+
+`llm.local` stays: `eval --model` and `drill --model` measure a local model with it, at no
+cost (D-062). `ANTHROPIC_API_KEY` and the `CHANCELLOR_*` settings of the chat are ignored
+where they are still written, and so is the total spent in `state.json`.

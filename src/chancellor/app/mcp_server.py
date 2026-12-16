@@ -1,7 +1,7 @@
 """MCP server: the Chancellor's tools inside Claude Desktop (``chancellor mcp``).
 
 The Model Context Protocol lets Claude Desktop start a local program and call its tools.
-This server exposes the same queries as the CLI and the API chat (D-009, D-016), so a
+This server exposes the same queries as the CLI (D-009, D-016), so a
 player with a Claude subscription can use them in Claude Desktop with no API key and no
 per-question billing.
 
@@ -27,6 +27,7 @@ from chancellor.app.frozen import command
 from chancellor.config import Settings
 from chancellor.context.campaign import Campaign, CountryLookupError
 from chancellor.context.tools import TOOL_DEFINITIONS, Toolbox, ToolInputError
+from chancellor.files import write_text
 from chancellor.live.gamelog import game_log_for
 from chancellor.player.context import context_path
 from chancellor.save.loader import find_current_save
@@ -500,7 +501,7 @@ def write_client_config(
     data: dict[str, Any] = {}
     backup = None
     if path.is_file():
-        text = path.read_text(encoding="utf-8")
+        text = path.read_text(encoding="utf-8-sig")
         data = json.loads(text) if text.strip() else {}
         if not isinstance(data, dict):
             raise ValueError(f"{path} is not a JSON object")
@@ -511,6 +512,5 @@ def write_client_config(
         **(servers if isinstance(servers, dict) else {}),
         **desktop_config(settings, executable)["mcpServers"],
     }
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    write_text(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
     return backup

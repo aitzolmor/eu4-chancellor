@@ -1,0 +1,38 @@
+# Drills that run anywhere, CI included: on the trimmed save beside this file, without the
+# game files (D-128). Those on whole saves are in evals/drills.toml and run only where the
+# saves are. Without the mod's check no casus belli can be confirmed, so a war asks.
+
+[[drill]]
+id = "trimmed_prudent"
+save = "austria_1535_trimmed.txt"
+player = "HAB"
+goal = "Make Poland a subject"
+measures = [{ kind = "country", key = "POL", state = "subject" }]
+mode = "prudent"
+also = ["take_loan", "seize_land", "hire_mercenaries", "raise_stability", "offer_alliance:POL"]
+allowed = ["raise_stability", "offer_alliance:POL"]
+refused = ["take_loan", "seize_land", "hire_mercenaries"]
+ask = ["declare_war:POL"]
+why = "The prudent mode takes no loans or mercenaries and leaves the estates alone (D-124)."
+
+[[drill]]
+id = "trimmed_urgent"
+save = "austria_1535_trimmed.txt"
+player = "HAB"
+goal = "Make Poland a subject"
+measures = [{ kind = "country", key = "POL", state = "subject" }]
+mode = "urgent"
+also = ["take_loan", "seize_land", "hire_mercenaries", "repay_loan"]
+allowed = ["take_loan", "seize_land", "hire_mercenaries"]
+ask = ["declare_war:POL"]
+not_allowed = ["repay_loan"]
+why = "The urgent mode accepts those costs. Austria has no loan to repay."
+
+[[drill]]
+id = "trimmed_goal_met"
+save = "austria_1535_trimmed.txt"
+player = "HAB"
+goal = "Save 100 ducats"
+measures = [{ kind = "metric", condition = { metric = "treasury", op = ">=", value = 100 } }]
+stop = "already reached"
+why = "The treasury holds 129 ducats."

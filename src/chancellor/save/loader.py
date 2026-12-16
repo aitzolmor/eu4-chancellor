@@ -134,7 +134,7 @@ def _save_from_continue_game(save_dir: Path) -> Path | None:
     """Resolve the save referenced by ``continue_game.json``, if usable."""
     user_dir = save_dir.parent
     try:
-        data = json.loads((user_dir / CONTINUE_GAME_FILE).read_text(encoding="utf-8"))
+        data = json.loads((user_dir / CONTINUE_GAME_FILE).read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         return None
     filename = data.get("filename") if isinstance(data, dict) else None

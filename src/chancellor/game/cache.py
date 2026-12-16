@@ -3,8 +3,8 @@
 Parsing the game's script and localisation files takes several seconds per run, yet those
 files only change when the game is patched. Each loader passes the folders it reads, and
 the cache stores the parsed result together with a fingerprint of those folders: every
-file's relative path, size and modification time, plus the package version. If anything
-changes, the fingerprint changes and the data is parsed again.
+file's relative path, size and modification time, plus the code that parses them. If
+anything changes, the fingerprint changes and the data is parsed again.
 
 The cache lives in the user's cache folder (``%LOCALAPPDATA%/eu4-chancellor/cache`` on
 Windows). Set ``CHANCELLOR_CACHE_DIR`` to move it, or ``CHANCELLOR_NO_CACHE=1`` to
@@ -17,7 +17,9 @@ import hashlib
 import os
 import pickle
 import sys
+import threading
 from collections.abc import Callable, Iterable
+from functools import cache
 from pathlib import Path
 from typing import TypeVar
 
@@ -25,7 +27,7 @@ from chancellor import __version__
 
 T = TypeVar("T")
 
-# Bump when the shape of cached objects changes in a way the version would not catch.
+# The parsing code is in the fingerprint (D-126); bump this only for what it misses.
 # 2: area colours; 3: AE difficulty (D-034); 4: idea slots, efficiency (D-037);
 # 5: scripted effects in the game rules (D-057); 6: defined texts in the localisation;
 # 7: built-in government attributes (`heir = yes`); 10: privileges' conditions (D-098);
@@ -77,18 +79,39 @@ def cached(kind: str, sources: Iterable[Path], build: Callable[[], T]) -> T:
         folder.mkdir(parents=True, exist_ok=True)
         for stale in folder.glob(f"{kind}-*{_SUFFIX}"):
             stale.unlink(missing_ok=True)
-        temporary = entry.with_suffix(".tmp")
-        with temporary.open("wb") as file:
-            pickle.dump(value, file, protocol=pickle.HIGHEST_PROTOCOL)
-        temporary.replace(entry)
+        # A name of its own: the panel and the MCP server may parse the same files at once.
+        temporary = folder / f"{kind}.{os.getpid()}.{threading.get_ident()}.tmp"
+        try:
+            with temporary.open("wb") as file:
+                pickle.dump(value, file, protocol=pickle.HIGHEST_PROTOCOL)
+            temporary.replace(entry)
+        finally:
+            temporary.unlink(missing_ok=True)
     except OSError:
         pass  # caching is an optimisation; never fail the command because of it
     return value
 
 
+@cache
+def _code() -> str:
+    """Hash of the modules that parse the game files, so a change in them is seen.
+
+    The packaged executables hold no source files: there, the program itself counts.
+    """
+    digest = hashlib.sha256()
+    if getattr(sys, "frozen", False):
+        stat = Path(sys.executable).stat()
+        digest.update(f"{stat.st_size}|{stat.st_mtime_ns}".encode())
+    package = Path(__file__).resolve().parents[1]
+    for path in sorted([*package.glob("game/*.py"), package / "save" / "parser.py"]):
+        if path.is_file():
+            digest.update(path.read_bytes())
+    return digest.hexdigest()[:16]
+
+
 def fingerprint(kind: str, sources: Iterable[Path]) -> str:
-    """Hash of the package version and every source file's path, size and mtime."""
-    digest = hashlib.sha256(f"{__version__}|{CACHE_FORMAT}|{kind}".encode())
+    """Hash of the parsing code and every source file's path, size and mtime."""
+    digest = hashlib.sha256(f"{__version__}|{CACHE_FORMAT}|{_code()}|{kind}".encode())
     for source in sources:
         files = sorted(source.rglob("*")) if source.is_dir() else [source]
         digest.update(str(source).encode())

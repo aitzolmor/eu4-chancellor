@@ -20,7 +20,7 @@ def test_frozen_the_executables_run(monkeypatch, tmp_path: Path):
     assert frozen.command("app", windowed=True) == (tmp_path / "EU4 Chancellor.exe", [])
     run = shortcut.launch()
     assert (run.target, run.arguments) == (tmp_path / "EU4 Chancellor.exe", "")
-    entry = desktop_config(Settings(save_dir=None, game_dir=None, api_key=None))
+    entry = desktop_config(Settings(save_dir=None, game_dir=None))
     server = entry["mcpServers"]["eu4-chancellor"]
     assert server["command"] == str(tmp_path / "chancellor.exe") and server["args"] == ["mcp"]
 

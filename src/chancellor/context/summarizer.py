@@ -687,7 +687,7 @@ def _key_countries(ctx: _Context) -> str:
         rows.append(
             f"| {ctx.name(t)} ({t}) | {', '.join(dict.fromkeys(labels))} "
             f"| {_num(other.get('raw_development'), 0)} | {_regiments(other)} "
-            f"| {_mil_tech(other)} | {_opinion(ctx, other, ctx.tag)} |"
+            f"| {_mil_tech(other)} | {_opinion(ctx, t, ctx.tag)} |"
         )
     if len(rows) == 2:
         return ""
@@ -743,8 +743,8 @@ def _relation_to_player(ctx: _Context) -> str:
 
     rows = [
         ("Status", "; ".join(links) or "no direct ties"),
-        (f"Its opinion of {player_tag}", _opinion(ctx, c, player_tag)),
-        (f"{player_tag}'s opinion of it", _opinion(ctx, player, ctx.tag)),
+        (f"Its opinion of {player_tag}", _opinion(ctx, ctx.tag, player_tag)),
+        (f"{player_tag}'s opinion of it", _opinion(ctx, player_tag, ctx.tag)),
         ("Allies shared with the player", _tags(ctx, shared_allies) if shared_allies else None),
     ]
     table = [
@@ -775,13 +775,16 @@ def _mil_tech(country: dict[str, Any]) -> str:
     return str((country.get("technology") or {}).get("mil_tech", "?"))
 
 
-def _opinion(ctx: _Context, holder: dict[str, Any], target: str) -> str:
-    """``holder``'s opinion of ``target`` with its AI attitude, e.g. ``-46 (Rivalry)``."""
-    relation = (holder.get("active_relations") or {}).get(target)
+def _opinion(ctx: _Context, holder: str, target: str) -> str:
+    """``holder``'s opinion of ``target`` with its AI attitude, e.g. ``-46 (Rivalry)``.
+
+    The fixed modifiers the save leaves out (alliance, religion...) are added (D-120).
+    """
+    relation = ((ctx.campaign.country(holder) or {}).get("active_relations") or {}).get(target)
     if not isinstance(relation, dict):
         return "?"
-    opinion = relation.get("cached_sum")
-    text = _signed(opinion) if opinion is not None else "?"
+    opinion = ctx.campaign.opinion(holder, target)
+    text = _signed(round(opinion)) if opinion is not None else "?"
     attitude = relation.get("attitude")
     if isinstance(attitude, str):
         text += f" ({ctx.text(attitude)})"

@@ -200,6 +200,11 @@ class ModelResult:
         return self.case.tool in self.tools
 
     @property
+    def passed(self) -> bool:
+        """Whether it called the right tool and its answer has every fact."""
+        return self.right_tool and not self.missing and not self.error
+
+    @property
     def missing(self) -> list[str]:
         """Facts the answer should mention but does not (decimal commas allowed)."""
         text = self.answer.replace(",", ".")
@@ -235,7 +240,7 @@ def run_model_eval(
 def render_model_results(evalset: EvalSet, model: str, results: list[ModelResult]) -> str:
     """A report of a model's run: right tool, facts mentioned, time, per case."""
     right = sum(1 for r in results if r.right_tool)
-    complete = sum(1 for r in results if r.right_tool and not r.missing and not r.error)
+    complete = sum(1 for r in results if r.passed)
     total = sum(r.seconds for r in results)
     lines = [
         f"# Eval {evalset.name} with {model}: right tool {right} of {len(results)}, "
@@ -243,7 +248,7 @@ def render_model_results(evalset: EvalSet, model: str, results: list[ModelResult
         "",
     ]
     for r in results:
-        mark = "PASS" if r.right_tool and not r.missing and not r.error else "FAIL"
+        mark = "PASS" if r.passed else "FAIL"
         tools = ", ".join(r.tools) or "no tool"
         lines.append(f"- {mark} {r.case.id} ({r.seconds:.0f} s): called {tools}")
         if not r.right_tool:

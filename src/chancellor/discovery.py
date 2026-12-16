@@ -86,7 +86,7 @@ def is_game_dir(folder: Path) -> bool:
 def game_version(folder: Path) -> str | None:
     """The version in ``launcher-settings.json`` (``rawVersion``), if readable."""
     try:
-        data = json.loads((folder / "launcher-settings.json").read_text(encoding="utf-8"))
+        data = json.loads((folder / "launcher-settings.json").read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         return None
     value = data.get("rawVersion") or data.get("version") if isinstance(data, dict) else None

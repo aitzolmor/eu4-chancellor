@@ -39,7 +39,7 @@ def provider(save_dir: Path):
         loads.append(path)
         return Campaign.from_raw(load_save(path))
 
-    settings = Settings(save_dir=save_dir, game_dir=None, api_key=None)
+    settings = Settings(save_dir=save_dir, game_dir=None)
     return CampaignProvider(settings, load), loads
 
 
@@ -82,12 +82,12 @@ def test_provider_records_each_new_save_in_the_journal(provider, save_dir: Path)
 
 
 def test_provider_errors(tmp_path: Path):
-    no_dir = CampaignProvider(Settings(save_dir=None, game_dir=None, api_key=None), None)
+    no_dir = CampaignProvider(Settings(save_dir=None, game_dir=None), None)
     with pytest.raises(RuntimeError, match="EU4_SAVE_DIR"):
         no_dir.toolbox()
     empty = tmp_path / "empty"
     empty.mkdir()
-    no_saves = CampaignProvider(Settings(save_dir=empty, game_dir=None, api_key=None), None)
+    no_saves = CampaignProvider(Settings(save_dir=empty, game_dir=None), None)
     with pytest.raises(RuntimeError, match="No .eu4 files"):
         no_saves.toolbox()
 
@@ -184,9 +184,7 @@ def test_server_reports_lookup_errors_with_their_message(provider):
 
 
 def test_desktop_config():
-    settings = Settings(
-        save_dir=Path("C:/saves"), game_dir=Path("C:/game"), api_key="secret", language="spanish"
-    )
+    settings = Settings(save_dir=Path("C:/saves"), game_dir=Path("C:/game"), language="spanish")
     entry = desktop_config(settings, executable="python.exe")["mcpServers"][SERVER_NAME]
     assert entry["command"] == "python.exe"
     assert entry["args"] == ["-m", "chancellor.app.cli", "mcp"]

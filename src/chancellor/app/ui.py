@@ -14,9 +14,7 @@ Quick questions copy a ready-made prompt and bring Claude Desktop to the front, 
 system-wide shortcut (:mod:`chancellor.app.hotkey`) opens the overlay or Claude Desktop
 from inside the game. The app follows a second screen appearing or dropping while it
 runs (a Miracast link, for instance) and remembers where the icon was left
-(:mod:`chancellor.app.state`). By default the chat runs in Claude Desktop; the paid API
-chat (:mod:`chancellor.app.api_chat`) is a mode the player switches on for the session,
-within a budget (D-020, D-028).
+(:mod:`chancellor.app.state`). The chat runs in Claude Desktop (D-129).
 """
 
 from __future__ import annotations
@@ -32,8 +30,13 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from chancellor.app.api_chat import ApiChat
-from chancellor.app.hotkey import DEFAULT_HOTKEY, GlobalHotkey, HotkeyError, describe_hotkey
+from chancellor.app.hotkey import (
+    DEFAULT_HOTKEY,
+    DEFAULT_STOP_HOTKEY,
+    GlobalHotkey,
+    HotkeyError,
+    describe_hotkey,
+)
 from chancellor.app.icon_window import FloatingIcon
 from chancellor.app.layout import Docker, DockError, enable_dpi_awareness
 from chancellor.app.mcp_server import CampaignProvider
@@ -101,6 +104,8 @@ class PanelApi:
         self._provider = provider
         self._clock = clock
         self._hotkey: GlobalHotkey | None = None
+        self._stop_keys: str | None = None  # set when the app opens (D-124)
+        self._stop_hotkey: GlobalHotkey | None = None  # only while Claude plays
         self._game_dir = game_dir
         self._reforms: ImperialReformLibrary | None = None
         self._docker: Docker | None = None
@@ -110,8 +115,8 @@ class PanelApi:
         self._side = "right"  # the overlay side the player chose (set_overlay_side)
         self._redock = False  # docked when the second screen dropped: dock again on return
         self._quitting = False
+        self._undocked_by_hand = False
         self._stop_icon = threading.Event()
-        self._chat: ApiChat | None = None  # the paid API chat, when settings allow it
         self._announced: set[int] = set()  # fired watches already flashed (D-042)
         self._autonomy_file: Path | None = None  # set by run_panel (D-070)
         self._notify: Callable[[str, str], Any] | None = None  # Windows notifications (D-106)
@@ -199,22 +204,65 @@ class PanelApi:
             return {}
         return {w["id"]: str(w["description"]) for w in fired}
 
-    def _auto_dock(self, attempts: int = 45, interval: float = 2.0) -> bool:
-        """Dock on the second screen at start, once Claude Desktop is open (D-106).
+    def _auto_dock(self, interval: float = 2.0, rounds: int | None = None) -> bool:
+        """Dock whenever Claude Desktop's window appears, while the app runs (D-106, D-121).
 
-        Claude Desktop may start after the panel, so it tries every ``interval`` seconds
-        for a while; the page hears of it to show the undock button.
+        Claude Desktop may start long after the panel, and closing it with its X only
+        hides it; each time its window shows up again it is docked, which also makes it
+        paint (it stayed blank until docked). After the player undocks by hand it stops.
+
+        Args:
+            interval: Seconds between looks.
+            rounds: Looks before giving up (for tests); ``None`` runs until the app quits.
+
+        Returns:
+            Whether it docked at least once.
         """
-        for _ in range(attempts):
-            if self._quitting or self._mode != "two_screens":
-                return False
-            result = self.dock()
-            if result.get("ok"):
-                self._emit("layout-changed", {"docked": True})
-                return True
-            if self._stop_icon.wait(interval):
-                return False
-        return False
+        docked_to: int | None = None
+        done = False
+        count = 0
+        while not self._quitting and not self._undocked_by_hand:
+            if self._mode == "two_screens":
+                try:
+                    chat = self._get_docker().chat_window()
+                except (DockError, OSError):
+                    chat = None
+                if chat is None:
+                    docked_to = None
+                elif chat != docked_to and self.dock().get("ok"):
+                    docked_to, done = chat, True
+                    self._emit("layout-changed", {"docked": True})
+            count += 1
+            if (rounds is not None and count >= rounds) or self._stop_icon.wait(interval):
+                break
+        return done
+
+    def war_candidates(self) -> dict[str, Any]:
+        """Countries to offer in the War tab's simulation (D-122).
+
+        Returns:
+            ``{"ok": True, "countries": [{"tag", "name", "why"}]}`` or an error.
+        """
+        try:
+            countries = self._provider.toolbox().war_candidates()
+        except Exception as exc:  # noqa: BLE001 - the page shows any failure
+            return {"ok": False, "error": str(exc)}
+        return {"ok": True, "countries": countries}
+
+    def war_simulation(self, target: str) -> dict[str, Any]:
+        """Both sides of a war on ``target`` as they would line up (D-122).
+
+        Args:
+            target: A tag or a country's name, in any of the game's spellings.
+
+        Returns:
+            ``{"ok": True, "war": {...}}`` or ``{"ok": False, "error": "<message>"}``.
+        """
+        try:
+            war = self._provider.toolbox().war_simulation(target)
+        except Exception as exc:  # noqa: BLE001 - unknown country, no save...
+            return {"ok": False, "error": str(exc)}
+        return {"ok": True, "war": war}
 
     def trends(self) -> dict[str, Any]:
         """The journal's numbers over the campaign, for the Charts tab (D-045).
@@ -328,6 +376,7 @@ class PanelApi:
         """Put the docked windows back where they were."""
         if self._docker is not None:
             self._docker.undock()
+        self._undocked_by_hand = True  # the automatic docking stops (D-121)
         return {"ok": True}
 
     def toggle_overlay(self) -> dict[str, Any]:
@@ -406,7 +455,11 @@ class PanelApi:
     def _autonomy_detail(self, state: Autonomy | None) -> dict[str, Any] | None:
         """The autonomous mode's state for the page, in the panel's language."""
         fields = ("summary", "reason", "status", "mode", "text")
-        return self._in_language(_autonomy_detail(state), *fields)
+        detail = _autonomy_detail(state)
+        if detail is not None:
+            key = self._stop_hotkey
+            detail["stop_keys"] = describe_hotkey(key.text) if key and key.registered else ""
+        return self._in_language(detail, *fields)
 
     def set_panel_language(self, code: str) -> dict[str, Any]:
         """Choose the language of the panel's own words, and remember it.
@@ -536,7 +589,7 @@ class PanelApi:
         """Send Claude Desktop one of the panel's requests (D-110): ``roadmap`` for now.
 
         The message appears in Claude Desktop as if the player typed it: Claude Desktop
-        takes no message from other programs, and only the paid API could answer unseen.
+        takes no message from other programs.
 
         Returns:
             ``{"ok": True}`` or ``{"ok": False, "error": "<message>"}``.
@@ -550,27 +603,6 @@ class PanelApi:
         except (DockError, OSError) as exc:
             return {"ok": False, "error": str(exc)}
         return {"ok": True}
-
-    def chat_mode(self) -> dict[str, Any]:
-        """The chat mode in use and the API budget, for the menu and the header badge.
-
-        Claude Desktop unless the player switched the API chat on this session (D-020).
-        """
-        if self._chat is None:
-            return {"mode": "claude_desktop", "api_available": False, "reason": "Not set up."}
-        return self._chat.state()
-
-    def set_chat_mode(self, mode: str) -> dict[str, Any]:
-        """Switch the chat between ``claude_desktop`` and ``api`` (the page confirms first)."""
-        if self._chat is None:
-            return {"ok": False, "error": "The API chat is not set up."}
-        return self._chat.set_mode(mode)
-
-    def ask_api(self, question: str) -> dict[str, Any]:
-        """Ask the paid API chat; the answer streams to the page as ``chat-*`` events."""
-        if self._chat is None:
-            return {"ok": False, "error": "The API chat is not set up."}
-        return self._chat.ask(question, self._emit)
 
     def open_pdx_tools(self) -> dict[str, Any]:
         """Open PDX Tools in the browser and show the latest save in Explorer (D-067).
@@ -635,7 +667,8 @@ class PanelApi:
         running: bool | None = None
         while not self._stop_icon.wait(interval):
             state = load_autonomy(path)
-            stamp = state.updated if state else None
+            self._listen_for_stop(bool(state and state.running))
+            stamp = (state.updated, state.stop_requested) if state else None
             if stamp != last:
                 last = stamp
                 self._emit("autonomy-changed", self._autonomy_detail(state))
@@ -644,6 +677,29 @@ class PanelApi:
                 why = state.reason or state.status
                 self._notify("EU4 Chancellor: the autonomous mode stopped", why)  # D-106
             running = now
+        self._listen_for_stop(False)
+
+    def _listen_for_stop(self, running: bool) -> None:
+        """Hold the *Stop* shortcut only while Claude plays, so other programs keep it."""
+        if running and self._stop_hotkey is None and self._stop_keys is not None:
+            try:
+                self._stop_hotkey = GlobalHotkey(self._stop_keys, self._on_stop_hotkey)
+            except HotkeyError:
+                self._stop_keys = None  # a shortcut that cannot be read: the button stays
+                return
+            self._stop_hotkey.start()
+        elif not running and self._stop_hotkey is not None:
+            self._stop_hotkey.stop()
+            self._stop_hotkey = None
+
+    def _on_stop_hotkey(self) -> None:
+        """The *Stop* shortcut: the same as the panel's button, whichever window is in front."""
+        result = self.stop_autonomy()
+        if not result["ok"]:
+            return
+        self._emit("autonomy-changed", result["autonomy"])
+        if self._notify is not None:
+            self._notify("EU4 Chancellor: Stop received", "Claude stops before its next action")
 
     def show_requested_chart(self, request: dict[str, Any]) -> None:
         """Bring the panel up on the chart the Chancellor pointed to (D-068).
@@ -713,7 +769,6 @@ def run_panel(settings: Settings, load: Callable[[Path], Campaign]) -> None:
     api._docker = docker
     api._mode = "overlay" if one_screen else "two_screens"
     api._side = load_overlay_side() or "right"
-    api._chat = ApiChat(settings, api._provider.toolbox)
     api._notify = notify if settings.notifications else None
     api._language = settings.language or (
         detect_language(settings.save_dir.parent) if settings.save_dir else None
@@ -754,6 +809,7 @@ def run_panel(settings: Settings, load: Callable[[Path], Campaign]) -> None:
         api._hotkey = None
     if api._hotkey is not None:
         panel.events.closed += api._hotkey.stop
+    api._stop_keys = settings.stop_hotkey or DEFAULT_STOP_HOTKEY
 
     def started() -> None:
         if api._hotkey is not None:

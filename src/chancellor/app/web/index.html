@@ -11,7 +11,6 @@
     <div class="identity">
       <h1 id="country" class="country" data-i18n>Chancellor</h1>
       <p id="meta" class="meta" data-i18n>Reading your save…</p>
-      <p id="api-badge" class="api-badge" data-i18n-title title="The API chat is on: each question is billed" hidden></p>
     </div>
     <div class="header-actions">
       <button id="refresh" class="icon-button" type="button" data-i18n-title aria-label="Read the save again" title="Read the save again">
@@ -34,26 +33,12 @@
           <button id="side-right" type="button" aria-pressed="true" data-i18n>Right ▶</button>
         </div>
       </div>
-      <div id="chat-row" class="menu-group">
-        <span id="chat-label" class="menu-label" data-i18n>Chat in</span>
-        <div class="segmented" role="group" aria-labelledby="chat-label">
-          <button id="chat-desktop" type="button" aria-pressed="true">Claude Desktop</button>
-          <button id="chat-api" type="button" aria-pressed="false">API</button>
-        </div>
-      </div>
       <div id="language-row" class="menu-group">
         <span id="language-label" class="menu-label" data-i18n>Language</span>
         <div id="language-choice" class="segmented" role="group" aria-labelledby="language-label">
           <button type="button" data-language="en" aria-pressed="true">English</button>
           <button type="button" data-language="fr" aria-pressed="false">Français</button>
           <button type="button" data-language="es" aria-pressed="false">Español</button>
-        </div>
-      </div>
-      <div id="api-confirm" class="menu-confirm" hidden>
-        <p id="api-confirm-text"></p>
-        <div class="confirm-row">
-          <button id="api-confirm-yes" type="button" class="primary" data-i18n>Turn on</button>
-          <button id="api-confirm-no" type="button" data-i18n>Cancel</button>
         </div>
       </div>
       <p id="menu-hotkey" class="menu-hint" hidden></p>
@@ -77,14 +62,12 @@
 
   <p id="status" class="status" role="status" hidden></p>
 
-  <!-- Only while the API chat is on: the campaign view or the chat. -->
   <nav id="tabs" class="tabs" role="tablist">
     <button id="tab-campaign" type="button" role="tab" aria-selected="true" aria-controls="content" data-i18n>Campaign</button>
     <button id="tab-roadmap" type="button" role="tab" aria-selected="false" aria-controls="roadmap" data-i18n>Roadmap</button>
     <button id="tab-claude" type="button" role="tab" aria-selected="false" aria-controls="claude" data-i18n hidden>Claude</button>
-    <button id="tab-war" type="button" role="tab" aria-selected="false" aria-controls="war" data-i18n hidden>War</button>
+    <button id="tab-war" type="button" role="tab" aria-selected="false" aria-controls="war" data-i18n>War</button>
     <button id="tab-charts" type="button" role="tab" aria-selected="false" aria-controls="charts" data-i18n>Charts</button>
-    <button id="tab-chat" type="button" role="tab" aria-selected="false" aria-controls="chat" data-i18n hidden>Chat</button>
   </nav>
 
   <main id="content" aria-live="polite">
@@ -129,27 +112,27 @@
     <ol id="claude-entries" class="claude-entries"></ol>
   </section>
 
-  <!-- The war room (D-091): shown only while the country is at war. -->
+  <!-- The war room (D-091) and, at peace or at war, a war simulated before declaring it (D-122). -->
   <section id="war" class="war" role="tabpanel" aria-labelledby="tab-war" hidden>
     <p id="war-loading" class="quiet" data-i18n>Reading the war…</p>
     <div id="war-body"></div>
+    <article id="sim" class="war-card sim">
+      <h2 data-i18n>Simulate a war</h2>
+      <p class="quiet" data-i18n>Pick a country to see both sides as they would line up today, your allies and theirs included.</p>
+      <form id="sim-form" class="sim-pick">
+        <input id="sim-country" list="sim-list" autocomplete="off" data-i18n-placeholder placeholder="Any country, by name or tag" aria-label="Country to simulate a war against">
+        <datalist id="sim-list"></datalist>
+        <button id="sim-run" type="submit" data-i18n>Simulate</button>
+      </form>
+      <div id="sim-chips" class="sim-chips"></div>
+      <div id="sim-body"></div>
+    </article>
   </section>
 
   <section id="charts" class="charts" role="tabpanel" aria-labelledby="tab-charts" hidden>
     <p id="charts-loading" class="quiet" data-i18n>Reading the campaign journal…</p>
     <div id="charts-body"></div>
   </section>
-
-  <section id="chat" class="chat" role="tabpanel" aria-labelledby="tab-chat" hidden>
-    <div id="chat-log" class="chat-log" aria-live="polite">
-      <p id="chat-empty" class="quiet" data-i18n>Ask anything about your campaign. Each question is billed to your API key.</p>
-    </div>
-    <form id="chat-form" class="chat-form">
-      <textarea id="chat-input" rows="2" data-i18n-placeholder data-i18n-title placeholder="Ask the Chancellor…" aria-label="Your question"></textarea>
-      <button id="chat-send" type="submit" class="primary" data-i18n>Send</button>
-    </form>
-  </section>
-
 
   <script type="module" src="panel.js"></script>
 </body>

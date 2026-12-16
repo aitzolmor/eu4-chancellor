@@ -33,6 +33,7 @@ from chancellor.save.parser import get_all
 _LABELS = {"adm": "Administrative", "dip": "Diplomatic", "mil": "Military"}
 # A ruler is recorded under the key of how they came to the throne.
 _RULER_KEYS = ("monarch", "monarch_heir", "heir", "foreign_heir", "queen", "monarch_consort")
+POWER_CAP = 999  # monarch points stop accumulating here
 _MAX_WAIT_MONTHS = 600
 _LEADER_TYPES = {
     "general": "General",
@@ -550,7 +551,9 @@ def months_until_affordable(report: PowerReport, category: str) -> int | None:
     """Months until the next technology can be bought, saving every point for it.
 
     Points come in at the estimated monthly gain while the cost falls as the level's year
-    approaches. ``0`` means now; ``None`` means not within fifty years at this rate.
+    approaches. Points stop at :data:`POWER_CAP`, so a dearer technology waits until its
+    cost falls under it. ``0`` means now; ``None`` means not within fifty years at this
+    rate.
     """
     tech = report.techs.get(category)
     if tech is None:
@@ -558,7 +561,7 @@ def months_until_affordable(report: PowerReport, category: str) -> int | None:
     points = float(report.points[category])
     gain = report.monthly[category]
     for month in range(_MAX_WAIT_MONTHS + 1):
-        if points + gain * month >= tech.cost_after(month):
+        if min(points + gain * month, max(points, POWER_CAP)) >= tech.cost_after(month):
             return month
     return None
 

@@ -532,8 +532,8 @@ No new features until these are done. Each claim was checked before being listed
 - [x] The autonomous mode: a Stop that cannot be lost, its shortcut, no run started over,
   stricter modes, unexpected losses reported (D-124)
 - [ ] Check in the game: Stop and its shortcut during a real run
-- [ ] The player's data: an unreadable context or journal file is read as empty and then
-  overwritten; set it aside, and lock the files the panel and the MCP server share
+- [x] The player's data: an unreadable file is set aside and its last good version used,
+  and the panel and the MCP server take turns to write (D-125)
 - [ ] API chat: an answer cut off with a tool call pending, or a tool's unforeseen
   exception, leaves the conversation broken until a restart
 - [ ] Smaller ones: `stability < 1` read as `>= 1` (the parser drops the operator),

@@ -23,6 +23,7 @@ from typing import Any
 from chancellor.context.campaign import Campaign, as_list, count_regiments
 from chancellor.context.ledger import OTHER, RECURRING_EXPENSES, read_ledger
 from chancellor.context.wars import war_start
+from chancellor.files import load_json, locked, save_with_backup
 from chancellor.save.parser import LazyBlock, get_all
 
 FILE_NAME = "journal.json"
@@ -255,7 +256,7 @@ def changes(before: dict[str, Any], after: dict[str, Any], campaign: Campaign) -
 
 
 class JournalStore:
-    """Snapshots per campaign, in ``journal.json``. A missing or broken file is empty."""
+    """Snapshots per campaign, in ``journal.json``. A missing file is empty (D-125)."""
 
     def __init__(self, path: Path) -> None:
         """Use the file at ``path`` (created on the first write)."""
@@ -271,6 +272,10 @@ class JournalStore:
         Returns:
             Whether anything changed on disk.
         """
+        with locked(self.path):
+            return self._record(campaign_key, snapshot)
+
+    def _record(self, campaign_key: str, snapshot: dict[str, Any]) -> bool:
         data = self._load()
         snapshots = [s for s in data.get(campaign_key, []) if s.get("date") != snapshot["date"]]
         if snapshot in data.get(campaign_key, []):
@@ -290,18 +295,21 @@ class JournalStore:
             elif "others" in old:
                 years_with_others.add(year)
         data[campaign_key] = snapshots
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = self.path.with_suffix(".tmp")
-        temporary.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-        temporary.replace(self.path)
+        save_with_backup(self.path, json.dumps(data, ensure_ascii=False))
         return True
 
     def _load(self) -> dict[str, list[dict[str, Any]]]:
-        try:
-            raw = json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return {}
-        return raw if isinstance(raw, dict) else {}
+        return load_json(self.path, _campaigns, dict)
+
+
+def _campaigns(raw: Any) -> dict[str, list[dict[str, Any]]]:
+    """The journal's JSON, if it has a journal's shape."""
+    if not isinstance(raw, dict) or not all(
+        isinstance(snapshots, list) and all(isinstance(s, dict) for s in snapshots)
+        for snapshots in raw.values()
+    ):
+        raise ValueError("not a journal")
+    return raw
 
 
 def journal_entries(

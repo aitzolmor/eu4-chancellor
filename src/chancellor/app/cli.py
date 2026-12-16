@@ -11,7 +11,6 @@ from typing import Any
 
 from chancellor import __version__
 from chancellor.app.clipboard import ClipboardError, copy_to_clipboard
-from chancellor.app.state import state_dir
 from chancellor.config import Settings, load_settings, write_user_config
 from chancellor.context.ae import render_ae_section
 from chancellor.context.campaign import Campaign, CountryLookupError
@@ -23,6 +22,7 @@ from chancellor.context.tools import Toolbox, ToolInputError
 from chancellor.context.war_check import check_war, render_war_check
 from chancellor.context.world import render_world, world_overview
 from chancellor.discovery import find_game_installs, find_user_dir, game_version, is_game_dir
+from chancellor.files import state_dir
 from chancellor.game.ae_rules import AeRules
 from chancellor.game.cache import cache_dir, clear_cache
 from chancellor.game.coring_rules import CoringRules

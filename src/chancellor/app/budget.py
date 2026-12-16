@@ -12,7 +12,7 @@ from __future__ import annotations
 import threading
 from dataclasses import dataclass
 
-from chancellor.app.state import load_api_spent, save_api_spent
+from chancellor.app.state import add_api_spent, load_api_spent
 
 
 class BudgetExhausted(RuntimeError):
@@ -62,7 +62,7 @@ class Budget:
         if amount <= 0:
             return
         with self._lock:
-            save_api_spent(load_api_spent() + amount)
+            add_api_spent(amount)
 
     def summary(self) -> str:
         """``$0.23 of $5.00 spent``."""

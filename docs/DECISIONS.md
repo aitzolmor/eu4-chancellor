@@ -3166,4 +3166,35 @@ action back until the save exists.
 State files shared by the panel and the MCP server are written by `chancellor.files`,
 with a temporary file per writer and retries when Windows holds the target. So far the
 autonomous mode and the prepared actions use it; the player's context and the journal
-are next.
+followed in D-125.
+
+## D-125 — The player's files are never erased, and change in turns
+
+**Date:** 2026-12-16 · **Status:** Accepted (extends D-124)
+
+The context, the journal, the prepared actions and the app's `state.json` all treated an
+unreadable file as an empty one, and the next write replaced it: one truncated file
+would have cost every goal and the whole history, or set the API spending back to zero.
+The panel and the MCP server also changed the same files with no turns: each loads the
+whole file, edits it and writes it back, so the later write lost the other's change.
+
+All of them now go through `chancellor.files`:
+
+- **Damaged** (not JSON, or the wrong shape): renamed to
+  `<name>.unreadable-<when>.json`, and the version before the last change, kept in
+  `<name>.json.bak`, takes its place. At most the last change is lost.
+  `get_player_context` asks Claude to tell the player while such a file exists.
+- **Refused** by the system (another program holds it): tried again for a third of a
+  second, then an error. It is never read as empty.
+- **Turns:** a change holds a system lock on `<name>.lock` from reading to writing.
+  Windows frees it when the program ends, so a crash leaves nothing locked. It waits up
+  to ten seconds, then says another program is writing. A plain read takes no lock, as
+  files are replaced in one step.
+
+The lock sits beside the file, not in a temporary folder or as a named object, because
+Claude Desktop's processes see private copies of `AppData` (D-039). Replacing an entry's
+text is now one write instead of three. `autonomy.json` keeps its simpler rule: only the
+MCP server writes it, and *Stop* has its own file (D-124).
+
+`state_dir` moved to `chancellor.files`, so `player` and `wiki` no longer import `app`.
+Not covered: two computers changing the same file through OneDrive.

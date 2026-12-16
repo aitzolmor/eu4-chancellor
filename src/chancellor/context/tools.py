@@ -144,6 +144,7 @@ from chancellor.player.context import (
     context_path,
     refresh_watches,
     render_context,
+    unreadable_files,
     watch_lines,
 )
 from chancellor.player.goals import GoalError, Measure
@@ -1541,7 +1542,8 @@ class Toolbox:
         view = store.view(key)
         lines = watch_lines(self.campaign, results)
         progress = {gid: render_goal(items) for gid, items in self.goal_progress().items()}
-        return render_context(view, key, self.campaign.label(key.tag), lines, progress)
+        aside = unreadable_files(self.context_file)
+        return render_context(view, key, self.campaign.label(key.tag), lines, progress, aside)
 
     def _track_goal(self, args: dict[str, Any]) -> str:
         if not args["measures"]:

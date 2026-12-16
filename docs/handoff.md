@@ -17,7 +17,8 @@ Phase 4: getting the Chancellor in front of the player while they play.
 
 - **2026-12-16, consolidation:** an outside review's findings, checked one by one, are
   in ROADMAP (*Consolidation after an outside review*). War figures (D-123) and the
-  autonomous mode's Stop and limits (D-124) are fixed; the player's data files are next.
+  autonomous mode's Stop and limits (D-124) and the player's data files (D-125) are
+  fixed; the API chat and the smaller bugs are next.
 - **2026-12-12, the user's own play:** allies' opinions read too low (fixed, D-120);
   Claude Desktop off the edge and blank around docking (fixed in code, D-121; the blank
   window still to confirm on the user's screens); a war simulated before declaring it in

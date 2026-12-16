@@ -25,7 +25,7 @@ from chancellor.context.armies import armies_of, find_army
 from chancellor.context.campaign import Campaign, as_list, count_regiments, land_armies
 from chancellor.context.guide import steps as guide_steps
 from chancellor.context.guide import ui
-from chancellor.files import write_text
+from chancellor.files import load_json, locked, save_with_backup
 from chancellor.save.parser import LazyBlock, get_all
 
 ACTIONS_FILE = "actions.json"
@@ -177,26 +177,24 @@ class ActionStore:
         self.path = path
 
     def all(self) -> list[Action]:
-        """Every remembered action (an unreadable file counts as empty)."""
-        try:
-            raw = json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return []
-        return [Action(**item) for item in raw if isinstance(item, dict)]
+        """Every remembered action."""
+        return load_json(self.path, lambda raw: [Action(**item) for item in raw], list)
 
     def add(self, action: Action) -> Action:
         """Remember a new action, giving it the next id."""
-        actions = self.all()
-        action.id = max((a.id for a in actions), default=0) + 1
-        self._write([*actions, action][-KEPT:])
+        with locked(self.path):
+            actions = self.all()
+            action.id = max((a.id for a in actions), default=0) + 1
+            self._write([*actions, action][-KEPT:])
         return action
 
     def update(self, action: Action) -> None:
         """Store a changed action."""
-        self._write([action if a.id == action.id else a for a in self.all()])
+        with locked(self.path):
+            self._write([action if a.id == action.id else a for a in self.all()])
 
     def _write(self, actions: list[Action]) -> None:
-        write_text(self.path, json.dumps([asdict(a) for a in actions], indent=1))
+        save_with_backup(self.path, json.dumps([asdict(a) for a in actions], indent=1))
 
 
 def prepare(

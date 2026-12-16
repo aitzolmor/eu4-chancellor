@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import quote
 
-from chancellor.app.state import state_dir
+from chancellor.files import state_dir
 from chancellor.wiki.wikitext import page_sections, redirect_target
 
 WIKI_URL = "https://eu4.paradoxwikis.com/"

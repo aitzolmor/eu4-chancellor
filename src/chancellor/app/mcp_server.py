@@ -27,6 +27,7 @@ from chancellor.app.frozen import command
 from chancellor.config import Settings
 from chancellor.context.campaign import Campaign, CountryLookupError
 from chancellor.context.tools import TOOL_DEFINITIONS, Toolbox, ToolInputError
+from chancellor.files import write_text
 from chancellor.live.gamelog import game_log_for
 from chancellor.player.context import context_path
 from chancellor.save.loader import find_current_save
@@ -511,6 +512,5 @@ def write_client_config(
         **(servers if isinstance(servers, dict) else {}),
         **desktop_config(settings, executable)["mcpServers"],
     }
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    write_text(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
     return backup

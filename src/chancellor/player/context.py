@@ -22,15 +22,17 @@ all read the same file.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import date as real_date
+from functools import wraps
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Concatenate, ParamSpec, TypeVar
 
 if TYPE_CHECKING:
     from chancellor.context.campaign import Campaign
 
-from chancellor.app.state import state_dir
+from chancellor.files import load_json, locked, save_with_backup, set_aside_files, state_dir
 from chancellor.player.watches import (
     Condition,
     Reading,
@@ -56,6 +58,12 @@ KINDS: dict[str, str] = {
     "note": "Notes",
     "player": "About the player",
 }
+
+
+def unreadable_files(context_file: Path) -> list[str]:
+    """Names of the context and journal files that had to be set aside (D-125)."""
+    journal = context_file.with_name("journal.json")
+    return [p.name for file in (context_file, journal) for p in set_aside_files(file)]
 
 
 def context_path(save_dir: Path | None) -> Path:
@@ -143,8 +151,28 @@ class PlayerContextError(ValueError):
     """A request the store cannot carry out (bad kind, unknown entry, empty text)."""
 
 
+P = ParamSpec("P")
+R = TypeVar("R")
+
+
+def _exclusive(
+    method: Callable[Concatenate[PlayerContextStore, P], R],
+) -> Callable[Concatenate[PlayerContextStore, P], R]:
+    """A method that changes the file: from its reading to its writing, alone (D-125)."""
+
+    @wraps(method)
+    def change(store: PlayerContextStore, *args: P.args, **kwargs: P.kwargs) -> R:
+        with locked(store.path):
+            return method(store, *args, **kwargs)
+
+    return change
+
+
 class PlayerContextStore:
-    """Reads and writes the context file. A missing or unreadable file is empty."""
+    """Reads and writes the context file. A missing file is empty.
+
+    An unreadable one is set aside and the last good version used (D-125).
+    """
 
     def __init__(self, path: Path) -> None:
         """Use the file at ``path`` (created on the first write)."""
@@ -161,15 +189,12 @@ class PlayerContextStore:
 
     # --- writing ------------------------------------------------------------------------
 
+    @_exclusive
     def add(self, key: SaveKey, kind: str, text: str) -> Entry:
         """Record an entry for the save's campaign (or about the player)."""
         if kind not in KINDS:
             raise PlayerContextError(f"Unknown kind '{kind}'; use one of: {', '.join(KINDS)}.")
-        text = " ".join(text.split())
-        if not text:
-            raise PlayerContextError("The text is empty.")
-        if len(text) > MAX_TEXT:
-            raise PlayerContextError(f"Keep it under {MAX_TEXT} characters; it is one entry.")
+        text = _clean(text)
         data = self._load()
         entry = Entry(data["next_id"], kind, text, key.date, real_date.today().isoformat())
         data["next_id"] += 1
@@ -180,6 +205,7 @@ class PlayerContextStore:
         self._save(data)
         return entry
 
+    @_exclusive
     def add_watch(
         self, key: SaveKey, description: str, conditions: list[Condition], match: str = "all"
     ) -> Watch:
@@ -205,6 +231,7 @@ class PlayerContextStore:
         self._save(data)
         return watch
 
+    @_exclusive
     def track_goal(self, key: SaveKey, goal_id: int, measures: list[dict[str, Any]]) -> Entry:
         """Attach measures to one of the campaign's goals, replacing any it had (D-061).
 
@@ -221,6 +248,7 @@ class PlayerContextStore:
         self._save(data)
         return goal
 
+    @_exclusive
     def fire(self, key: SaveKey, ids: list[int]) -> None:
         """Mark watches as fired on the save's date."""
         if not ids:
@@ -234,6 +262,7 @@ class PlayerContextStore:
                 watch.fired = key.date
         self._save(data)
 
+    @_exclusive
     def set_compare(self, key: SaveKey, tags: list[str]) -> list[str]:
         """Pick the countries the charts compare with (none: the rivals again)."""
         chosen = list(dict.fromkeys(t for t in tags if t))[:MAX_COMPARED]
@@ -242,12 +271,14 @@ class PlayerContextStore:
         self._save(data)
         return chosen
 
+    @_exclusive
     def set_roadmap(self, key: SaveKey, roadmap: dict[str, Any]) -> None:
         """Replace the campaign's roadmap (D-094)."""
         data = self._load()
         self._campaign_for_write(data, key).roadmap = dict(roadmap)
         self._save(data)
 
+    @_exclusive
     def campaign_key(self, key: SaveKey) -> str:
         """The stable key of the save's campaign, recording the campaign if it is new.
 
@@ -262,6 +293,7 @@ class PlayerContextStore:
             self._save(data)
         return campaign.key
 
+    @_exclusive
     def remove(self, key: SaveKey, entry_id: int) -> Entry | Watch:
         """Remove an entry or a watch (a goal reached or dropped, a watch done with)."""
         data = self._load()
@@ -280,32 +312,27 @@ class PlayerContextStore:
                 return watch
         raise PlayerContextError(f"No entry #{entry_id} for this campaign or the player.")
 
+    @_exclusive
     def replace(self, key: SaveKey, entry_id: int, text: str) -> Entry:
         """Change an entry's text, keeping its kind; it is dated again."""
-        old = self.remove(key, entry_id)
-        if isinstance(old, Watch):
-            self._restore_watch(key, old)
+        data = self._load()
+        for entries in self._lists(data, key):
+            for place, old in enumerate(entries):
+                if old.id == entry_id:
+                    today = real_date.today().isoformat()
+                    entry = Entry(data["next_id"], old.kind, _clean(text), key.date, today)
+                    data["next_id"] += 1
+                    del entries[place]
+                    entries.append(entry)
+                    self._save(data)  # once: a failure leaves the old entry
+                    return entry
+        index, _ = _match(data["campaigns"], key)
+        watches = data["campaigns"][index].watches if index is not None else []
+        if any(w.id == entry_id for w in watches):
             raise PlayerContextError(f"#{entry_id} is a watch: remove it and set a new one.")
-        try:
-            return self.add(key, old.kind, text)
-        except PlayerContextError:
-            self._restore(key, old)
-            raise
+        raise PlayerContextError(f"No entry #{entry_id} for this campaign or the player.")
 
     # --- helpers ------------------------------------------------------------------------
-
-    def _restore_watch(self, key: SaveKey, watch: Watch) -> None:
-        data = self._load()
-        self._campaign_for_write(data, key).watches.append(watch)
-        self._save(data)
-
-    def _restore(self, key: SaveKey, entry: Entry) -> None:
-        data = self._load()
-        if entry.kind == "player":
-            data["player"].append(entry)
-        else:
-            self._campaign_for_write(data, key).entries.append(entry)
-        self._save(data)
 
     def _lists(self, data: dict[str, Any], key: SaveKey) -> list[list[Entry]]:
         index, _ = _match(data["campaigns"], key)
@@ -334,44 +361,53 @@ class PlayerContextStore:
         return campaign
 
     def _load(self) -> dict[str, Any]:
-        try:
-            raw = json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            raw = {}
-        if not isinstance(raw, dict):
-            raw = {}
-        campaigns = [
-            CampaignRecord(
-                tag=str(c.get("tag", "")),
-                campaign_ids=[str(i) for i in c.get("campaign_ids", [])],
-                first_date=str(c.get("first_date", "")),
-                last_date=str(c.get("last_date", "")),
-                entries=[_entry(e) for e in c.get("entries", []) if isinstance(e, dict)],
-                watches=[from_dict(w) for w in c.get("watches", []) if isinstance(w, dict)],
-                key=str(c.get("key") or _default_key(c)),
-                compare=[str(t) for t in c.get("compare", []) if t],
-                roadmap=dict(c.get("roadmap") or {}),
-            )
-            for c in raw.get("campaigns", [])
-            if isinstance(c, dict)
-        ]
-        player = [_entry(e) for e in raw.get("player", []) if isinstance(e, dict)]
-        ids = [e.id for c in campaigns for e in c.entries] + [e.id for e in player]
-        ids += [w.id for c in campaigns for w in c.watches]
-        next_id = max([int(raw.get("next_id", 1)), *(i + 1 for i in ids)])
-        return {"next_id": next_id, "campaigns": campaigns, "player": player}
+        return load_json(
+            self.path, _contents, lambda: {"next_id": 1, "campaigns": [], "player": []}
+        )
 
     def _save(self, data: dict[str, Any]) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
         payload = {
             "version": 1,
             "next_id": data["next_id"],
             "player": [asdict(e) for e in data["player"]],
             "campaigns": [asdict(c) for c in data["campaigns"]],
         }
-        temporary = self.path.with_suffix(".tmp")
-        temporary.write_text(json.dumps(payload, indent=2, ensure_ascii=False), "utf-8")
-        temporary.replace(self.path)
+        save_with_backup(self.path, json.dumps(payload, indent=2, ensure_ascii=False))
+
+
+def _clean(text: str) -> str:
+    """An entry's text on one line, or why it cannot be one."""
+    text = " ".join(text.split())
+    if not text:
+        raise PlayerContextError("The text is empty.")
+    if len(text) > MAX_TEXT:
+        raise PlayerContextError(f"Keep it under {MAX_TEXT} characters; it is one entry.")
+    return text
+
+
+def _contents(raw: Any) -> dict[str, Any]:
+    """The file's JSON as records; raises ``ValueError`` or the like on another shape."""
+    if not isinstance(raw, dict):
+        raise ValueError("not a JSON object")
+    campaigns = [
+        CampaignRecord(
+            tag=str(c.get("tag", "")),
+            campaign_ids=[str(i) for i in c.get("campaign_ids", [])],
+            first_date=str(c.get("first_date", "")),
+            last_date=str(c.get("last_date", "")),
+            entries=[_entry(e) for e in c.get("entries", [])],
+            watches=[from_dict(w) for w in c.get("watches", [])],
+            key=str(c.get("key") or _default_key(c)),
+            compare=[str(t) for t in c.get("compare", []) if t],
+            roadmap=dict(c.get("roadmap") or {}),
+        )
+        for c in raw.get("campaigns", [])
+    ]
+    player = [_entry(e) for e in raw.get("player", [])]
+    ids = [e.id for c in campaigns for e in c.entries] + [e.id for e in player]
+    ids += [w.id for c in campaigns for w in c.watches]
+    next_id = max([int(raw.get("next_id", 1)), *(i + 1 for i in ids)])
+    return {"next_id": next_id, "campaigns": campaigns, "player": player}
 
 
 def refresh_watches(
@@ -422,6 +458,7 @@ def render_context(
     country: str,
     watches: list[str] | None = None,
     progress: dict[int, str] | None = None,
+    set_aside: list[str] | None = None,
 ) -> str:
     """Markdown for ``get_player_context``.
 
@@ -431,8 +468,17 @@ def render_context(
         country: The player's country, labelled.
         watches: Lines from :func:`watch_lines`.
         progress: Goal id → its progress line (D-061).
+        set_aside: Files of the player's that could not be read (D-125).
     """
     lines = [f"# Player context: {country}", ""]
+    if set_aside:
+        lines += [
+            f"**Tell the player:** {', '.join(set_aside)} could not be read and was set "
+            "aside in the same folder. What follows comes from the last good copy, or "
+            "starts again if there was none, so something may be missing. This notice goes "
+            "when the player moves or deletes the file.",
+            "",
+        ]
     campaign = view.campaign
     if campaign is None or not (campaign.entries or campaign.watches):
         lines.append(f"Nothing recorded yet for this campaign ({country}, save of {key.date}).")

@@ -5,21 +5,32 @@
 ```mermaid
 flowchart LR
     subgraph Disk
-        S[".eu4 save file"]
+        S[".eu4 save"]
+        G["game files"]
+        F["player's files: context, journal, autonomy"]
+        X["game.log (probe mod)"]
     end
     subgraph chancellor
-        W[watcher] -->|new save| L[save.loader]
-        S --> L
-        L -->|meta + gamestate text| P[save.parser]
-        P -->|SaveData| SUM[context.summarizer]
-        P -->|SaveData| T[context.tools]
-        SUM -->|briefing text| C[llm.client]
-        T <-->|tool calls| C
-        C --> UI[app.ui / app.cli]
+        S --> L[save.loader] --> P[save.parser] --> K[context.campaign]
+        G --> GD[game.*, cached] --> T
+        K --> T[context.tools: Toolbox]
+        X --> LV[live.*] --> T
+        F <-->|files: locked| PL[player.*] <--> T
+        K --> PN[app.ui: the panel]
+        T --> PN
+        T <--> M[app.mcp_server]
     end
-    C <--> API[(LLM API)]
-    U((Player)) <--> UI
+    M <-->|tool calls| C[Claude Desktop]
+    C -->|computer use| EU4[the game]
+    EU4 --> S
+    U((Player)) <--> C
+    U <--> PN
 ```
+
+The player talks to Claude Desktop, which calls the tools through the MCP server; the
+panel shows the same `Toolbox`'s results beside the game. Both run at once and share the
+player's files. The CLI and the paid API chat (`llm.client`, to be removed, ROADMAP) are
+two more front ends over the same tools.
 
 ## Modules
 
@@ -47,7 +58,7 @@ flowchart LR
 | `game.imperial_reforms` | HRE imperial reforms: order, branches, DLC set, modifiers; the next reform (`ImperialReformLibrary`) | 4 |
 | `context.script` | Readable, localised descriptions of trigger and effect script | 3 |
 | `context.missions` | A country's mission tree with completed / available / locked status, and each available mission's requirements checked against the save (D-054) | 3 |
-| `game.cache` | On-disk cache of parsed game data, invalidated by file size/mtime and package version | 3 |
+| `game.cache` | On-disk cache of parsed game data, invalidated by the files' size and time and by the code that parses them (D-126) | 3 |
 | `game.rules` | Culture/religion groups, geography (areas, regions, colonial regions…), scripted triggers | 3 |
 | `game.decisions` | Decisions and formable nations from `decisions/` (`DecisionLibrary`) | 3 |
 | `context.conditions` | Three-valued evaluator for game conditions (true / false / unknown) | 3 |
@@ -55,7 +66,10 @@ flowchart LR
 | `game.events` | Events that show a window, from `events/`: title, trigger, immediate and after effects, options with their trigger, effect and AI weight (D-072) | 6 |
 | `context.events` | The event on screen found by its title (placeholders, accents, close matches, the trigger and the option texts to tell events apart), each option read out with hidden effects, costs, red lines and the autonomous mode's verdict (D-072) | 6 |
 | `context.targets` | Expansion targets: wanted provinces by owner, with war odds and whether the armies can reach them (`TargetReport`, D-074) | 3 |
-| `context.tools` | The queries as agent tools: definitions, input validation, `Toolbox` bound to a save | 4 |
+| `context.tools` | `Toolbox`: every query as a tool bound to a save, joined from the areas below; what the MCP server, the panel, the CLI and the tests import | 4 |
+| `context.toolbox.definitions` | What the model is told about each tool, and the check of the arguments it sends (D-127) | 6 |
+| `context.toolbox.base` | What the areas share: the save, the game data read on first use, a country's modifiers, quality and casus belli (D-127) | 6 |
+| `context.toolbox.countries` / `wars` / `player` / `actions` / `autonomy` | The tools by area: countries and the world; wars and peace; goals, watches, roadmap and journal; `prepare_action` and `verify_action`; the autonomous mode (D-127) | 6 |
 | `llm.client` | `ChancellorAgent`: streaming tool-use loop on the Messages API (caching, thinking, fallbacks) | 4 |
 | `app.chat` | Terminal chat: follows the newest save, prints streamed answers and tool calls | 4 |
 | `app.mcp_server` | MCP server for Claude Desktop: the same tools over stdio, reloading the newest save | 4 |
@@ -129,15 +143,14 @@ Every query follows the same pattern (D-009): a function takes a `Campaign` and 
 structured data, the CLI renders it as Markdown, and the agent receives it as a tool
 result.
 
-Planned later (not yet scaffolded): a window-layout module that docks EU4 beside the app
-(Phase 4), a game-knowledge module for missions/events (Phase 3), a charts/history module
-(Phase 5), and a computer-use actor (Phase 6).
-See [VISION.md](VISION.md).
+The same tools serve a model, the panel and the command line, so a number is computed in
+one place. What is still to come is in [ROADMAP.md](ROADMAP.md).
 
 ## Design principles
 
-- **Layers only depend downward.** `save` knows nothing about LLMs; `context` knows nothing
-  about the UI. This keeps the parser testable and reusable.
+- **Layers only depend downward.** `save` knows nothing about LLMs; `save`, `game`,
+  `context`, `player`, `live` and `wiki` never import `app` (a test checks it). This keeps
+  the parser testable and reusable.
 - **Context is a budget.** A gamestate is tens of MB (millions of tokens). Every layer above
   the parser exists to select and compress — never forward raw gamestate to the model.
 - **Pure functions where possible.** Parsing and summarising take data in and return data

@@ -56,3 +56,10 @@ def test_auto_dock_and_notifications_can_be_turned_off(tmp_path, monkeypatch):
     env.write_text("CHANCELLOR_AUTO_DOCK=0\n", "utf-8")
     settings = load_settings(env)
     assert settings.auto_dock is False and settings.notifications is True
+
+
+def test_a_byte_order_mark_does_not_hide_the_first_setting(tmp_path: Path, monkeypatch):
+    monkeypatch.delenv("CHANCELLOR_MODEL", raising=False)
+    dotenv = tmp_path / ".env"
+    dotenv.write_text("CHANCELLOR_MODEL=a-model\n", encoding="utf-8-sig")  # as Notepad saves it
+    assert load_settings(dotenv).model == "a-model"

@@ -119,3 +119,21 @@ def test_player_words_mean_the_player(tmp_path: Path):
     toolbox = Toolbox(campaign, None, tmp_path / "context.json")
     for word in ("player", "Me", "my  country", "ROOT"):
         assert toolbox.run("get_budget", {"country": word}).startswith("# Budget of Austria")
+
+
+def test_the_model_evals_exit_code_says_whether_any_failed(tmp_path: Path, monkeypatch):
+    from types import SimpleNamespace
+
+    from chancellor.app.cli import _run_model_evals
+
+    evalset = EvalSet(
+        "s", "x.eu4", "HAB", "1535.8.2", [Case("trade", "How is trade?", "get_trade")]
+    )
+    monkeypatch.setattr("chancellor.evals.load_eval", lambda path: evalset)
+    monkeypatch.setattr("chancellor.evals.open_save", lambda *a: object())
+    args = SimpleNamespace(cases=None, files=["s.toml"], model="qwen3-4b", base_url="")
+    for tools, code in ((["get_trade"], 0), ([], 1)):
+        monkeypatch.setattr(
+            "chancellor.llm.local.ask", lambda *a, t=tools, **k: Answer(text="Fine.", tools=t)
+        )
+        assert _run_model_evals(args) == code

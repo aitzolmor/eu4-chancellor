@@ -5,7 +5,8 @@ Grammar handled:
 * ``key=value`` and ``key={ ... }`` pairs; also ``key{ ... }`` without ``=``, which EU4
   writes for ``map_area_data``.
 * Comparison operators (``<``, ``>``, ``<=``, ``>=``, ``!=``, ``?=``) are accepted in place
-  of ``=`` and treated as assignment; the operator itself is not kept.
+  of ``=`` and treated as assignment; the operator itself is not kept. No script of the
+  game uses one (1.37, checked in D-126); a mod's condition with ``<`` would be misread.
 * Bare-value lists such as ``{ 1 2 3 }`` and lists of blocks such as ``{ {a=1} {a=2} }``.
 * Repeated keys: every occurrence is kept, collected into a :class:`Repeated` list.
 * Quoted strings (with backslash-escaped quotes) and ``#`` comments.

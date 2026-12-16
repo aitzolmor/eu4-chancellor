@@ -256,7 +256,7 @@ def test_validate_unknown_tool():
 
 
 def test_definitions_match_validation_schemas():
-    from chancellor.context.tools import _SCHEMAS
+    from chancellor.context.toolbox.definitions import _SCHEMAS
 
     for tool in TOOL_DEFINITIONS:
         schema = tool["input_schema"]

@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        python-version: ["3.11", "3.12"]
+        python-version: ["3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -27,3 +27,25 @@ jobs:
           ruff format --check .
       - name: Test
         run: pytest --cov=chancellor --cov-report=term-missing
+
+  # The packaged executables (D-108): built, then run on the trimmed save.
+  executable:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: pip install -e ".[ui,build]"
+      - name: Build
+        run: python packaging/build_exe.py
+      - name: Run
+        shell: bash
+        run: |
+          cli="dist/EU4 Chancellor/chancellor.exe"
+          "$cli" --version
+          "$cli" war-check POL --save tests/fixtures/austria_1535_trimmed.txt --json
+          test -f "dist/EU4 Chancellor/EU4 Chancellor.exe"
+          test -f "dist/EU4 Chancellor/_internal/chancellor/app/web/index.html"

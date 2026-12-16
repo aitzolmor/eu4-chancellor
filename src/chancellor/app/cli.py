@@ -851,7 +851,11 @@ def _run_drills(args: argparse.Namespace) -> int:
 
 
 def _run_model_evals(args: argparse.Namespace) -> int:
-    """Ask a model the evaluation questions with the Chancellor's tools (D-062)."""
+    """Ask a model the evaluation questions with the Chancellor's tools (D-062).
+
+    Returns:
+        1 if any answer fails, as the checks without a model do (D-058).
+    """
     import tempfile
 
     from chancellor.app.mcp_server import INSTRUCTIONS
@@ -866,6 +870,7 @@ def _run_model_evals(args: argparse.Namespace) -> int:
 
     settings = load_settings()
     ids = [i.strip() for i in args.cases.split(",")] if args.cases else None
+    failed = 0
     for path in args.files or eval_files():
         evalset = load_eval(path)
         with tempfile.TemporaryDirectory() as work:
@@ -887,7 +892,8 @@ def _run_model_evals(args: argparse.Namespace) -> int:
                 ),
             )
         _write_stdout(render_model_results(evalset, args.model, results))
-    return 0
+        failed += sum(1 for r in results if not r.passed)
+    return 1 if failed else 0
 
 
 def _out(args: argparse.Namespace, result: Any, markdown: str) -> str:

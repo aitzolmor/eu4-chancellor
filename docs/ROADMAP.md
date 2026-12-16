@@ -534,15 +534,18 @@ No new features until these are done. Each claim was checked before being listed
 - [ ] Check in the game: Stop and its shortcut during a real run
 - [x] The player's data: an unreadable file is set aside and its last good version used,
   and the panel and the MCP server take turns to write (D-125)
-- [ ] API chat: an answer cut off with a tool call pending, or a tool's unforeseen
-  exception, leaves the conversation broken until a restart
-- [ ] Smaller ones: `stability < 1` read as `>= 1` (the parser drops the operator),
-  "can buy it in N months" past the 999 cap, a byte order mark in `.env` and
-  `continue_game.json`, `eval --model` always exits 0
-- [ ] `PROVINCE_COST` was measured in one Austrian campaign: read
-  `province_warscore_cost`, or mark it as an estimate
-- [ ] Then: split `context/tools.py` by area, bring `handoff.md` and `ARCHITECTURE.md` up
-  to date, drills on trimmed saves and the executable's build in CI
+- [x] Smaller ones: what a province costs the taker (`province_warscore_cost`), the 999
+  point cap, byte order marks, the exit code of `eval --model`, the cache and the code
+  that fills it (D-126). `stability < 1` read without its operator: no game file has one
+- [x] `context/tools.py` split by area (D-127); drills on the trimmed save and the
+  executables' build in CI (D-128); `handoff.md` and `ARCHITECTURE.md` brought up to date
+- [ ] Remove the API chat (the user's call, 2026-12-16), so its errors (an answer cut off
+  with a tool call pending, a tool's unforeseen exception) are left alone. It takes
+  `chancellor chat`, the panel's chat mode, `llm.client`, `llm.cost`, `app.api_chat`,
+  `app.chat`, `app.budget`, their settings and the `anthropic` dependency with it.
+  `llm.local` stays: `eval --model` and `drill --model` use it
+- [ ] Not checked yet from the review: the siege tables, the supply limit, how many
+  tokens the tool definitions take, the shortcut's working folder
 
 ### Findings from the user's own play (2026-12-12)
 

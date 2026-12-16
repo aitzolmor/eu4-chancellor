@@ -217,7 +217,7 @@ def _aside(path: Path) -> Path:
 
 
 def _read(path: Path) -> str:
-    return _patiently(lambda: path.read_text(encoding="utf-8"))
+    return _patiently(lambda: path.read_text(encoding="utf-8-sig"))
 
 
 def _patiently(action: Callable[[], T]) -> T:

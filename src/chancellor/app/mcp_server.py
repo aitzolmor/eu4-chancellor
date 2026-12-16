@@ -501,7 +501,7 @@ def write_client_config(
     data: dict[str, Any] = {}
     backup = None
     if path.is_file():
-        text = path.read_text(encoding="utf-8")
+        text = path.read_text(encoding="utf-8-sig")
         data = json.loads(text) if text.strip() else {}
         if not isinstance(data, dict):
             raise ValueError(f"{path} is not a JSON object")

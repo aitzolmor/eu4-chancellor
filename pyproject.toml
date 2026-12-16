@@ -17,6 +17,7 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Games/Entertainment :: Turn Based Strategy",
 ]
 dependencies = ["anthropic>=2.8", "mcp>=2.3", "typing-extensions>=4.12"]

@@ -3198,3 +3198,53 @@ MCP server writes it, and *Stop* has its own file (D-124).
 
 `state_dir` moved to `chancellor.files`, so `player` and `wiki` no longer import `app`.
 Not covered: two computers changing the same file through OneDrive.
+
+## D-126 — Smaller errors from the review, and what a province costs *you*
+
+**Date:** 2026-12-16 · **Status:** Accepted (corrects D-064)
+
+- **Province costs in a peace.** The 0.8 a development measured in D-064 is the game's
+  `PEACE_COST_DEMAND_PROVINCE`, not a figure of one campaign, but the taker's
+  `province_warscore_cost` was left out. The user's Austria had none in 1537, when it was
+  measured; in 1648 its Diplomatic ideas make it -20%. `peace_options`, the war plan and
+  the peace the autonomous mode asks for now count it, and `get_peace_options` says so.
+  Releasing a subject keeps its own measured cost.
+- **Points stop at 999**, so "affordable in N months" no longer counts past them.
+- **A byte order mark** (Notepad writes one) no longer hides the first line of `.env` or
+  makes `continue_game.json`, the launcher's settings or a state file unreadable.
+- **`chancellor eval --model`** exits 1 when an answer fails, as `eval` did.
+- **The game-data cache** knows the code that parsed it: a hash of `game/*.py` and the
+  parser is in the fingerprint, so forgetting to bump `CACHE_FORMAT` cannot serve old
+  data. Each program writes its own temporary file.
+- **Not changed:** the parser drops comparison operators (`stability < 1`). No script in
+  `common`, `events`, `missions` or `decisions` of 1.37 uses one; only a mod's could be
+  misread. The parser's docstring says so.
+
+## D-127 — The tools in one module an area
+
+**Date:** 2026-12-16 · **Status:** Accepted
+
+`context/tools.py` had grown to 2,800 lines: the definitions, 33 tools and the game data
+they share. It is now `context/toolbox/`: `definitions` (what the model is told, and the
+check of what it sends), `base` (the save, the game data, lookups over both) and one
+class an area on top of it: `countries`, `wars`, `player`, `actions`, `autonomy`.
+`context/tools.py` joins them into `Toolbox` and stays what everything else imports.
+
+The methods were moved by a script and compared as syntax trees: none changed. Classes
+joined by inheritance, not separate objects, because the tools call each other (a war
+plan needs the peace, the autonomous mode needs everything) and the tests and the panel
+use `Toolbox` as one thing.
+
+`save`, `game`, `context`, `player`, `live` and `wiki` do not import `app`; a test keeps
+it so.
+
+## D-128 — CI builds the executables and runs drills
+
+**Date:** 2026-12-16 · **Status:** Accepted
+
+The drills of the autonomous mode need whole saves, so CI skipped all of them.
+`tests/fixtures/drills_trimmed.toml` has three on the trimmed save (D-107), without the
+game files: what each mode allows, refuses or asks. A drill can name more actions to try
+(`also`). A second job builds the executables on Windows and runs `chancellor.exe` on the
+same save: a module PyInstaller misses, or a page left out, now fails before a release.
+Python 3.13 joins 3.11 and 3.12.

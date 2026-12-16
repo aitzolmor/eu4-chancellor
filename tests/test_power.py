@@ -183,6 +183,15 @@ def test_people_are_read_from_country_and_province_history(campaign, rules):
     assert [(p.name, p.kind) for p in report.advisors] == [("Heinrich", "diplomat")]
 
 
+def test_points_stop_at_the_cap(campaign, rules):
+    report = power_report(campaign, rules)
+    adm = report.techs["adm"]
+    adm.cost, adm.months_ahead = 1100, 0  # dearer than anyone can save up for
+    assert months_until_affordable(report, "adm") is None
+    adm.cost = 999
+    assert months_until_affordable(report, "adm") is not None
+
+
 def test_waiting_lets_the_ahead_of_time_penalty_shrink(campaign, rules):
     report = power_report(campaign, rules)
     # The game's tooltip expects January 1492 for administrative 7 (no penalty to shrink).

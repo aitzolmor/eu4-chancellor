@@ -136,14 +136,15 @@ def test_find_latest_save_errors_on_missing_folder(tmp_path: Path):
         find_latest_save(tmp_path / "missing")
 
 
-def test_find_current_save_prefers_continue_game(tmp_path: Path):
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig"])  # with a byte order mark too
+def test_find_current_save_prefers_continue_game(tmp_path: Path, encoding: str):
     save_dir = make_user_dir(tmp_path)
     current = write_zip_save(save_dir / "Austria1475_06_21.eu4")
     newer = write_text_save(save_dir / "autosave.eu4")
     set_mtime(current, 1_000)
     set_mtime(newer, 2_000)
     (tmp_path / "continue_game.json").write_text(
-        json.dumps({"filename": "save games/Austria1475_06_21.eu4"}), encoding="utf-8"
+        json.dumps({"filename": "save games/Austria1475_06_21.eu4"}), encoding=encoding
     )
 
     assert find_current_save(save_dir) == current

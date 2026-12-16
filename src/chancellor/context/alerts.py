@@ -13,6 +13,7 @@ from typing import Any, Literal
 from chancellor.context.campaign import Campaign, as_list
 from chancellor.context.decisions import check_decisions
 from chancellor.context.missions import mission_tree
+from chancellor.context.power import POWER_CAP
 from chancellor.context.script import clean_text
 from chancellor.game.decisions import DecisionLibrary
 from chancellor.game.imperial_reforms import IMPERIAL_REFORM_COST, ImperialReformLibrary
@@ -26,7 +27,6 @@ _ORDER = {"high": 0, "medium": 1, "info": 2}
 AE_COALITION_THRESHOLD = 50  # common/defines.lua: AE_COALITION_THRESHOLD = -50
 TRUCE_WARNING_MONTHS = 24  # warn about truces with rivals or neighbours ending this soon
 WAR_EXHAUSTION_WARNING = 5.0
-MONARCH_POWER_CAP = 999  # points stop accumulating here
 MONARCH_POWER_WARNING = 900
 
 
@@ -225,7 +225,7 @@ def _monarch_power(country: dict[str, Any]) -> list[Alert]:
         Alert(
             "monarch_power",
             "info",
-            f"{kind} power at {value:.0f} of {MONARCH_POWER_CAP}: spend it before it is wasted",
+            f"{kind} power at {value:.0f} of {POWER_CAP}: spend it before it is wasted",
         )
         for kind, value in zip(kinds, points, strict=True)
         if value >= MONARCH_POWER_WARNING

@@ -109,3 +109,14 @@ def test_default_location_per_platform(monkeypatch, tmp_path: Path):
     monkeypatch.setattr(cache.sys, "platform", "linux")
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "xdg"))
     assert cache_dir() == tmp_path / "xdg" / "eu4-chancellor"
+
+
+def test_the_parsing_code_is_part_of_the_fingerprint(source: Path, monkeypatch):
+    before = fingerprint("thing", [source])
+    monkeypatch.setattr(cache, "_code", lambda: "another version of the parser")
+    assert fingerprint("thing", [source]) != before
+
+
+def test_no_temporary_is_left_behind(source: Path, isolated_cache: Path):
+    cached("thing", [source], lambda: 1)
+    assert not list(isolated_cache.glob("*.tmp"))

@@ -32,11 +32,14 @@ positions too (D-097), each siege also gets:
   is above it), minus the fort level and 2 on a coast the save does not show blockaded
   (``blockade=yes``). A natural roll of 14, less one per two points of artillery and
   obsolete-fort bonus, breaches the walls: +1 to later rolls (up to 3) and +2 status. A
-  siege under way starts from its status and breaches in the save (D-118).
-* **The supply limit**: the terrain's, raised by 2% a development, +50% on a coast and
-  +50% at each of military technology 5, 12, 17, 19, 27 and 31, lowered 10% per winter
-  level. An army larger than it (in thousands of men, about its regiments) takes
-  attrition while it besieges.
+  siege under way starts from its status and breaches in the save (D-118). A phase
+  lasts 30 days, less the besieger's siege ability, more the owner's fort defence and
+  the terrain's, and 6.25% for each 0.25 of tactics between them (D-130).
+* **The supply limit**: 6 plus the terrain's, raised by 2% a development, +50% on a
+  coast and +50% at each of military technology 5, 12, 17, 19, 27 and 31, lowered 10%
+  per winter level, by the climate and by up to 50% for devastation (D-130). An army
+  weighs a unit a regiment, less its general's maneuver, plus one while it besieges:
+  above the limit it takes attrition.
 
 Battles on the way, assaults and a short garrison are not computed.
 """
@@ -51,6 +54,7 @@ from typing import Any
 
 from chancellor.context.armies import Army, armies_of
 from chancellor.context.campaign import Campaign, as_list
+from chancellor.context.military import Quality
 from chancellor.context.peace import PeaceOptions, ProvinceDemand, best_deal, peace_options
 from chancellor.context.wars import WarReport
 
@@ -59,7 +63,12 @@ HARSH_WINTER = 2  # a province's ``winter`` from which attrition is worth avoidi
 PIXELS_PER_DAY = 2.0  # map pixels an army marches a day on flat land (an estimate)
 FORT_LEVELS = {"fort_15th": 2, "fort_16th": 4, "fort_17th": 6, "fort_18th": 8}
 SUPPLY_TECHS = (5, 12, 17, 19, 27, 31)  # each adds 50% to the supply limit
-DEFAULT_SUPPLY = 6.0
+BASE_SUPPLY = 6.0  # common/defines.lua SUPPLYLIMIT_BASE_MULTIPLIER; the terrain adds its own
+DEFAULT_TERRAIN_SUPPLY = 6.0  # the most common terrains' (woods, steppe, coastline...)
+CLIMATE_SUPPLY = {"tropical": -0.3, "arid": -0.2, "arctic": -0.4}  # static_modifiers
+TACTICS_PER_PHASE = 0.25  # a phase's length for each point of base tactics between them
+SIEGE_WEIGHT = 1  # the supply weight a siege adds to an army
+MIN_PHASE = 0.2  # a floor for a phase's length, so stacked modifiers never end at zero
 DAYS_PER_SIEGE_PHASE = 30  # common/defines.lua
 MAX_ARTILLERY_BONUS = 5  # artillery levels available vs fort
 COAST_PENALTY = 2  # a coastal fort the besieger does not blockade
@@ -87,6 +96,8 @@ class SiegeTarget:
         leader: Whether the enemy war leader owns it (its allies' land comes after).
         army: The player's army closest to it by land, with the moves it takes (D-079).
         by_sea: No army of the player's reaches it by land; a coast lets a fleet land one.
+        phase_days: How long each phase of its siege lasts (30 without modifiers, D-130).
+        maneuver: The closest army's general's maneuver, which lowers its supply weight.
     """
 
     province: int
@@ -109,6 +120,8 @@ class SiegeTarget:
     siege_days: int | None = None
     supply: float | None = None
     general_siege: int = 0
+    maneuver: int = 0
+    phase_days: float = DAYS_PER_SIEGE_PHASE
     blockaded: bool = False
     status: int = 0
     breaches: int = 0
@@ -121,8 +134,9 @@ class SiegeTarget:
 
     @property
     def over_supply(self) -> bool:
-        """Whether the closest army is larger than the province's supply limit."""
-        return self.supply is not None and self.army_size > self.supply
+        """Whether the closest army would take attrition from the province's supply limit."""
+        weight = self.army_size - self.maneuver + SIEGE_WEIGHT
+        return self.supply is not None and self.army_size > 0 and weight > int(self.supply)
 
     @property
     def why(self) -> str:
@@ -165,6 +179,8 @@ def war_plan(
     positions: dict[int, tuple[float, float]] | None = None,
     terrain: Any = None,
     cost_modifier: float = 0.0,
+    qualities: dict[str, Quality] | None = None,
+    climate: dict[int, str] | None = None,
 ) -> WarPlan:
     """Plan one of the player's wars.
 
@@ -182,6 +198,8 @@ def war_plan(
         terrain: Each province's terrain (``game.terrain.TerrainMap``), for marching
             days and supply limits.
         cost_modifier: The player's ``province_warscore_cost`` (D-126).
+        qualities: Each country's military quality, for how long a siege phase lasts.
+        climate: Province id → climate, for supply limits (D-130).
     """
     tag = campaign.player
     peace = peace_options(campaign, war, live=live, wars=wars, cost_modifier=cost_modifier)
@@ -193,7 +211,14 @@ def war_plan(
     sieges = _sieges(campaign, war, peace)
     if province_map is not None and province_map.neighbours:
         _distances(province_map, mine, sieges, positions, terrain)
-    _sieging(campaign, tag, sieges, terrain if province_map is not None else None)
+    _sieging(
+        campaign,
+        tag,
+        sieges,
+        terrain if province_map is not None else None,
+        qualities or {},
+        climate or {},
+    )
     retake = list(war.occupied_by_them)
     covered = _covered(peace)
     plan = WarPlan(war, peace, mine, theirs, sieges, retake, covered)
@@ -289,11 +314,38 @@ def _distances(
             siege.artillery = army.regiments.get("artillery", 0)
             siege.army_size = army.size
             siege.general_siege = army.general_siege
+            siege.maneuver = army.general_maneuver
         elif reach:
             siege.by_sea = siege.coastal
 
 
-def _sieging(campaign: Campaign, tag: str, sieges: list[SiegeTarget], terrain: Any) -> None:
+def phase_days(besieger: Quality | None, owner: Quality | None, terrain: float = 0.0) -> float:
+    """How long a siege phase lasts between two countries (D-130).
+
+    Args:
+        besieger: The besieging country's military quality, for its siege ability.
+        owner: The fort's owner's, for its fort defence.
+        terrain: The province's ``local_defensiveness``.
+    """
+    length = 1.0 + terrain
+    if besieger is not None:
+        length -= besieger.siege_ability
+    if owner is not None:
+        length += owner.stats.get("defensiveness", 0.0)
+    if besieger is not None and owner is not None:
+        ours, theirs = (q.tactics / (q.discipline or 1.0) for q in (besieger, owner))
+        length -= TACTICS_PER_PHASE * (ours - theirs)
+    return DAYS_PER_SIEGE_PHASE * max(length, MIN_PHASE)
+
+
+def _sieging(
+    campaign: Campaign,
+    tag: str,
+    sieges: list[SiegeTarget],
+    terrain: Any,
+    qualities: dict[str, Quality],
+    climate: dict[int, str],
+) -> None:
     """Each siege's length with the closest army's artillery, and its supply limit."""
     country = campaign.country(tag) or {}
     tech = country.get("technology") or {}
@@ -302,14 +354,32 @@ def _sieging(campaign: Campaign, tag: str, sieges: list[SiegeTarget], terrain: A
     ours = int(ours) if isinstance(ours, int | float) else 0
     for siege in sieges:
         if terrain is not None:
-            siege.supply = supply_limit(campaign, siege.province, terrain, mil_tech, siege.coastal)
+            siege.supply = supply_limit(
+                campaign,
+                siege.province,
+                terrain,
+                mil_tech,
+                siege.coastal,
+                climate.get(siege.province),
+            )
         if not siege.fort_level:
             continue
         building = FORT_LEVELS.get(siege.fort, 0)
         obsolete = max((ours - building) // 2, 0)
         bonus = siege.artillery_bonus + obsolete + siege.general_siege - siege.fort_level
         breach = siege.artillery_bonus // 2 + obsolete // 2
-        start = {"status": siege.status, "breaches": siege.breaches, "seed": siege.province}
+        siege.phase_days = phase_days(
+            qualities.get(tag),
+            qualities.get(siege.owner),
+            _terrain_value(terrain, siege.province, "local_defensiveness", 0.0),
+        )
+        start = {
+            "status": siege.status,
+            "breaches": siege.breaches,
+            "seed": siege.province,
+            "length": siege.phase_days,
+            "best_fort": ours,
+        }
         open_sea = siege.coastal and not siege.blockaded
         siege.siege_days = siege_days(
             siege.fort_level,
@@ -363,27 +433,42 @@ def march_days(
 
 
 def _movement_cost(terrain: Any, province: int) -> float:
+    return _terrain_value(terrain, province, "movement_cost", 1.0) or 1.0
+
+
+def _terrain_value(terrain: Any, province: int, key: str, default: float) -> float:
+    """A modifier of the province's terrain, or ``default`` when it is not known."""
     if terrain is None:
-        return 1.0
+        return default
     category = terrain.provinces.get(province)
-    return float(terrain.categories.get(category, {}).get("movement_cost", 1.0) or 1.0)
+    return float(terrain.categories.get(category, {}).get(key, default))
 
 
 def supply_limit(
-    campaign: Campaign, province: int, terrain: Any, mil_tech: int, coastal: bool
+    campaign: Campaign,
+    province: int,
+    terrain: Any,
+    mil_tech: int,
+    coastal: bool,
+    climate: str | None = None,
 ) -> float:
-    """A province's supply limit for an enemy army, in thousands of men (an estimate)."""
+    """A province's supply limit for an enemy army, in regiments (an estimate).
+
+    The base and the terrain's add up (D-130). Supply depots and the country's own
+    supply modifiers are not counted.
+    """
     data = campaign.province(province) or {}
-    category = terrain.provinces.get(province) if terrain is not None else None
-    base = DEFAULT_SUPPLY
-    if category:
-        base = float(terrain.categories.get(category, {}).get("supply_limit", base) or base)
+    base = BASE_SUPPLY + _terrain_value(terrain, province, "supply_limit", DEFAULT_TERRAIN_SUPPLY)
     dev = sum(float(data.get(k) or 0) for k in ("base_tax", "base_production", "base_manpower"))
     efficiency = 0.02 * dev + (0.5 if coastal else 0.0)
     efficiency += 0.5 * sum(1 for t in SUPPLY_TECHS if mil_tech >= t)
     winter = data.get("winter")
     if isinstance(winter, int | float):
         efficiency -= 0.1 * winter
+    efficiency += CLIMATE_SUPPLY.get(climate or "", 0.0)
+    devastation = data.get("devastation")
+    if isinstance(devastation, int | float):
+        efficiency -= 0.5 * devastation / 100
     return round(base * max(1.0 + efficiency, 0.1), 1)
 
 
@@ -407,20 +492,23 @@ def siege_days(
     breach_bonus: int = 0,
     status: int = 0,
     breaches: int = 0,
+    length: float = DAYS_PER_SIEGE_PHASE,
+    best_fort: int = 0,
 ) -> int:
     """The median days a siege takes, simulated from the game's dice (D-097, D-118).
 
-    Each phase of 30 days rolls a d14 (a 1 is disease: no progress), adds the siege
+    Each phase rolls a d14 (a 1 is disease: no progress, short of a surrender), adds the siege
     status, the breaches and ``bonus`` (artillery, obsolete fort, the general's siege
     skill, minus the fort level and an open coast), and reads the result: 20 or more
     surrenders, 16-19 +2 status, 14-15 +3, 12-13 +2, 5-11 +1. A natural roll of 14 less
     ``breach_bonus`` breaches the walls instead: +1 breach (3 at most) and +2 status. The
-    status is capped at 12 plus the levels above a castle. ``status`` and ``breaches``
-    are a siege's progress so far.
+    status is capped at 12, plus one for each building level of ``best_fort``, the best
+    fort the besieger can build, above a castle. ``status`` and ``breaches`` are a
+    siege's progress so far, and ``length`` the days a phase lasts (:func:`phase_days`).
     """
     if fort_level <= 0:
         return DAYS_PER_SIEGE_PHASE
-    cap = 12 + max(fort_level // 2 - 1, 0)
+    cap = 12 + max(best_fort // 2 - 1, 0)
     rolls = random.Random(seed)
     phases = []
     for _ in range(SIEGE_RUNS):
@@ -428,11 +516,11 @@ def siege_days(
         while phase < 120:
             phase += 1
             roll = rolls.randint(1, 14)
-            if roll == 1:
-                continue
             total = roll + now + broken + bonus
             if total >= 20:
                 break
+            if roll == 1:
+                continue
             if roll + breach_bonus >= BREACH_ROLL:
                 broken = min(broken + 1, MAX_BREACHES)
                 now = min(now + 2, cap)
@@ -440,7 +528,7 @@ def siege_days(
             now = min(now + _status_gain(total), cap)
         phases.append(phase)
     phases.sort()
-    return phases[len(phases) // 2] * DAYS_PER_SIEGE_PHASE
+    return round(phases[len(phases) // 2] * length)
 
 
 def _covered(peace: PeaceOptions) -> list[ProvinceDemand]:
@@ -564,7 +652,7 @@ def render_war_plan(campaign: Campaign, plans: list[WarPlan]) -> str:
                         fort += f", ~{siege.blockade_days / 30:.0f} blockaded"
                 supply = ""
                 if siege.supply is not None:
-                    supply = f"{siege.supply:.0f}" + (" (over)" if siege.over_supply else "")
+                    supply = f"{int(siege.supply)}" + (" (over)" if siege.over_supply else "")
                 lines.append(
                     f"| {i} | {siege.name} ({siege.province}) | {campaign.name(siege.owner)} "
                     f"| {siege.why} | {garrison} | {siege.development:.0f} | {winter} "
@@ -599,8 +687,8 @@ def render_war_plan(campaign: Campaign, plans: list[WarPlan]) -> str:
             "_Move armies with prepare_action move_army (the game finds the path), make "
             "peace with make_peace. Marching days, siege months and supply limits are "
             "estimates from the map and the game's dice (with the general's siege skill, "
-            "breaches and the save's blockades; no assaults); battles on the way are not "
-            "computed._",
+            "siege ability, fort defence, breaches and the save's blockades; no assaults); "
+            "battles on the way are not computed._",
             "",
         ]
     return "\n".join(lines)
@@ -629,7 +717,7 @@ def _siege_note(siege: SiegeTarget) -> str:
             )
     if siege.over_supply:
         parts.append(
-            f"supply limit about {siege.supply:.0f} regiments, your army {siege.army_size}: "
+            f"supply limit about {int(siege.supply or 0)} regiments, your army {siege.army_size}: "
             "split it or it loses men to attrition"
         )
     return "".join(f"; {p}" for p in parts)

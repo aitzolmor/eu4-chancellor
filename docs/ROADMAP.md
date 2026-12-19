@@ -330,7 +330,10 @@ Goal: explore how far the assistant can act, not just advise.
   administrator, or neither), the game paused, one cheap action (a loan, stability),
   then verify_action on the next save
 
-### Autonomous mode (designed, D-070)
+### Autonomous mode (D-070; closed as an experiment, D-131)
+
+**Not developed further** (the user's call, 2026-12-19). The code stays and works; the
+items still open below are not planned.
 
 Claude plays alone towards a goal the player sets, in a mode the player picks.
 
@@ -352,7 +355,7 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
   royal_marriage, make_peace (demand, white peace, or concede: a red line)
 - [x] The loop's instructions for Claude Desktop (in `autonomy_status`): pause, read,
   choose, prepare, act, unpause, repeat; one action at a time; verify on the next save
-- [ ] First run: a new Portugal campaign with a peaceful goal
+- [x] A Portugal run from 1444 with a peaceful goal (2026-12-19, D-131)
 - [x] Armies (D-071): `get_armies` (where each army is, its regiments, general and
   march; recruits; the enemy's at war), and the actions recruit_regiment,
   hire_mercenaries and move_army, with a guardrail for marching on enemy armies
@@ -529,7 +532,7 @@ No new features until these are done. Each claim was checked before being listed
   overlord (D-123)
 - [x] The autonomous mode: a Stop that cannot be lost, its shortcut, no run started over,
   stricter modes, unexpected losses reported (D-124)
-- [ ] Check in the game: Stop and its shortcut during a real run
+- Not planned any more: checking Stop and its shortcut in a real run (D-131)
 - [x] The player's data: an unreadable file is set aside and its last good version used,
   and the panel and the MCP server take turns to write (D-125)
 - [x] Smaller ones: what a province costs the taker (`province_warscore_cost`), the 999
@@ -539,8 +542,10 @@ No new features until these are done. Each claim was checked before being listed
   executables' build in CI (D-128); `handoff.md` and `ARCHITECTURE.md` brought up to date
 - [x] The API chat removed (D-129), with its settings and the `anthropic` dependency;
   its errors went with it
-- [ ] Not checked yet from the review: the siege tables, the supply limit, how many
-  tokens the tool definitions take, the shortcut's working folder
+- [x] The review's last points (D-130): supply limits were about half the real ones, a
+  siege phase ignored siege ability and fort defence; the siege dice, the size of the
+  tools' descriptions and the shortcut's folder were checked
+- [ ] Check in the game: a province's supply limit and a siege's phase length
 
 ### Findings from the user's own play (2026-12-12)
 

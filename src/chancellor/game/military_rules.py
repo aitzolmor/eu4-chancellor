@@ -40,6 +40,7 @@ MILITARY_STATS = (
     "discipline",
     "land_morale",
     "siege_ability",
+    "defensiveness",
     "infantry_power",
     "cavalry_power",
     "artillery_power",

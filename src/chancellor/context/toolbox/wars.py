@@ -103,6 +103,12 @@ class WarTools(ToolboxBase):
                 positions=self._positions,
                 terrain=self._terrain,
                 cost_modifier=cost,
+                qualities={
+                    t: q
+                    for t in (self.campaign.player, *w.their_side)
+                    if (q := self.military_quality(t)) is not None
+                },
+                climate=self._development_rules.climate if self.game_dir is not None else None,
             )
             for w in wars
         ]

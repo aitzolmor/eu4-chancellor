@@ -9,12 +9,15 @@ from chancellor.context.act import prepare, verify
 from chancellor.context.ae import ConquestAe, Receiver
 from chancellor.context.autonomy import harms_of
 from chancellor.context.campaign import Campaign
+from chancellor.context.military import Quality
 from chancellor.context.peace import best_deal
 from chancellor.context.tools import Toolbox, ToolInputError
 from chancellor.context.war_plan import (
+    SiegeTarget,
     _siege_note,
     artillery_bonus,
     march_days,
+    phase_days,
     render_war_plan,
     siege_days,
     supply_limit,
@@ -193,6 +196,33 @@ def test_artillery_against_a_fort_and_the_siege_length():
     assert siege_days(0, 0) == 30  # no fort: a month
 
 
+def test_a_siege_matches_the_wikis_mean_phases():
+    """The wiki's table: 18 phases at -5, 8 at 0, 4.5 at +5 (its means; ours is a median)."""
+    for bonus, phases in ((-5, 17.4), (0, 8.2), (5, 4.5)):
+        assert siege_days(2, bonus) / 30 == pytest.approx(phases, abs=1.0)
+
+
+def test_a_phase_is_shorter_with_siege_ability_and_longer_against_fort_defence():
+    ours = Quality("HAB", discipline=1.2, tactics=1.2, siege_ability=0.4)
+    theirs = Quality("POL", tactics=1.0, stats={"defensiveness": 0.3})
+    assert phase_days(None, None) == 30
+    assert phase_days(ours, None) == pytest.approx(18)
+    assert phase_days(ours, theirs, terrain=0.25) == pytest.approx(30 * 1.15)  # mountains
+    sharper = Quality("HAB", tactics=1.25)  # 0.25 more tactics: 6.25% faster
+    assert phase_days(sharper, Quality("POL", tactics=1.0)) == pytest.approx(30 * 0.9375)
+    assert phase_days(Quality("HAB", siege_ability=2.0), None) == 30 * 0.2  # never nothing
+    assert siege_days(2, 0, seed=7, length=15) * 2 == siege_days(2, 0, seed=7)
+    # A besieger who can build better forts keeps more progress (D-130).
+    assert siege_days(8, -9, seed=1, best_fort=8) < siege_days(8, -9, seed=1, best_fort=2)
+
+
+def test_a_besieging_army_weighs_one_more_and_its_general_lightens_it():
+    target = SiegeTarget(1, "Krakow", "POL", supply=20.9, army_size=20)
+    assert target.over_supply  # 20 regiments and 1 for the siege against 20
+    target.maneuver = 1
+    assert not target.over_supply
+
+
 def test_marching_days_follow_distance_and_terrain():
     world = ProvinceMap(neighbours={1: {2}, 2: {1, 3}, 3: {2}})
     positions = {1: (0.0, 0.0), 2: (20.0, 0.0), 3: (40.0, 0.0)}
@@ -207,10 +237,11 @@ def test_supply_limits_and_the_plans_new_columns():
     terrain = TerrainMap(
         {"farmlands": {"movement_cost": 1.1, "supply_limit": 10.0}}, {2: "farmlands"}
     )
-    # Poznan: farmlands 10, development 25 (+50%), no coast, technology 0.
-    assert supply_limit(campaign, 2, terrain, 0, False) == 15.0
-    assert supply_limit(campaign, 2, terrain, 12, True) == 30.0  # +50% coast, +100% techs
-    assert supply_limit(campaign, 5, None, 0, False) == pytest.approx(5.3)  # Viazma: winter 2
+    # Poznan: 6 + farmlands 10, development 25 (+50%), no coast, technology 0 (D-130).
+    assert supply_limit(campaign, 2, terrain, 0, False) == 24.0
+    assert supply_limit(campaign, 2, terrain, 12, True) == 48.0  # +50% coast, +100% techs
+    assert supply_limit(campaign, 2, terrain, 0, False, "tropical") == 19.2  # -30%
+    assert supply_limit(campaign, 5, None, 0, False) == pytest.approx(10.6)  # Viazma: winter 2
     (war,) = war_reports(campaign)
     world = ProvinceMap(neighbours={133: {1, 2}, 1: {133, 2, 3}, 2: {133, 1, 3}, 3: {1, 2}})
     positions = {133: (0.0, 0.0), 1: (18.0, 0.0), 2: (0.0, 18.0), 3: (18.0, 18.0)}

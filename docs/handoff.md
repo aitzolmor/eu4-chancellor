@@ -1,11 +1,11 @@
 # Handoff — project state
 
-Snapshot for picking the work up in a new session, rewritten on **2026-12-16**. Keep it
+Snapshot for picking the work up in a new session, rewritten on **2026-12-16**, updated on 2026-12-19. Keep it
 to what is true now: history goes in [DECISIONS](DECISIONS.md) and
 [ROADMAP](ROADMAP.md).
 
 Read [CLAUDE.md](../CLAUDE.md) first for the conventions, then this file. For depth:
-[ROADMAP](ROADMAP.md) (task list), [DECISIONS](DECISIONS.md) (why, D-001 to D-129),
+[ROADMAP](ROADMAP.md) (task list), [DECISIONS](DECISIONS.md) (why, D-001 to D-131),
 [SAVE_FORMAT](SAVE_FORMAT.md) (verified save facts), [ARCHITECTURE](ARCHITECTURE.md)
 (every module).
 
@@ -15,7 +15,7 @@ The player talks to **Claude Desktop**, which reads the campaign through the MCP
 (33 tools) at no extra cost; the **panel** (`chancellor app`) stands beside the game with
 alerts, charts, the War tab and the roadmap. Claude can also **act in the game** with
 computer use, one action at a time (`prepare_action`, `verify_action`) or on its own
-towards a goal (the autonomous mode). The **probe mod** adds monthly figures, the war
+towards a goal (the autonomous mode, an experiment no longer developed, D-131). The **probe mod** adds monthly figures, the war
 score and casus belli. The user plays Austria, now Austria-Hungary (`AUH`,
 1699 in the newest save), in Spanish, on easy, non-ironman.
 
@@ -25,24 +25,25 @@ A **consolidation** after an outside review of the repository, whose findings we
 checked one by one (ROADMAP, *Consolidation after an outside review*). Done: war figures
 (D-123), the autonomous mode's *Stop* and limits (D-124), the player's files (D-125), the
 smaller errors (D-126), the tools split by area (D-127), CI (D-128), the API
-chat removed (D-129). No new features until the rest is done.
+chat removed (D-129), supply limits and siege lengths (D-130). What is left are checks in
+the game.
 
 ## Next
 
 1. **Checks only the user can make, in the game:**
-   - *Stop* and Ctrl+Shift+X during a real run, first in a campaign that does not matter;
    - Claude Desktop no longer blank: open the panel then Claude, close the panel, close
      Claude and open it again (D-121);
    - an ally said to stay out for "another war" that the game says would come: note the
      ally and the date (not reproduced on the 1648 save);
    - what a province costs on the peace screen at the next war: Austria-Hungary should
-     pay 20% less (D-126).
-2. The review's points not checked yet, and the packaged folder on a computer without
-   Python (ROADMAP).
+     pay 20% less (D-126);
+   - the supply limit of a province and the days of a siege phase in the war plan (D-130).
+2. The packaged folder on a computer without Python (ROADMAP).
 
 ## Rules the user has set
 
 - No paid API: the app does not use one (D-129).
+- The autonomous mode is closed (D-131): do not extend it or propose runs unless asked.
 - The user is no expert in the game: have them check numbers against its tooltips, not
   strategy.
 - Reading the game's memory is ruled out, and so is getting round the wiki's block.
@@ -178,6 +179,8 @@ chat removed (D-129). No new features until the rest is done.
 - **Two programs, the same files.** The panel and the MCP server run at once. A change to
   a file they share goes through `chancellor.files` (`locked`, `load_json`,
   `save_with_backup`); *Stop* has a file of its own (D-124, D-125).
+- **The shortcut opens a packaged copy** (`%LOCALAPPDATA%\Programs\EU4 Chancellor`), not
+  the repository: build and copy it again for a fix to reach the panel.
 - **Restart to see a change.** Claude Desktop keeps its MCP server running with the code
   it started with; so does the panel.
 - **stdio.** The server talks over stdio, so nothing may print to stdout.

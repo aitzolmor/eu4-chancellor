@@ -2572,7 +2572,7 @@ The MCP server's `prepare_action` gains `mode`.
 
 ## D-097 — Marching days, forts against artillery and supply in the war plan
 
-**Date:** 2026-11-27 · **Status:** Accepted (estimates to check in the game)
+**Date:** 2026-11-27 · **Status:** Accepted (estimates to check in the game); supply limit and siege length corrected by D-130
 
 The war plan counted moves, ignored the fort against the army sent to it, and never
 warned about attrition.
@@ -3262,3 +3262,54 @@ mode with its tab and badge, `llm.client`, `llm.cost`, `app.chat`, `app.api_chat
 `llm.local` stays: `eval --model` and `drill --model` measure a local model with it, at no
 cost (D-062). `ANTHROPIC_API_KEY` and the `CHANCELLOR_*` settings of the chat are ignored
 where they are still written, and so is the total spent in `state.json`.
+
+## D-130 — Supply limits and siege phases, checked against the save
+
+**Date:** 2026-12-19 · **Status:** Accepted (corrects D-097, completes D-118)
+
+The last points of the outside review, checked against the wiki, the game's files and
+the user's autosaves of 1702, 1703 and 1704 (written on the first of a month, just after
+the game works out attrition).
+
+- **Supply limits were about half the real ones.** The game adds the terrain's supply to
+  a base of 6; only the terrain's was used. Each army's `attrition_level` in the save
+  settles it: of 778 armies without attrition, 240 stood above the old limit, and 13
+  above the new one (with the owner's +25%, which a besieger does not get). Those 13
+  are left to national supply modifiers and supply depots, not counted. Climate (-20%
+  to -40%) and devastation (up to -50%) were missing too. An army now weighs its
+  regiments, less its general's maneuver, plus one while it besieges. In the war of
+  1704, 59 of 153 provinces are flagged instead of 143.
+- **The siege dice were right**: at the same bonus the simulation's means match the
+  wiki's table of mean phases within about 5% from -3 to +8 (higher below that). Two
+  details changed: a surrender comes before disease on a roll of 1, and the cap of the
+  siege status follows the best fort the *besieger* can build, not the fort besieged.
+- **A phase is not always 30 days.** It is shortened by the besieger's siege ability and
+  lengthened by the owner's fort defence, the terrain's, and 6.25% for each 0.25 of base
+  tactics between them. The user's +41% makes a phase 20 days on flat land. In the
+  three autosaves' 22 fort sieges, the three phases past 30 days (36, 38 and 42) were
+  predicted at 42, 40 and 38. Salt, ramparts and edicts are not counted.
+- **The tools' descriptions** take about 45,000 characters with the server's
+  instructions, some 11,000 tokens (an estimate at four characters a token), not the 5k
+  the README said. That is little for Claude, but a local model needs a context of 24k
+  or more. `prepare_action`, `track_goal` and `create_watch` are about a quarter; they
+  stay, since they say what each action and condition needs.
+- **The shortcut's working folder** is the user's home: right, since the settings are in
+  `~/.eu4-chancellor/config.env`. But the user's shortcut opened a packaged copy of
+  2026-12-01 (replaced on 2026-12-19), while Claude Desktop runs the repository: a fix
+  reaches the panel only when the executables are built and copied again.
+
+## D-131 — The autonomous mode stays as an experiment
+
+**Date:** 2026-12-19 · **Status:** Accepted (closes D-070)
+
+The user tried it in a new Portugal campaign (develop from 136 to 142 in three years,
+prudent mode). From 1444.11 to 1445.11 Claude reached 140, allied Castile, arranged a
+royal marriage and answered events; one action, naming a rival, was left pending because
+it could not get the game's screen to the right country. The user ended the run there:
+they doubt it will ever be useful to them.
+
+So it is kept as something tried, and not developed further. Nothing is removed: the code
+is tested, off unless started, and shares `prepare_action`, `get_event`, the probe's
+figures and the goals with the rest. If it ever gets in the way of other work, removing it
+is a new decision. The project goes back to what the user does use: advice in Claude
+Desktop, and the panel.

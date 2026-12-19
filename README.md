@@ -241,7 +241,7 @@ too:
 
 1. In LM Studio, download a small model that calls tools well (Qwen3 4B Instruct 2507,
    Q4_K_M, about 2.5 GB, was tried on an 8 GB laptop without a graphics card), and load it
-   with a context of 12k tokens or more: the tools' descriptions alone take about 5k.
+   with a context of 24k tokens or more: the tools' descriptions alone take about 11k.
 2. Add the Chancellor to LM Studio's MCP servers (it keeps any others you have):
 
    ```bash

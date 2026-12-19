@@ -12,7 +12,7 @@ Read [CLAUDE.md](../CLAUDE.md) first for the conventions, then this file. For de
 ## How it is used
 
 The player talks to **Claude Desktop**, which reads the campaign through the MCP server
-(33 tools) at no extra cost; the **panel** (`chancellor app`) stands beside the game with
+(34 tools) at no extra cost; the **panel** (`chancellor app`) stands beside the game with
 alerts, charts, the War tab and the roadmap. Claude can also **act in the game** with
 computer use, one action at a time (`prepare_action`, `verify_action`) or on its own
 towards a goal (the autonomous mode, an experiment no longer developed, D-131). The **probe mod** adds monthly figures, the war
@@ -25,8 +25,8 @@ A **consolidation** after an outside review of the repository, whose findings we
 checked one by one (ROADMAP, *Consolidation after an outside review*). Done: war figures
 (D-123), the autonomous mode's *Stop* and limits (D-124), the player's files (D-125), the
 smaller errors (D-126), the tools split by area (D-127), CI (D-128), the API
-chat removed (D-129), supply limits and siege lengths (D-130). What is left are checks in
-the game.
+chat removed (D-129), supply limits and siege lengths (D-130). Version **0.2.0** gathers
+it for a release. What is left are checks in the game.
 
 ## Next
 
@@ -38,7 +38,7 @@ the game.
    - what a province costs on the peace screen at the next war: Austria-Hungary should
      pay 20% less (D-126);
    - the supply limit of a province and the days of a siege phase in the war plan (D-130).
-2. The packaged folder on a computer without Python (ROADMAP).
+2. A release's packaged folder on a computer without Python (ROADMAP).
 
 ## Rules the user has set
 

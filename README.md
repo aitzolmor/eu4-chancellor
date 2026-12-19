@@ -3,7 +3,7 @@
 > AI assistant for Europa Universalis IV that reads your save files and answers questions
 > with the real context of your campaign.
 
-![status](https://img.shields.io/badge/status-early%20development-orange)
+![status](https://img.shields.io/badge/status-working-brightgreen)
 ![python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![license](https://img.shields.io/badge/license-MIT-green)
 
@@ -33,8 +33,8 @@ flowchart LR
 | 2 | Query tools: any country's briefing, war feasibility, world overview | Working |
 | 3 | Game knowledge: missions, decisions and events crossed with the campaign | Working |
 | 4 | Chat workspace docked beside the game, with Claude using the tools | Working |
-| 5 | Charts and trends across your saves | Planned |
-| 6 | Experimental: Claude acts in-game through computer use | Idea |
+| 5 | Charts and trends across your saves | Working |
+| 6 | Experimental: Claude acts in-game through computer use | Tried; not developed further |
 
 See [docs/VISION.md](docs/VISION.md) for the goals and [docs/ROADMAP.md](docs/ROADMAP.md)
 for the detailed task list.
@@ -63,6 +63,10 @@ any folder. `chancellor setup --check` only shows what it finds; `--game-dir` an
 `.env.example`) still win over that file, which is handy for development.
 
 ### Without Python: the packaged folder
+
+Download the zip from the
+[latest release](https://github.com/aitzolmor/eu4-chancellor/releases/latest) and extract
+it; to update, close the panel and Claude Desktop and replace the old folder.
 
 The folder `EU4 Chancellor` holds two programs that need no Python: `EU4
 Chancellor.exe` opens the panel, and `chancellor.exe` runs every command below (and the
@@ -171,7 +175,7 @@ import again with fresh exports to update it.
 ## Your goals carry over between chats
 
 Tell the Chancellor what you want in a campaign ("I want to form Germany", "no
-colonies", "Gelre will be my vassal") and it records it; every new chat, in Claude
+colonies", "Gelre will be my vassal") and it records it; every new chat in Claude
 Desktop reads it first. See or correct what it recorded with:
 
 ```bash
@@ -254,7 +258,7 @@ Expect slower and weaker answers than Claude's; the tools do much of the work, b
 model can misread them. `chancellor eval --model <model id>` measures it on the evaluation
 questions (which tool it calls, and whether its answer has the key numbers).
 
-## Desktop panel (early preview)
+## Desktop panel
 
 A small window to keep beside the game: what needs attention (coalitions, truces
 ending, debt, a reform ready...), your plan and goals, what changed since your last save,
@@ -275,8 +279,8 @@ With two screens, **Dock beside the game** puts the panel and Claude Desktop on 
 screen the game is not on, and **Undock** puts them back. With one screen, a small crown
 icon floats over the game instead: drag it wherever it is out of the way, click it to
 open the panel and Claude Desktop over that side of the screen, and click again (or press
-`Esc`) to get back to the game. Right-click the icon to close the Chancellor. Run EU4 in borderless windowed mode. Charts are on the
-way; see [docs/UI_DESIGN.md](docs/UI_DESIGN.md).
+`Esc`) to get back to the game. Right-click the icon to close the Chancellor. Run EU4 in borderless windowed mode.
+See [docs/UI_DESIGN.md](docs/UI_DESIGN.md) for the design.
 
 ## Limitations
 

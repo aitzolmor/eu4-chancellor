@@ -92,7 +92,8 @@ Goal: the assistant knows the game's content and can cross it with the campaign 
   their real bonuses (99.9% of mission modifier grants)
 - [x] `chancellor targets`: provinces wanted by available missions, visible formables, claims
   and cores, grouped by owner, with a war check against each (favourable / even / hard)
-- [ ] Wiki lookup as a complementary source for strategy and mechanics
+- [x] Wiki lookup as a complementary source for strategy and mechanics (`search_wiki`,
+  D-032)
 
 ## Phase 4 — Chat workspace with agent
 
@@ -136,7 +137,8 @@ own context with the Phase 2–3 tools. See [VISION.md](VISION.md) for the comfo
   removed with `chancellor chat` and `llm.client` on 2026-12-16 (D-129)
 - [x] Evaluation set of real questions with expected answers (D-058): `evals/*.toml`,
   run by `chancellor eval` and by `pytest` where the set's save exists
-- [ ] Answer quality of the chat. First live question (2026-11-14, Sonnet 5.5 at
+- Answer quality of the chat (that API chat was removed in D-129; the findings led to the
+  tools below). First live question (2026-11-14, Sonnet 5.5 at
   `medium`, $0.031): "how is my campaign going?" used only the briefing and the world
   overview; the facts were right and the diagnosis pointed the right way (AE near a
   coalition), but the advice was generic or wrong for the game: spend ~390 military
@@ -326,14 +328,14 @@ Goal: explore how far the assistant can act, not just advise.
   the game's words, marks the click to confirm and the rules, and `verify_action` reads
   the next save to say whether it happened. Eight kinds (missions, formables,
   technology, ideas, stability, loans, cores, war)
-- [ ] Act, first live run: EU4 and Claude Desktop at the same privilege level (both as
-  administrator, or neither), the game paused, one cheap action (a loan, stability),
-  then verify_action on the next save
+- [x] Act, first live run: done within the autonomous runs (2026-11-24 and 2026-12-19). EU4
+  and Claude Desktop need the same privilege level (both as administrator, or neither)
 
 ### Autonomous mode (D-070; closed as an experiment, D-131)
 
-**Not developed further** (the user's call, 2026-12-19). The code stays and works; the
-items still open below are not planned.
+**Not developed further** (the user's call, 2026-12-19). The code stays and works; its
+own remaining items are marked as not planned. Open checks on the war plan, estates, peace
+terms and events still count: the advice uses them too.
 
 Claude plays alone towards a goal the player sets, in a mode the player picks.
 
@@ -373,7 +375,7 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
   take the next step; `start_autonomy(drill=true)` does the same in Claude Desktop
 - [x] Drill finding fixed (D-074): the advice proposed wars far from home (Austria on
   Portugal in 1483, Castile on Jolof and Benin in 1446); now a war needs a border
-- [ ] A Portugal 1444 save as the first run's starting drill
+- Not planned any more: a Portugal 1444 save as a starting drill (D-131)
 - [x] The run's diary (D-075): start, each action with its verdict and Claude's reason
   (`why`), checks, goal progress, events, Claude's notes (`autonomy_note`) and the stop,
   in `autonomy.json`; the latest entries in `autonomy_status` and the panel, and a
@@ -462,9 +464,9 @@ Claude plays alone towards a goal the player sets, in a mode the player picks.
 - [x] Event choices from the game log (D-083): autonomy_status reads "Selected event option"
   lines since the run began and writes any choice not checked with get_event into the
   diary with its costs, so no option is taken unseen
-- [ ] The panel while Claude Desktop uses the computer: it hides apps it was not
-  granted; check whether granting the Chancellor panel keeps it on screen
-- [ ] Then a Castile run (Granada, Spain)
+- Not planned any more (D-131): the panel while Claude Desktop uses the computer, which
+  hides apps it was not granted; check whether granting the Chancellor panel keeps it on screen
+- Not planned any more: a Castile run (Granada, Spain) (D-131)
 - Deferred (2026-11-23, the user's call): *Stop* on the floating icon, and a coloured
   frame round the game's window. The *Stop* shortcut was built in D-124
 
@@ -582,8 +584,8 @@ fires, the autonomous mode stops, a truce ends, a coalition forms).
 - [x] Package as executables (D-108): `python packaging/build_exe.py` builds
   `dist/EU4 Chancellor/` with `EU4 Chancellor.exe` (the panel) and `chancellor.exe`
   (the CLI and the MCP server); no Python needed
-- [ ] Releases: the packaged folder zipped on GitHub, and a check on a computer without
-  Python
+- [x] Releases: the packaged folder zipped on GitHub (v0.1.0, 2026-12-01)
+- [ ] Check a release on a computer without Python
 
 ### Idea: other models, and no need for a paid Claude plan (2026-11-16)
 

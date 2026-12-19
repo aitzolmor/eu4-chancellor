@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "eu4-chancellor"
-version = "0.1.0"
+version = "0.2.0"
 description = "AI assistant for Europa Universalis IV that reads your save files and answers questions with the real context of your campaign."
 readme = "README.md"
 license = "MIT"
